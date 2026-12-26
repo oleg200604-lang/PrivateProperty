@@ -1,0 +1,306 @@
+using System;
+using System.Collections;
+using System.Collections.Generic;
+using System.Linq;
+using System.Reflection;
+using HarmonyLib;
+using RimWorld;
+using UnityEngine;
+using Verse;
+using Verse.AI;
+
+namespace PrivateProperty
+{
+    // Only designations created by the automation are recorded; manual marks are never adopted.
+    public sealed class RawDesignation : IExposable
+    {
+        public Thing target;
+        public DesignationDef def;
+        public IntVec3 cell = IntVec3.Invalid;
+        public bool cellTarget;
+        internal Designation runtime;
+        public void ExposeData()
+        {
+            Scribe_References.Look(ref target, "target");
+            Scribe_Defs.Look(ref def, "def");
+            Scribe_Values.Look(ref cell, "cell", IntVec3.Invalid);
+            Scribe_Values.Look(ref cellTarget, "cellTarget");
+        }
+    }
+
+    internal static class RawSupply
+    {
+        internal const int Timeout = GenDate.TicksPerDay * 20;
+        private const int TargetLimit = 64;
+        internal static bool Enabled(PropertyArea area) => AutoProduction.Enabled(area) && area.autoRawSupply && RawOwnership.Available;
+        private static object Member(object instance, string name)
+        {
+            if (instance == null) return null;
+            var t = instance.GetType();
+            return AccessTools.Field(t, name)?.GetValue(instance) ?? AccessTools.Property(t, name)?.GetValue(instance, null);
+        }
+        private static int Yield(ThingDef raw, bool plant)
+        {
+            object p = plant ? (object)raw?.plant : raw?.building;
+            try { return Math.Max(0, Mathf.FloorToInt(Convert.ToSingle(Member(p, plant ? "harvestYield" : "mineableYield")))); }
+            catch (Exception) { return 0; }
+        }
+        internal static ThingDef Product(Thing target)
+        {
+            if (target is Plant) return target.def.plant?.harvestedThingDef;
+            // Do not transform constructed walls, furniture or buildings into "mines".
+            if (target is Mineable && target.def.building?.isNaturalRock == true)
+                return Member(target.def.building, "mineableThing") as ThingDef;
+            return null;
+        }
+        private static bool Ripe(Plant plant)
+        {
+            return Member(plant, "HarvestableNow") is bool ripe && ripe;
+        }
+        internal static bool PrivatePlot(PropertyArea area) => area != null && area.type != PrivateZoneType.Public && AssetOwnership.ValidOwner(area.Owner);
+        internal static bool Authorized(PropertyArea area, Pawn pawn)
+        {
+            if (!PrivatePlot(area)) return true;
+            return pawn != null && pawn.Faction == Faction.OfPlayer && pawn.RaceProps.Humanlike &&
+                !pawn.IsPrisoner && (area.Owner == pawn || area.IsEmployee(pawn) ||
+                (!area.autoRawSupply && area.IsResident(pawn)));
+        }
+        internal static bool AllowsNaturalWork(Thing target, Pawn pawn)
+        {
+            if (target == null || !target.Spawned || Product(target) == null || pawn?.Faction != Faction.OfPlayer ||
+                !pawn.RaceProps.Humanlike || pawn.IsPrisoner) return true;
+            return Authorized(PrivateZoneUtility.GetAt(target.Position, target.Map), pawn);
+        }
+        private static readonly MethodInfo CropMethod = AccessTools.Method(typeof(Zone_Growing), "GetPlantDefToGrow", Type.EmptyTypes);
+        private static ThingDef Crop(Zone_Growing zone)
+        {
+            try { return CropMethod?.Invoke(zone, null) as ThingDef ?? Member(zone, "plantDefToGrow") as ThingDef; }
+            catch (Exception) { return null; }
+        }
+        private static IEnumerable<IntVec3> Cells(Zone_Growing zone)
+        {
+            return Member(zone, "Cells") as IEnumerable<IntVec3> ?? Member(zone, "cells") as IEnumerable<IntVec3> ?? Enumerable.Empty<IntVec3>();
+        }
+        private static IEnumerable<KeyValuePair<IntVec3, ThingDef>> Growing(PropertyArea area)
+        {
+            foreach (Zone_Growing zone in area.map.zoneManager.AllZones.OfType<Zone_Growing>())
+            {
+                ThingDef crop = Crop(zone);
+                if (crop?.plant?.harvestedThingDef == null) continue;
+                // Require a visible existing vanilla growing zone; never assign/change a crop.
+                foreach (IntVec3 c in Cells(zone))
+                    if (c.InBounds(area.map) && !c.Fogged(area.map) && PrivateZoneUtility.GetAt(c, area.map) == area &&
+                        (!(Member(zone, "allowSow") is bool sow) || sow || area.map.thingGrid.ThingsListAt(c).OfType<Plant>().Any()))
+                        yield return new KeyValuePair<IntVec3, ThingDef>(c, crop);
+            }
+        }
+        private static IEnumerable<Thing> Natural(PropertyArea area)
+        {
+            return area.cells.Where(c => c.InBounds(area.map) && !c.Fogged(area.map)).SelectMany(c => area.map.thingGrid.ThingsListAt(c))
+                .Where(t => t.Spawned && Product(t) != null && !t.IsForbidden(Faction.OfPlayer)).Distinct();
+        }
+        internal static IEnumerable<ThingDef> PotentialProducts(PropertyArea area)
+        {
+            if (!Enabled(area) || OrderUtility.StoresIn(area, StorageRole.Export).Count == 0) return Enumerable.Empty<ThingDef>();
+            return Natural(area).Where(t => SafeUnmarked(t) && (!(t is Plant p) || Ripe(p))).Select(Product)
+                .Concat(Growing(area).Where(g => RawSow.Available || area.map.thingGrid.ThingsListAt(g.Key).Any(t => t.def == g.Value))
+                    .Select(g => g.Value.plant.harvestedThingDef)).Where(d => d != null && d.BaseMarketValue > 0).Distinct();
+        }
+        internal static bool CanSupply(PropertyArea area, ThingDef def) => PotentialProducts(area).Contains(def);
+        private static DesignationDef Mark(Thing target)
+        {
+            if (target is Mineable) return DesignationDefOf.Mine;
+            // Trees for wood are cut, food/other crops harvested. No automatic clear-cut of unrelated plants.
+            return Product(target) == ThingDefOf.WoodLog ? DesignationDefOf.CutPlant : DesignationDefOf.HarvestPlant;
+        }
+        private static bool IsCellMark(DesignationDef def) => Member(def, "targetType")?.ToString() == "Cell";
+        private static Designation Existing(Thing target, DesignationDef def)
+        {
+            if (target == null || !target.Spawned || def == null) return null;
+            return IsCellMark(def) ? target.Map.designationManager.DesignationAt(target.Position, def) :
+                target.Map.designationManager.DesignationOn(target, def);
+        }
+        private static bool SafeUnmarked(Thing target)
+        {
+            // Mining under a roof can cause collapse; a player's existing mine designation is intentional.
+            return !(target is Mineable) || !target.Position.Roofed(target.Map) || Existing(target, DesignationDefOf.Mine) != null;
+        }
+        internal static bool TryAccept(GameComponent_Orders comp, ProductionOrder o, PropertyArea area, int maxUnits, int quote)
+        {
+            if (!Enabled(area) || (!o.internalTransfer && quote > o.maxPerUnit) ||
+                comp.Orders.Any(x => AutoProduction.Active(x) && x.status == OrderStatus.Accepted && !x.stockOnly && x.Supplier() == area)) return false;
+            var export = OrderUtility.StoresIn(area, StorageRole.Export).FirstOrDefault(p => AutoProduction.HasRoom(p, o.def));
+            if (export == null) return false;
+            var growing = Growing(area).Where(g => g.Value.plant.harvestedThingDef == o.def)
+                .GroupBy(g => g.Key).ToDictionary(g => g.Key, g => g.First().Value);
+            // Plan once, based on forecast yield. Actual physical export is the only deliverable stock.
+            var marks = new List<KeyValuePair<Thing, DesignationDef>>();
+            var grow = new List<IntVec3>();
+            var targets = new HashSet<int>();
+            long planned = 0;
+            foreach (Thing t in Natural(area).Where(t => Product(t) == o.def &&
+                (!(t is Plant p) || Ripe(p)) && SafeUnmarked(t) && !growing.ContainsKey(t.Position)).OrderBy(t => t.thingIDNumber))
+            {
+                if (planned >= maxUnits || targets.Count + grow.Count >= TargetLimit) break;
+                int yield = Yield(t.def, t is Plant);
+                if (yield <= 0) continue;
+                DesignationDef mark = Mark(t);
+                if (new[] { DesignationDefOf.Mine, DesignationDefOf.CutPlant, DesignationDefOf.HarvestPlant }
+                    .Any(d => d != mark && Existing(t, d) != null)) continue;
+                targets.Add(t.thingIDNumber);
+                if (Existing(t, mark) == null) marks.Add(new KeyValuePair<Thing, DesignationDef>(t, mark));
+                planned += yield;
+            }
+            // Growing-zone plants are harvested by vanilla; only empty cells get a one-sowing permission.
+            foreach (var g in growing.OrderBy(x => x.Key.x).ThenBy(x => x.Key.z))
+            {
+                if (planned >= maxUnits || targets.Count + grow.Count >= TargetLimit) break;
+                int yield = Yield(g.Value, true);
+                if (yield <= 0) continue;
+                Plant p = area.map.thingGrid.ThingsListAt(g.Key).OfType<Plant>().FirstOrDefault();
+                if (p != null)
+                {
+                    if (p.def != g.Value || !targets.Add(p.thingIDNumber)) continue;
+                }
+                else
+                {
+                    if (!RawSow.Available) continue;
+                    grow.Add(g.Key);
+                }
+                planned += yield;
+            }
+            if (planned <= 0) return false;
+            int units = (int)Math.Min(planned, maxUnits);
+            // Record the source before side effects so failed acceptance can clean up its specific marks.
+            AutoProduction.Accept(o, area.map, area, area.Owner, units, o.internalTransfer ? 0 : quote, false);
+            o.rawProduction = true;
+            o.rawTargets.AddRange(targets);
+            o.rawGrowCells.AddRange(grow);
+            export.GetStoreSettings()?.filter.SetAllow(o.def, true);
+            foreach (var m in marks)
+            {
+                if (!m.Key.Spawned || Existing(m.Key, m.Value) != null) continue;
+                bool cellTarget = IsCellMark(m.Value);
+                var d = cellTarget ? new Designation(m.Key.Position, m.Value) : new Designation(m.Key, m.Value);
+                var record = new RawDesignation { target = m.Key, def = m.Value, runtime = d, cell = m.Key.Position, cellTarget = cellTarget };
+                o.rawMarks.Add(record);
+                area.map.designationManager.AddDesignation(d);
+            }
+            return true;
+        }
+
+        internal static void ClearMarks(ProductionOrder o)
+        {
+            if (o == null || !o.rawProduction) return;
+            foreach (RawDesignation record in o.rawMarks)
+            {
+                if (record?.target == null || !record.target.Spawned || record.def == null ||
+                    record.target.Map.uniqueID != o.supplierMapId) continue;
+                var manager = record.target.Map.designationManager;
+                Designation d = Existing(record.target, record.def);
+                // At runtime only remove the exact designation instance we created. On reload
+                // the saved target+def identifies the restored vanilla designation.
+                if (d != null && (record.runtime == null || ReferenceEquals(d, record.runtime))) manager.RemoveDesignation(d);
+            }
+            o.rawMarks.Clear();
+            o.rawGrowCells.Clear();
+            o.rawTargets.Clear();
+        }
+        internal static void Tick(GameComponent_Orders comp)
+        {
+            foreach (ProductionOrder o in comp.Orders.Where(x => x.rawProduction && x.status == OrderStatus.Accepted).ToList())
+            {
+                try
+                {
+                PropertyArea area = o.Supplier();
+                if (!Enabled(area)) { OrderUtility.Cancel(o); continue; }
+                if (o.ready >= o.Remaining) { ClearMarks(o); continue; }
+                var grow = Growing(area).Where(g => g.Value.plant.harvestedThingDef == o.def).GroupBy(g => g.Key).ToDictionary(g => g.Key, g => g.First().Value);
+                // Once the planned cell is planted, its permission is consumed. Never refill a whole plot cyclically.
+                o.rawGrowCells.RemoveAll(c => !grow.ContainsKey(c) || area.map.thingGrid.ThingsListAt(c).OfType<Plant>().Any());
+                foreach (RawDesignation record in o.rawMarks.ToList())
+                {
+                    if (record.target == null || !record.target.Spawned) { o.rawMarks.Remove(record); continue; }
+                    var manager = record.target.Map.designationManager;
+                    Designation d = Existing(record.target, record.def);
+                    if (d == null || (record.runtime != null && !ReferenceEquals(d, record.runtime))) { o.rawMarks.Remove(record); continue; }
+                    if (record.runtime == null) record.runtime = d;
+                    // If the plot changed, remove only our designation.
+                    if (record.target.Map != area.map || PrivateZoneUtility.GetAt(record.target.Position, area.map) != area)
+                    { manager.RemoveDesignation(d); o.rawMarks.Remove(record); }
+                }
+                }
+                catch (Exception e)
+                {
+                    Log.Warning("[PrivateProperty] v24 raw contract scan failed: " + e.GetBaseException().Message);
+                    OrderUtility.Cancel(o);
+                }
+            }
+        }
+
+        // Raw goods loose on the managed plot prefer its explicit output store while a contract
+        // is unfilled. Never requisition ingredients already stored or items of a foreign owner.
+        internal static bool AllowsExportRouting(Thing item, IntVec3 destination, Map map)
+        {
+            if (item == null || !item.Spawned || item.Map != map || item.def.category != ThingCategory.Item ||
+                item.IsInAnyStorage() || AssetOwnership.OwnerOf(item) == null) return true;
+            PropertyArea area = PrivateZoneUtility.GetAt(item.Position, map);
+            if (!Enabled(area) || area.Owner != AssetOwnership.OwnerOf(item)) return true;
+            var orders = GameComponent_Orders.Instance?.Orders;
+            if (orders == null || !orders.Any(o => o.rawProduction && o.status == OrderStatus.Accepted &&
+                AutoProduction.Active(o) && o.Supplier() == area && o.def == item.def && o.ready < o.Remaining)) return true;
+            var exports = OrderUtility.StoresIn(area, StorageRole.Export).Where(p =>
+                p.GetStoreSettings()?.AllowedToAccept(item) == true && AutoProduction.HasRoom(p, item.def)).ToList();
+            // Fall back to vanilla if output storage is full or filtered; no destruction or confiscation.
+            return exports.Count == 0 || exports.Contains(destination.GetSlotGroup(map)?.parent);
+        }
+        internal static float Backlog(PropertyArea area)
+        {
+            if (!Enabled(area)) return 0f;
+            var orders = GameComponent_Orders.Instance?.Orders;
+            if (orders == null) return 0f;
+            return orders.Any(o => o.rawProduction && o.status == OrderStatus.Accepted && AutoProduction.Active(o) &&
+                o.Supplier() == area && o.ready < o.Remaining &&
+                (o.rawGrowCells.Count > 0 || o.rawMarks.Any(m => m.target != null && m.target.Spawned) ||
+                 area.cells.Any(c => c.InBounds(area.map) && area.map.thingGrid.ThingsListAt(c).Any(t => Product(t) == o.def &&
+                     (t is Plant p && Ripe(p) || t is Mineable && Existing(t, DesignationDefOf.Mine) != null))))) ? 3f : 0f;
+        }
+        internal static bool CanSow(Pawn pawn, IntVec3 cell, bool forced)
+        {
+            if (pawn?.Map == null || pawn.Faction != Faction.OfPlayer) return true;
+            PropertyArea area = PrivateZoneUtility.GetAt(cell, pawn.Map);
+            if (!PrivatePlot(area)) return true;
+            if (!Authorized(area, pawn)) return false;
+            if (!Enabled(area) || !RawSow.Available || forced) return true;
+            var order = GameComponent_Orders.Instance?.Orders.FirstOrDefault(o => o.rawProduction && AutoProduction.Active(o) &&
+                o.status == OrderStatus.Accepted && o.Supplier() == area && o.rawGrowCells.Contains(cell));
+            return order != null && Growing(area).Any(g => g.Key == cell && g.Value.plant.harvestedThingDef == order.def);
+        }
+        internal static void NoteSown(Pawn pawn, IntVec3 cell, ThingDef crop)
+        {
+            if (pawn?.Map == null || crop?.plant?.harvestedThingDef == null) return;
+            PropertyArea area = PrivateZoneUtility.GetAt(cell, pawn.Map);
+            var orders = GameComponent_Orders.Instance?.Orders;
+            if (orders == null) return;
+            foreach (ProductionOrder o in orders.Where(o => o.rawProduction && AutoProduction.Active(o) && o.Supplier() == area &&
+                o.def == crop.plant.harvestedThingDef))
+                o.rawGrowCells.Remove(cell);
+        }
+    }
+
+    // Guard the existing vanilla sowing job; the game still checks season, fertility, work priority and permissions.
+    [HarmonyPatch]
+    internal static class RawSow
+    {
+        private static readonly Type SowType = AccessTools.TypeByName("RimWorld.WorkGiver_GrowerSow");
+        private static readonly MethodInfo Target = SowType == null ? null : AccessTools.Method(SowType, "JobOnCell",
+            new[] { typeof(Pawn), typeof(IntVec3), typeof(bool) });
+        internal static bool Available => Target != null && RawOwnership.Available;
+        public static bool Prepare() => Target != null;
+        public static MethodBase TargetMethod() => Target;
+        public static void Postfix(object __instance, Pawn __0, IntVec3 __1, bool __2, ref Job __result)
+        {
+            if (__result != null && SowType.IsInstanceOfType(__instance) && !RawSupply.CanSow(__0, __1, __2)) __result = null;
+        }
+    }
+}
