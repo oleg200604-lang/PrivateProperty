@@ -160,4 +160,23 @@
   <PP_ShopInvalidPrice>Введіть цілу ціну від 0 до 1 000 000 000.</PP_ShopInvalidPrice>
   <PP_ShopPriceChanged>Ціна зросла; оплата не здійснена.</PP_ShopPriceChanged>
   <PP_ShopUnbacked>Банку бракує срібла для забезпечення рахунків.</PP_ShopUnbacked>
+  <PP_DemandTitle>Попит ринку</PP_DemandTitle>
+  <PP_DemandColony>Колонія</PP_DemandColony>
+  <PP_DemandShop>Магазин {0} ({1})</PP_DemandShop>
+  <PP_DemandWorkshop>Майстерня: {0}</PP_DemandWorkshop>
+  <PP_DemandDay>Днів тому: {0}</PP_DemandDay>
+  <PP_DemandHint>Спожито/продано/поставлено — за добу. Інше — останній погодинний зріз. Запаси: громадські + вітрина + вільний експорт. Закуп.: нестача / за бюджетом.</PP_DemandHint>
+  <PP_DemandEmpty>За цю добу ще немає даних.</PP_DemandEmpty>
+  <PP_DemandFood>Їжа (без уточнення)</PP_DemandFood>
+  <PP_DemandApparel>Одяг (без уточнення)</PP_DemandApparel>
+  <PP_DemandUsed>Спожито</PP_DemandUsed>
+  <PP_DemandRetail>Продано</PP_DemandRetail>
+  <PP_DemandWholesale>Поставлено</PP_DemandWholesale>
+  <PP_DemandNeeded>Потреба</PP_DemandNeeded>
+  <PP_DemandUnmet>Нестача</PP_DemandUnmet>
+  <PP_DemandSolvent>За кошти</PP_DemandSolvent>
+  <PP_DemandSupply>Запаси</PP_DemandSupply>
+  <PP_DemandOrders>Замовл.</PP_DemandOrders>
+  <PP_DemandProcure>Закуп.</PP_DemandProcure>
+  <PP_DemandIndex>Індекс</PP_DemandIndex>
 </LanguageData>
