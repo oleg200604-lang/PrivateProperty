@@ -38,6 +38,14 @@ namespace PrivateProperty
             float high = days == null || days.Count == 0 ? outside : Mathf.Max(outside, days.Max(d => d.highTemperature));
             return (Mathf.Clamp(min + 4f - low, 0f, 40f), Mathf.Clamp(high - max + 4f, 0f, 40f));
         }
+        // Definition-level estimate for a missing item only, without generating a Thing or assuming its stuff.
+        internal static float ApparelDefFit(Pawn pawn, ThingDef def)
+        {
+            if (def?.apparel == null) return 0f;
+            var need = Climate(pawn);
+            return Mathf.Min(need.cold, Mathf.Max(0, Base(def, "Insulation_Cold"))) +
+                Mathf.Min(need.heat, Mathf.Max(0, Base(def, "Insulation_Heat")));
+        }
         internal static float ThermalGain(Pawn pawn, Apparel item, IEnumerable<Apparel> replaced)
         {
             var need = Climate(pawn);
