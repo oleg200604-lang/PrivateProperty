@@ -52,7 +52,7 @@ namespace PrivateProperty
             }
         }
 
-        private static float FoodValue(Pawn pawn, Thing thing)
+        internal static float FoodValue(Pawn pawn, Thing thing)
         {
             if (thing == null || !thing.def.IsNutritionGivingIngestible || thing.def.IsDrug ||
                 thing.def.ingestible == null || !FoodUtility.WillEat(pawn, thing)) return 0f;
@@ -119,7 +119,7 @@ namespace PrivateProperty
 
         // Policy, locked/forced apparel and body-part eligibility are hard constraints.
         // Missing vanilla adapter means no autonomous apparel shopping, not a bypass.
-        private static float ApparelGain(Pawn pawn, Apparel item)
+        internal static float ApparelGain(Pawn pawn, Apparel item)
         {
             if (apparelFailed || RawScore == null || !RawScore.IsStatic || Parts == null || Together == null ||
                 pawn.apparel == null || pawn.story?.traits == null || pawn.story.traits.HasTrait(TraitDefOf.Nudist)) return 0f;
