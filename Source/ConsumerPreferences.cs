@@ -106,13 +106,18 @@ namespace PrivateProperty
         }
         internal static float Score(Pawn pawn, Thing t, int price, int budget, ShopStore shop = null)
         {
-            float value = Value(pawn, t);
+            float value;
+            using (RetailCheck.Enter(pawn, shop, t)) value = Value(pawn, t);
             if (value <= 0f) return 0f;
             float service = shop?.Attractiveness(pawn) ?? 1f;
             float distance = shop == null || !t.Spawned ? 1f :
                 1f / (1f + .003f * (Math.Abs(pawn.Position.x - t.Position.x) + Math.Abs(pawn.Position.z - t.Position.z)));
             float denominator = 1f + 2f * Mathf.Max(0, price) / Mathf.Max(1f, budget);
-            if (!(t is Apparel) && !t.def.IsDrug) denominator += Mathf.Max(0, price) / 40f;
+            if (!(t is Apparel) && !t.def.IsDrug)
+            {
+                float hunger = pawn.needs?.food?.CurLevelPercentage ?? .65f;
+                denominator += Mathf.Max(0, price) / Mathf.Lerp(100f, 40f, Mathf.Clamp01(hunger / .65f));
+            }
             return value * service * distance / denominator;
         }
         internal static float RoomAppeal(ShopStore shop)

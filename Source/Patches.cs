@@ -23,6 +23,7 @@ namespace PrivateProperty
         public static void Postfix(Thing t, Pawn pawn, ref bool __result)
         {
             if (__result || t == null || pawn == null || t is Pawn || !t.Spawned) return;
+            if (RetailCheck.Matches(pawn, t)) return; // scoped, paid-offer evaluation only
             PropertyArea zone = PrivateZoneUtility.GetAt(t.Position, t.Map);
             if (!RawSupply.AllowsNaturalWork(t, pawn) || !ProductionIngredients.Allows(t, pawn) || (zone != null && !PrivateZoneUtility.CanAccess(zone, pawn)) || !AssetOwnership.CanUse(t, pawn) ||
                 ShopUtility.BlockOrdinaryUse(t, pawn))

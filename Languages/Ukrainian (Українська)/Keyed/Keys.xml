@@ -216,4 +216,16 @@
   <PP_TreasuryToPawn>Переказ із казни</PP_TreasuryToPawn>
   <PP_PawnToTreasury>Переказ у казну</PP_PawnToTreasury>
   <PP_BankUnavailable>Немає доступної суми для цієї операції.</PP_BankUnavailable>
+  <PP_FoodTraceTitle>Покупки їжі: останнє рішення</PP_FoodTraceTitle>
+  <PP_FoodTraceNever>Автоматичний пошук їжі ще не зафіксовано.</PP_FoodTraceNever>
+  <PP_FoodTraceInventory>В інвентарі достатньо їжі.</PP_FoodTraceInventory>
+  <PP_FoodTraceMoney>Немає срібла на особистому рахунку.</PP_FoodTraceMoney>
+  <PP_FoodTraceFree>Доступна безкоштовна їжа має перевагу.</PP_FoodTraceFree>
+  <PP_FoodTraceOffers>Пропозицій: {0}; придатних: {1}; за бюджетом: {2}; доступних: {3}.</PP_FoodTraceOffers>
+  <PP_FoodTraceSelected>Обрано: {0} × {1}.</PP_FoodTraceSelected>
+  <PP_FoodTraceReservation>Не вдалося зарезервувати товар.</PP_FoodTraceReservation>
+  <PP_FoodTraceWalking>Іде до магазину.</PP_FoodTraceWalking>
+  <PP_FoodTraceChanged>Потреба в їжі або харчова політика змінилася до оплати.</PP_FoodTraceChanged>
+  <PP_FoodTraceFailed>Покупка не завершена: перевірте товар, ціну, забезпечення банку та доступ.</PP_FoodTraceFailed>
+  <PP_FoodTracePurchased>Куплено: {0} × {1}.</PP_FoodTracePurchased>
 </LanguageData>

@@ -138,14 +138,10 @@ namespace PrivateProperty
         {
             var result = new List<Thing>();
             if (!IsOpen) return result;
-            Pawn seller = Owner;
             Map map = Map;
-            StorageSettings settings = parent.GetStoreSettings();
             foreach (IntVec3 c in parent.GetSlotGroup().CellsList)
                 foreach (Thing t in map.thingGrid.ThingsListAt(c))
-                    if (t.def.category == ThingCategory.Item && t.Spawned && !t.IsForbidden(Faction.OfPlayer) &&
-                        AssetOwnership.OwnerOf(t) == seller && (settings == null || settings.AllowedToAccept(t)))
-                        result.Add(t);
+                    if (Lists(t)) result.Add(t);
             return result.Distinct().ToList();
         }
     }
@@ -280,6 +276,13 @@ namespace PrivateProperty
                 !buyer.InMentalState && buyer.inventory != null;
         }
 
+        internal static bool CanVisitOffer(Pawn buyer, ShopStore counter, Thing stack, int qty)
+        {
+            if (qty <= 0 || !EligibleBuyer(buyer) || counter?.Lists(stack) != true) return false;
+            using (RetailCheck.Enter(buyer, counter, stack))
+                return buyer.CanReserve(stack, 1, qty) && buyer.CanReach(stack, PathEndMode.Touch, Danger.Some);
+        }
+
         public static string PurchaseProblem(Pawn buyer, ShopStore counter, Thing stack, int qty)
         {
             var bank = GameComponent_Bank.Instance;
@@ -372,7 +375,7 @@ namespace PrivateProperty
         public static bool OrderPurchase(Pawn buyer, ShopStore counter, Thing stack, int qty)
         {
             string problem = PurchaseProblem(buyer, counter, stack, qty);
-            if (problem == null && (!buyer.CanReserve(stack) || !buyer.CanReach(stack, PathEndMode.Touch, Danger.Some)))
+            if (problem == null && !CanVisitOffer(buyer, counter, stack, qty))
                 problem = "PP_ShopFailReach".Translate(buyer.LabelShort);
             if (problem != null) { Reject(problem, true); return false; }
             Job job = MakeShoppingJob(stack, qty, false);

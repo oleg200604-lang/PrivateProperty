@@ -373,8 +373,9 @@ namespace PrivateProperty
             }
         }
 
-        private static bool Reachable(Pawn pawn, Offer o) => o.left > 0 && pawn.CanReserve(o.thing) &&
-            pawn.CanReach(o.thing, PathEndMode.Touch, Danger.Some);
+        private static bool Reachable(Pawn pawn, Offer o) => o.left > 0 &&
+            (o.shop != null && o.shop.Owner != pawn ? ShopUtility.CanVisitOffer(pawn, o.shop, o.thing, 1) :
+                !o.thing.IsForbidden(pawn) && pawn.CanReserve(o.thing) && pawn.CanReach(o.thing, PathEndMode.Touch, Danger.Some));
         private static bool Free(Pawn pawn, Offer o) => (o.shop == null || o.shop.Owner == pawn) &&
             AssetOwnership.CanUse(o.thing, pawn) && !ShopUtility.BlockOrdinaryUse(o.thing, pawn);
         private static void SamplePawn(GameComponent_Market market, Map map, DemandDay day, Pawn pawn, List<Offer> offers, List<ShopStore> shops, List<ThingDef> bootstrap)
@@ -382,10 +383,10 @@ namespace PrivateProperty
             int budget = GameComponent_Bank.Instance?.Balance(pawn, ThingDefOf.Silver) ?? 0;
             var food = pawn.needs?.food;
             if (food != null && food.CurLevelPercentage <= 0.65f &&
-                !pawn.inventory.innerContainer.Any(t => t.def.IsNutritionGivingIngestible && !t.def.IsDrug && FoodUtility.WillEat(pawn, t)))
+                !ShopConsumer.HasEnoughCarriedFood(pawn))
             {
-                var candidates = offers.Where(o => o.thing.def.IsNutritionGivingIngestible && ShopConsumer.FoodValue(pawn, o.thing) > 0f &&
-                    (o.shop == null || Free(pawn, o) || o.thing.def.ingestible.preferability >= FoodPreferability.MealSimple))
+                var candidates = offers.Where(o => o.thing.def.IsNutritionGivingIngestible &&
+                    ShopConsumer.FoodOfferValue(pawn, o.thing, Free(pawn, o) ? null : o.shop) > 0f)
                     .OrderByDescending(o => ConsumerPreferences.Score(pawn, o.thing, Free(pawn, o) ? 0 : o.price, budget, Free(pawn,o) ? null : o.shop)).ThenBy(o => o.price).ToList();
                 AllocateNeed(market, map, day, pawn, candidates, shops, bootstrap, "Food", ref budget);
             }
@@ -410,7 +411,7 @@ namespace PrivateProperty
             Offer paid = candidates.FirstOrDefault(o => o.shop != null && o.shop.Owner != pawn && o.price <= availableBudget &&
                 Reachable(pawn, o) && GameComponent_Bank.Instance?.CanPaySale(pawn, o.shop.Owner, o.price) == true);
             if (free != null && (paid == null || category != "Food" ||
-                ConsumerPreferences.Score(pawn, paid.thing, paid.price, budget, paid.shop) <= ConsumerPreferences.Value(pawn, free.thing) * 1.05f))
+                ConsumerPreferences.Score(pawn, paid.thing, paid.price, budget, paid.shop) <= ConsumerPreferences.Score(pawn, free.thing, 0, budget) * 1.05f))
             {
                 var row = day.Row("", free.thing.def); row.needed++; row.Prefer(pawn, free.thing);
                 free.left--; return;
@@ -441,7 +442,7 @@ namespace PrivateProperty
                     ShopStore shop = shops.Find(s => "S:" + s.Key == group.Key.scope && s.Owner != pawn);
                     if (shop == null || shop.parent.GetStoreSettings()?.filter?.Allows(def) != true) continue;
                     bool suitable = category == "Food" ? def.IsNutritionGivingIngestible && !def.IsDrug &&
-                        def.ingestible.preferability >= FoodPreferability.MealSimple && CanEatDef(pawn, def) :
+                        def.ingestible != null && CanEatDef(pawn, def) :
                         ShopConsumer.WantsApparelDef(pawn, def);
                     if (!suitable) continue;
                     float average = (float)(group.Sum(r => r.retailSilver) / (double)Math.Max(1L, group.Sum(r => (long)r.retail)));
@@ -463,7 +464,7 @@ namespace PrivateProperty
                 foreach (ThingDef def in bootstrap.OrderByDescending(d => category == "Apparel" ? ConsumerPreferences.ApparelDefFit(pawn, d) : 0f))
                 {
                     bool suitable = category == "Food" ? def.IsNutritionGivingIngestible && !def.IsDrug &&
-                        def.ingestible != null && def.ingestible.preferability >= FoodPreferability.MealSimple && CanEatDef(pawn, def) :
+                        def.ingestible != null && CanEatDef(pawn, def) :
                         ShopConsumer.WantsApparelDef(pawn, def);
                     if (!suitable) continue;
                     foreach (ShopStore shop in shops.Where(s => AutoProduction.Enabled(s) && s.Owner != pawn &&

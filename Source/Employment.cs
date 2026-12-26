@@ -372,6 +372,12 @@ namespace PrivateProperty
             if (pawn == null || pawn.Faction != Faction.OfPlayer) return true;
             if (EmergencyField != null && (bool)EmergencyField.GetValue(__instance)) return true;
 
+            Job food = EmergencyField == null ? null : ShopConsumer.FoodFallback(pawn);
+            if (food != null)
+            {
+                __result = new ThinkResult(food, __instance);
+                return false;
+            }
             Job delivery = OrderUtility.TryDeliveryJob(pawn);
             if (delivery != null)
             {
