@@ -166,7 +166,7 @@ namespace PrivateProperty
             }
         }
 
-        private static List<Building_WorkTable> BenchesIn(PropertyArea area)
+        internal static List<Building_WorkTable> BenchesIn(PropertyArea area)
         {
             var result = new List<Building_WorkTable>();
             var seen = new HashSet<Thing>();
@@ -593,6 +593,7 @@ namespace PrivateProperty
                         GenSpawn.Spawn(part, pawn.Position, pawn.Map, WipeMode.VanishOrMoveAside);
                 // Payment transfers the whole purchased batch, including anything dropped beside the carrier.
                 o.delivered += count;
+                GameComponent_Market.Instance?.ObserveWholesale(pawn.Map, o, count);
                 o.ready = Mathf.Max(0, o.ready - count);
                 if (carried <= 0) EndJobWith(JobCondition.Incompletable);
             };
