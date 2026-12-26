@@ -72,6 +72,10 @@ namespace PrivateProperty
                 y += 8f;
             }
 
+            Header(ref y, w, "PP_FoodTraceTitle".Translate());
+            Widgets.Label(new Rect(4f, y, w - 4f, 72f), FoodShoppingTrace.Describe(pawn));
+            y += 78f;
+
             if (!ledger.OwnsAnything)
             {
                 GUI.color = Color.gray;
