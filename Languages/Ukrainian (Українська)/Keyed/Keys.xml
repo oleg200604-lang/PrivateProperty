@@ -204,4 +204,16 @@
   <PP_ServiceAppeal>Привабливість магазину: {0}% (до особистих уподобань)</PP_ServiceAppeal>
   <PP_DemandDrug>Препарати</PP_DemandDrug>
   <PP_DemandPreference>Бажаний додатковий захист від холоду: {0} °C | спеки: {1} °C | спостережуваний матеріал: {2}</PP_DemandPreference>
+  <PP_ShowPropertyOverlay>Показувати межі власності</PP_ShowPropertyOverlay>
+  <PP_PropertySearch>Пошук</PP_PropertySearch>
+  <PP_PropertyListEmpty>Власностей не знайдено. Створіть власність.</PP_PropertyListEmpty>
+  <PP_ShrinkProperty>Зменшити власність</PP_ShrinkProperty>
+  <PP_ManageShort>Змінити</PP_ManageShort>
+  <PP_PaintIntoShort>Розширити</PP_PaintIntoShort>
+  <PP_ShrinkShort>Зменшити</PP_ShrinkShort>
+  <PP_NoVault>Спочатку створіть склад або полицю та призначте роль «Банк».</PP_NoVault>
+  <PP_TreasuryDeposit>Внести срібло</PP_TreasuryDeposit>
+  <PP_TreasuryToPawn>Переказ із казни</PP_TreasuryToPawn>
+  <PP_PawnToTreasury>Переказ у казну</PP_PawnToTreasury>
+  <PP_BankUnavailable>Немає доступної суми для цієї операції.</PP_BankUnavailable>
 </LanguageData>
