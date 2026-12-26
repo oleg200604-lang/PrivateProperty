@@ -24,11 +24,11 @@ For 1.6, use an installed 1.6 copy and .NET Framework 4.7.2 targeting pack:
 
 Output: 1.6/Assemblies/PrivateProperty.dll.
 
-Do not copy the 1.6 DLL into the 1.7 directory or manually bundle Harmony/game references. A source checkout is not a ready-to-play mod; ensure the selected version's built DLL is present before installation. If switching versions locally, retain separate game installations and use the explicit version flag.
+Do not copy the 1.6 DLL into the 1.7 directory or manually bundle Harmony/game references. A source checkout is not ready to install until built. For 1.7, download the complete PrivateProperty-v26.2-RimWorld-1.7 artifact from a successful Actions run, extract its PrivateProperty folder into Mods, and activate game-appropriate Harmony first. If switching versions locally, retain separate game installations and use the explicit version flag.
 
 ## Verification status
 All eight Python validators passed locally, including XML parsing, localization, source wiring, independent arithmetic models and version folder isolation. These are not C# compilation or in-game tests.
-Local environment lacks .NET SDK and reference assemblies, and cannot reach NuGet. The proposed GitHub Actions workflow compiles against 1.7 reference assemblies and checks that only the mod DLL is produced. Check Actions for actual results; a workflow in source is not proof of a successful build.
+Local environment lacks .NET SDK and reference assemblies, and cannot reach NuGet. The proposed GitHub Actions workflow compiles against 1.7 reference assemblies and checks that only the mod DLL is produced. The first [GitHub Actions run](https://github.com/oleg200604-lang/PrivateProperty/actions/runs/51942963158) successfully completed static validation, compiled the 1.7 assembly, checked DLL isolation and uploaded the assembly. Subsequent runs also stage an installable 1.7-only mod artifact (with 1.6 metadata removed from the staged copy). Check the latest Actions run before downloading. This does not establish runtime compatibility.
 
 ## Required 1.7 game checks (fresh colony, then copy of an existing save)
 1. Load with the game-appropriate Harmony version. Check Player.log (now under Logs). Confirm PPInit applies all patches without exceptions or missing-target warnings (Harmony 3 validates injection types more strictly). Verify all core property patches, not merely the startup message.
