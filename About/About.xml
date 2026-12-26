@@ -17,5 +17,5 @@
   <loadAfter>
     <li>brrainz.harmony</li>
   </loadAfter>
-  <description>Private Property v25 (source preview): demand-driven caravan interest, dynamic trader weights and bounded additional vanilla arrivals. RimWorld 1.6; compile and validate in game.</description>
+  <description>Private Property v26 (source preview): autonomous external purchasing and surplus sales with physical silver, existing orders and vanilla caravan interest. RimWorld 1.6; compile and validate in game.</description>
 </ModMetaData>
