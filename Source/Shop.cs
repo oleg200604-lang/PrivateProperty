@@ -134,7 +134,7 @@ namespace PrivateProperty
     /// Живий ринок: загальний для всіх магазинів індекс ціни кожного типу товару.
     /// Попит (продані штуки) відносно залишків піднімає ціну, непродане дешевшає, усе повільно тягнеться до 1.
     /// </summary>
-    public class GameComponent_Market : GameComponent
+    public partial class GameComponent_Market : GameComponent
     {
         private Dictionary<ThingDef, float> index = new Dictionary<ThingDef, float>();
         private List<ThingDef> iKeys;
@@ -163,7 +163,9 @@ namespace PrivateProperty
 
         public override void GameComponentTick()
         {
-            if (Find.TickManager.TicksGame % GenDate.TicksPerDay != 0) return;
+            int now = Find.TickManager.TicksGame;
+            if (now % GenDate.TicksPerHour == 0) SampleDemand(now);
+            if (now % GenDate.TicksPerDay != 0) return;
             DailyUpdate();
         }
 
@@ -200,6 +202,7 @@ namespace PrivateProperty
 
         public override void ExposeData()
         {
+            ExposeDemand();
             Scribe_Collections.Look(ref index, "index", LookMode.Def, LookMode.Value, ref iKeys, ref iVals);
             Scribe_Collections.Look(ref pressure, "pressure", LookMode.Def, LookMode.Value, ref pKeys, ref pVals);
             if (Scribe.mode == LoadSaveMode.PostLoadInit)
@@ -315,6 +318,7 @@ namespace PrivateProperty
             purchased = part;
             counter.RecordSale(def, total, qty);
             GameComponent_Market.Instance?.RecordSale(def, qty);
+            GameComponent_Market.Instance?.ObserveRetail(map, counter.Key, def, qty, total);
             if (announce)
             {
                 string who = seller == null ? "PP_AssetColony".Translate().ToString() : seller.LabelShort.ToString();

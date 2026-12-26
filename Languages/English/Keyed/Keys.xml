@@ -160,4 +160,23 @@
   <PP_ShopInvalidPrice>Enter a whole price from 0 to 1,000,000,000.</PP_ShopInvalidPrice>
   <PP_ShopPriceChanged>The price increased; no payment was made.</PP_ShopPriceChanged>
   <PP_ShopUnbacked>The bank lacks enough silver to cover its accounts.</PP_ShopUnbacked>
+  <PP_DemandTitle>Market demand</PP_DemandTitle>
+  <PP_DemandColony>Colony</PP_DemandColony>
+  <PP_DemandShop>Shop {0} ({1})</PP_DemandShop>
+  <PP_DemandWorkshop>Workshop: {0}</PP_DemandWorkshop>
+  <PP_DemandDay>Days ago: {0}</PP_DemandDay>
+  <PP_DemandHint>Used/sales/deliveries: daily flows. Other values: last hourly snapshot. Supply: public + retail + unreserved export. Buy: missing / estimated affordable.</PP_DemandHint>
+  <PP_DemandEmpty>No observations for this day yet.</PP_DemandEmpty>
+  <PP_DemandFood>Food (unspecified)</PP_DemandFood>
+  <PP_DemandApparel>Apparel (unspecified)</PP_DemandApparel>
+  <PP_DemandUsed>Used</PP_DemandUsed>
+  <PP_DemandRetail>Retail</PP_DemandRetail>
+  <PP_DemandWholesale>Delivered</PP_DemandWholesale>
+  <PP_DemandNeeded>Need</PP_DemandNeeded>
+  <PP_DemandUnmet>Unmet</PP_DemandUnmet>
+  <PP_DemandSolvent>Payable</PP_DemandSolvent>
+  <PP_DemandSupply>Supply</PP_DemandSupply>
+  <PP_DemandOrders>Orders</PP_DemandOrders>
+  <PP_DemandProcure>Buy</PP_DemandProcure>
+  <PP_DemandIndex>Index</PP_DemandIndex>
 </LanguageData>
