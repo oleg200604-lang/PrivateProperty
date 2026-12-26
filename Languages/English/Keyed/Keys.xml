@@ -185,4 +185,14 @@
   <PP_AutoRawSupply>Autonomous raw material extraction</PP_AutoRawSupply>
   <PP_DemandInternal>Internal</PP_DemandInternal>
   <PP_OrderInternal>Internal</PP_OrderInternal>
+  <PP_ExternalTitle>Caravan trade interest</PP_ExternalTitle>
+  <PP_ExternalSummary>Local turnover: {0} silver/day | Additional caravan roll: up to {1}%/day</PP_ExternalSummary>
+  <PP_ExternalHint>Estimated opportunities, not actual quotes. Import = traders sell here; export = traders buy here. Relative arrival weight preserves vanilla eligibility. Extra arrivals respect cooldown; unknown stock rules stay neutral.</PP_ExternalHint>
+  <PP_ExternalShowAll>Show unavailable / non-caravan trader definitions</PP_ExternalShowAll>
+  <PP_ExternalInactive>Arrival hook unavailable: forecasts only</PP_ExternalInactive>
+  <PP_ExternalImport>Import interest</PP_ExternalImport>
+  <PP_ExternalExport>Export interest</PP_ExternalExport>
+  <PP_ExternalWeight>Arrival weight</PP_ExternalWeight>
+  <PP_ExternalFactions>Potential factions</PP_ExternalFactions>
+  <PP_ExternalTop>Strongest product signal: {0}</PP_ExternalTop>
 </LanguageData>

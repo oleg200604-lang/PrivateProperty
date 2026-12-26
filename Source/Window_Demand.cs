@@ -47,6 +47,8 @@ namespace PrivateProperty
             if (Widgets.ButtonText(new Rect(280, 36, 45, 30), "−")) dayOffset = Mathf.Min(GameComponent_Market.DemandHistoryDays - 1, dayOffset + 1);
             Widgets.Label(new Rect(335, 40, 160, 30), "PP_DemandDay".Translate(dayOffset));
             if (Widgets.ButtonText(new Rect(500, 36, 45, 30), "+")) dayOffset = Mathf.Max(0, dayOffset - 1);
+            if (Widgets.ButtonText(new Rect(560, 36, 245, 30), "PP_ExternalTitle".Translate()))
+                Find.WindowStack.Add(new Window_ExternalMarket(map));
             Widgets.Label(new Rect(0, 74, rect.width, 46), "PP_DemandHint".Translate());
             if (d == null) { Widgets.Label(new Rect(0, 125, rect.width, 30), "PP_DemandEmpty".Translate()); return; }
             var rows = d.rows.Where(r => r.scope == scope).OrderBy(r => r.def?.label ?? r.category).ToList();
