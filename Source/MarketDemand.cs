@@ -433,7 +433,8 @@ namespace PrivateProperty
                 var historical = market.DemandHistory(map).Take(8).SelectMany(d => d.rows)
                     .Where(r => r.scope.StartsWith("S:") && r.def != null && r.retail > 0)
                     .GroupBy(r => new { r.scope, r.def })
-                    .OrderByDescending(g => g.Sum(r => (long)r.retail)).ThenBy(g => g.Key.def.defName);
+                    .OrderByDescending(g => category == "Apparel" ? ConsumerPreferences.ApparelDefFit(pawn, g.Key.def) : 0f)
+                    .ThenByDescending(g => g.Sum(r => (long)r.retail)).ThenBy(g => g.Key.def.defName);
                 foreach (var group in historical)
                 {
                     ThingDef def = group.Key.def;
@@ -459,7 +460,7 @@ namespace PrivateProperty
                 }
                 // No prior sales: estimate a single locally craftable def, only if a private shop
                 // accepts it and a real pawn can plausibly afford it. No imaginary item or transaction.
-                foreach (ThingDef def in bootstrap)
+                foreach (ThingDef def in bootstrap.OrderByDescending(d => category == "Apparel" ? ConsumerPreferences.ApparelDefFit(pawn, d) : 0f))
                 {
                     bool suitable = category == "Food" ? def.IsNutritionGivingIngestible && !def.IsDrug &&
                         def.ingestible != null && def.ingestible.preferability >= FoodPreferability.MealSimple && CanEatDef(pawn, def) :
