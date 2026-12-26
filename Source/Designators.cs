@@ -49,13 +49,22 @@ namespace PrivateProperty
 
         public override void DesignateSingleCell(IntVec3 c)
         {
-            Comp.Paint(new[] { c }, target);
+            PropertyArea p = Comp?.Paint(new[] { c }, target);
+            OpenNewProperty(p);
         }
 
         public override void DesignateMultiCell(IEnumerable<IntVec3> cells)
         {
-            PropertyArea p = Comp.Paint(cells, target);
+            PropertyArea p = Comp?.Paint(cells, target);
             Finalize(p != null);
+            OpenNewProperty(p);
+        }
+
+        private void OpenNewProperty(PropertyArea p)
+        {
+            if (p == null || target != null) return;
+            Find.DesignatorManager.Deselect();
+            Find.WindowStack.Add(new Window_Property(p));
         }
     }
 
@@ -64,25 +73,35 @@ namespace PrivateProperty
     {
         public override DrawStyleCategoryDef DrawStyleCategory => DrawStyleCategoryDefOf.FilledRectangle;
 
+        private readonly PropertyArea target;
+
         public Designator_ErasePropertyCells()
         {
             defaultLabel = "PP_EraseLabel".Translate();
             defaultDesc = "PP_EraseDesc".Translate();
         }
 
+        public Designator_ErasePropertyCells(PropertyArea target) : this()
+        {
+            this.target = target;
+            defaultLabel = "PP_ShrinkProperty".Translate();
+        }
+
         public override AcceptanceReport CanDesignateCell(IntVec3 c)
         {
-            return c.InBounds(Find.CurrentMap) && Comp.GetAt(c) != null;
+            if (Find.CurrentMap == null || !c.InBounds(Find.CurrentMap) || Comp == null) return false;
+            PropertyArea area = Comp.GetAt(c);
+            return area != null && (target == null || area == target);
         }
 
         public override void DesignateSingleCell(IntVec3 c)
         {
-            Comp.Erase(new[] { c });
+            Comp?.Erase(new[] { c }, target);
         }
 
         public override void DesignateMultiCell(IEnumerable<IntVec3> cells)
         {
-            Comp.Erase(cells);
+            Comp?.Erase(cells, target);
             Finalize(true);
         }
     }
