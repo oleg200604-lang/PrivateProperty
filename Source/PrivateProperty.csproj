@@ -1,24 +1,44 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
-    <TargetFramework>net472</TargetFramework>
+    <RimWorldVersion Condition="'$(RimWorldVersion)' == ''">1.7</RimWorldVersion>
+    <TargetFramework Condition="'$(RimWorldVersion)' == '1.7'">net10.0</TargetFramework>
+    <TargetFramework Condition="'$(RimWorldVersion)' == '1.6'">net472</TargetFramework>
     <AssemblyName>PrivateProperty</AssemblyName>
     <RootNamespace>PrivateProperty</RootNamespace>
     <LangVersion>9.0</LangVersion>
-    <OutputPath>..\1.6\Assemblies\</OutputPath>
+    <OutputPath>../$(RimWorldVersion)/Assemblies/</OutputPath>
     <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
     <GenerateAssemblyInfo>false</GenerateAssemblyInfo>
-    <!-- Змініть на шлях до вашої гри -->
-    <RimWorldPath Condition="'$(RimWorldPath)'==''">C:\Program Files (x86)\Steam\steamapps\common\RimWorld</RimWorldPath>
-    <Managed>$(RimWorldPath)\RimWorldWin64_Data\Managed</Managed>
+    <GenerateDependencyFile>false</GenerateDependencyFile>
+    <CopyLocalLockFileAssemblies>false</CopyLocalLockFileAssemblies>
+    <RimWorldPath Condition="'$(RimWorldPath)' == '' and '$(RimWorldVersion)' == '1.6'">C:\Program Files (x86)\Steam\steamapps\common\RimWorld</RimWorldPath>
+    <Managed>$(RimWorldPath)/RimWorldWin64_Data/Managed</Managed>
   </PropertyGroup>
-  <ItemGroup>
-    <PackageReference Include="Lib.Harmony" Version="2.3.3" ExcludeAssets="runtime" />
+  <!-- Compile against the reference assemblies by default on 1.7.
+       An explicit RimWorldPath selects the real game binaries instead. -->
+  <ItemGroup Condition="'$(RimWorldVersion)' == '1.7'">
+    <PackageReference Include="Lib.Harmony" Version="3.0.0-rc.11" ExcludeAssets="runtime" PrivateAssets="all" />
   </ItemGroup>
-  <ItemGroup>
-    <Reference Include="Assembly-CSharp"><HintPath>$(Managed)\Assembly-CSharp.dll</HintPath><Private>False</Private></Reference>
-    <Reference Include="UnityEngine"><HintPath>$(Managed)\UnityEngine.dll</HintPath><Private>False</Private></Reference>
-    <Reference Include="UnityEngine.CoreModule"><HintPath>$(Managed)\UnityEngine.CoreModule.dll</HintPath><Private>False</Private></Reference>
-    <Reference Include="UnityEngine.TextRenderingModule"><HintPath>$(Managed)\UnityEngine.TextRenderingModule.dll</HintPath><Private>False</Private></Reference>
-    <Reference Include="UnityEngine.IMGUIModule"><HintPath>$(Managed)\UnityEngine.IMGUIModule.dll</HintPath><Private>False</Private></Reference>
+  <ItemGroup Condition="'$(RimWorldVersion)' == '1.7' and '$(RimWorldPath)' == ''">
+    <PackageReference Include="Krafs.Rimworld.Ref" Version="1.7.5041" ExcludeAssets="runtime" PrivateAssets="all" />
   </ItemGroup>
+  <ItemGroup Condition="'$(RimWorldVersion)' == '1.7' and '$(RimWorldPath)' != ''">
+    <Reference Include="Assembly-CSharp"><HintPath>$(RimWorldPath)/Assembly-CSharp.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="Waylith"><HintPath>$(RimWorldPath)/Waylith.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="UnityStubs"><HintPath>$(RimWorldPath)/UnityStubs.dll</HintPath><Private>false</Private></Reference>
+  </ItemGroup>
+  <!-- Retain the original 1.6 installed-game build path. -->
+  <ItemGroup Condition="'$(RimWorldVersion)' == '1.6'">
+    <PackageReference Include="Lib.Harmony" Version="2.3.3" ExcludeAssets="runtime" PrivateAssets="all" />
+    <Reference Include="Assembly-CSharp"><HintPath>$(Managed)/Assembly-CSharp.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="UnityEngine"><HintPath>$(Managed)/UnityEngine.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="UnityEngine.CoreModule"><HintPath>$(Managed)/UnityEngine.CoreModule.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="UnityEngine.TextRenderingModule"><HintPath>$(Managed)/UnityEngine.TextRenderingModule.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="UnityEngine.IMGUIModule"><HintPath>$(Managed)/UnityEngine.IMGUIModule.dll</HintPath><Private>false</Private></Reference>
+  </ItemGroup>
+  <Target Name="ValidateGameReferences" BeforeTargets="PrepareForBuild">
+    <Error Condition="'$(RimWorldVersion)' != '1.6' and '$(RimWorldVersion)' != '1.7'" Text="RimWorldVersion must be 1.6 or 1.7." />
+    <Error Condition="'$(RimWorldVersion)' == '1.6' and !Exists('$(Managed)/Assembly-CSharp.dll')" Text="Set RimWorldPath to your RimWorld 1.6 installation." />
+    <Error Condition="'$(RimWorldVersion)' == '1.7' and '$(RimWorldPath)' != '' and (!Exists('$(RimWorldPath)/Assembly-CSharp.dll') or !Exists('$(RimWorldPath)/Waylith.dll') or !Exists('$(RimWorldPath)/UnityStubs.dll'))" Text="Set RimWorldPath to the RimWorld 1.7 directory containing Assembly-CSharp.dll, Waylith.dll and UnityStubs.dll, or omit it to use RimRef." />
+  </Target>
 </Project>
