@@ -234,7 +234,7 @@ namespace PrivateProperty
             {
                 Thing t = job.targetB.Thing;
                 bool apparel = t is Apparel;
-                bool wants = t != null && (apparel ? ShopConsumer.WantsApparel(pawn, t) :
+                bool wants = t != null && (apparel ? ShopConsumer.WantsApparel(pawn, t) : t.def.IsDrug ? ConsumerPreferences.WantsDrug(pawn, t) :
                     pawn.needs?.food != null && pawn.needs.food.CurLevelPercentage <= .65f &&
                     !pawn.inventory.innerContainer.Any(x => x.def.IsNutritionGivingIngestible && !x.def.IsDrug && FoodUtility.WillEat(pawn, x)) &&
                     ShopConsumer.FoodValue(pawn, t) > 0f);
