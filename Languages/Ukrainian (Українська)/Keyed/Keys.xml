@@ -179,4 +179,7 @@
   <PP_DemandOrders>Замовл.</PP_DemandOrders>
   <PP_DemandProcure>Закуп.</PP_DemandProcure>
   <PP_DemandIndex>Індекс</PP_DemandIndex>
+  <PP_AutoProcure>Автопоповнення</PP_AutoProcure>
+  <PP_AutoProduction>Автономне виробництво та закупівлі</PP_AutoProduction>
+  <PP_OrderWorkshop>Майстерня: {0}</PP_OrderWorkshop>
 </LanguageData>
