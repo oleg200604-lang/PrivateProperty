@@ -32,7 +32,7 @@ namespace PrivateProperty
             if (comp == null) { Close(); return; }
 
             Text.Font = GameFont.Medium;
-            Widgets.Label(new Rect(0f, 0f, inRect.width - 260f, 32f), "PP_OrdersTitle".Translate());
+            Widgets.Label(new Rect(0f, 0f, inRect.width - 430f, 32f), "PP_OrdersTitle".Translate());
             Text.Font = GameFont.Small;
 
             string who = shop != null && shop.Owner != null
@@ -41,6 +41,8 @@ namespace PrivateProperty
             if (Widgets.ButtonText(new Rect(inRect.width - 250f, 0f, 240f, 30f), "PP_OrdersNew".Translate().ToString() + ": " + who))
                 StartNewOrder(comp);
 
+            if (Widgets.ButtonText(new Rect(inRect.width - 420f, 0f, 160f, 30f), "PP_DemandTitle".Translate()))
+                Find.WindowStack.Add(new Window_Demand(shop?.Map ?? Find.CurrentMap, shop?.Key));
             float y = 42f;
             Widgets.Label(new Rect(4f, y, 40f, 24f), "<b>#</b>");
             Widgets.Label(new Rect(44f, y, 150f, 24f), "<b>" + "PP_OrderBuyer".Translate() + "</b>");
