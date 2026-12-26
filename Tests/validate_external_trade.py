@@ -18,7 +18,7 @@ assert 'o.status != OrderStatus.Open' in jobs and 'o.internalTransfer' in jobs
 assert 'AutoProduction.FreeBudget(comp, o.buyerPawn, o)' in jobs and 'OrderUtility.AcceptsActual(o, item)' in jobs
 assert 'o.delivered += qty' in jobs and 'o.quantity = o.delivered + Math.Min(o.Remaining, units)' in production
 assert 'ExternalJobs.WorkJob(pawn)' in read('Employment.cs')
-assert read('ShopConsumer.cs').count('ExternalJobs.PersonalJob(visitor, selected')==2
+assert read('ShopConsumer.cs').count('ExternalJobs.PersonalJob(visitor, selected')==3
 assert 'AnyLocalCommitment(map, def)' in jobs and '!shop.IsColony' in jobs and 'StorageRole.Export' in jobs
 assert 'ExternalJobs.HasImportOffer(area, x.def)' in production
 assert 'externalImportedV26' in market and 'externalExportedV26' in market
