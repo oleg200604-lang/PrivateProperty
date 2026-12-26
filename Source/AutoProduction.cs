@@ -24,7 +24,7 @@ namespace PrivateProperty
             StorageRoles.EntryOf(shop.parent, false)?.autoProcure == true;
         internal static bool Enabled(PropertyArea area) => area != null && area.type == PrivateZoneType.Workshop &&
             AssetOwnership.ValidOwner(area.Owner) && area.autoProduction;
-        private static long FreeBudget(GameComponent_Orders comp, Pawn pawn, ProductionOrder except = null)
+        internal static long FreeBudget(GameComponent_Orders comp, Pawn pawn, ProductionOrder except = null)
         {
             if (!AssetOwnership.ValidOwner(pawn)) return 0;
             long left = GameComponent_Bank.Instance?.Balance(pawn, ThingDefOf.Silver) ?? 0;
@@ -53,7 +53,7 @@ namespace PrivateProperty
             }
             return false;
         }
-        private static bool BuyerEnabled(ProductionOrder o)
+        internal static bool BuyerEnabled(ProductionOrder o)
         {
             if (!OrderUtility.BuyerStoreValid(o) || o.destKey == null) return false;
             if (o.buyerAreaId >= 0) return Enabled(OrderUtility.BuyerShopArea(o));
@@ -173,7 +173,7 @@ namespace PrivateProperty
         }
         internal static void Accept(ProductionOrder o, Map map, PropertyArea area, Pawn seller, int units, int price, bool stock, string source = null)
         {
-            o.quantity = Math.Min(o.quantity, units);
+            o.quantity = o.delivered + Math.Min(o.Remaining, units);
             o.supplierMapId = map.uniqueID;
             o.supplierAreaId = area?.id ?? -1;
             o.supplierPawn = seller;
@@ -288,7 +288,7 @@ namespace PrivateProperty
                 var pick = options.FirstOrDefault(x => pool.Where(t => t.Key.def == x.def && ing.filter.Allows(t.Key) &&
                     (ing.IsFixedIngredient || bill.ingredientFilter == null || bill.ingredientFilter.Allows(t.Key))).Sum(t => (long)t.Value) >= (long)x.count * runs);
                 if (pick == null) pick = options.FirstOrDefault(x => !InChain(comp, contract, x.def) && OrderUtility.StoresIn(area, StorageRole.None).Any(p =>
-                    p.GetStoreSettings()?.filter.Allows(x.def) == true && HasRoom(p, x.def)) && HasLocalSupplier(area, x.def));
+                    p.GetStoreSettings()?.filter.Allows(x.def) == true && HasRoom(p, x.def)) && (HasLocalSupplier(area, x.def) || ExternalJobs.HasImportOffer(area, x.def)));
                 if (pick == null) return false;
                 chosen.Add(pick.def);
                 long need = (long)pick.count * runs;
