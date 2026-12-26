@@ -17,5 +17,5 @@
   <loadAfter>
     <li>brrainz.harmony</li>
   </loadAfter>
-  <description>Private Property v24 (source preview): contract-driven raw resources, zero-payment same-owner supply, vanilla planting/mining/harvest and local production. RimWorld 1.6; compile and validate in game.</description>
+  <description>Private Property v25 (source preview): demand-driven caravan interest, dynamic trader weights and bounded additional vanilla arrivals. RimWorld 1.6; compile and validate in game.</description>
 </ModMetaData>
