@@ -17,7 +17,11 @@ namespace PrivateProperty
     [HarmonyPatch]
     public static class Patch_GetFood_PreferShop
     {
-        private static MethodBase FindTarget() => AccessTools.Method(typeof(JobGiver_GetFood), "TryGiveJob", new[] { typeof(Pawn) });
+        private static MethodBase FindTarget()
+        {
+            var method = AccessTools.Method(typeof(JobGiver_GetFood), "TryGiveJob", new[] { typeof(Pawn) });
+            return method?.DeclaringType == typeof(JobGiver_GetFood) && method.ReturnType == typeof(Job) ? method : null;
+        }
         [HarmonyPrepare]
         public static bool Prepare()
         {
@@ -27,10 +31,14 @@ namespace PrivateProperty
         }
         [HarmonyTargetMethod]
         public static MethodBase TargetMethod() => FindTarget();
-        public static void Postfix(Pawn pawn, ref Job __result)
+        [HarmonyPriority(Priority.Last)]
+        public static void Postfix(Pawn __0, ref Job __result)
         {
-            Job job = ShopConsumer.FoodJob(pawn, __result);
+            Job job = ShopConsumer.FoodJob(__0, __result);
             if (job != null) __result = job;
+            else if (__result?.def == JobDefOf.Ingest &&
+                ShopUtility.BlockOrdinaryUse(__result.targetA.Thing, __0))
+                __result = null; // a desperate vanilla food search must not bypass retail payment
         }
     }
 
@@ -97,8 +105,19 @@ namespace PrivateProperty
         {
             Thing stack = job.targetA.Thing;
             ShopStore shop = stack != null && stack.Spawned ? StorageRoles.ShopAt(stack.Position, stack.Map) : null;
-            if (ShopUtility.PurchaseProblem(pawn, shop, stack, job.count) != null) return false;
-            if (!pawn.Reserve(job.targetA, job, 1, job.count, null, errorOnFailed)) return false;
+            bool food = stack?.def.IsNutritionGivingIngestible == true && !stack.def.IsDrug;
+            string problem = ShopUtility.PurchaseProblem(pawn, shop, stack, job.count);
+            if (problem != null)
+            {
+                if (food) FoodShoppingTrace.Transaction(pawn, problem);
+                return false;
+            }
+            using (RetailCheck.Enter(pawn, shop, stack))
+                if (!pawn.Reserve(job.targetA, job, 1, job.count, null, errorOnFailed))
+                {
+                    if (food) FoodShoppingTrace.Transaction(pawn, "PP_FoodTraceReservation".Translate());
+                    return false;
+                }
             if (quotedUnit == 0)
             {
                 shopKey = shop.Key;
@@ -106,6 +125,7 @@ namespace PrivateProperty
                 quotedColony = shop.IsColony;
                 quotedUnit = ShopUtility.UnitPrice(shop, stack);
             }
+            if (food) FoodShoppingTrace.Transaction(pawn, "PP_FoodTraceWalking".Translate());
             return true;
         }
 
@@ -120,15 +140,25 @@ namespace PrivateProperty
                 Thing stack = job.targetA.Thing;
                 ShopStore shop = stack != null && stack.Spawned ? StorageRoles.ShopAt(stack.Position, stack.Map) : null;
                 bool wear = job.targetB.IsValid && !job.playerForced;
+                bool food = stack?.def.IsNutritionGivingIngestible == true && !stack.def.IsDrug;
+                if (food && !job.playerForced && (!ShopConsumer.Hungry(pawn) ||
+                    ShopConsumer.HasEnoughCarriedFood(pawn) || ShopConsumer.FoodOfferValue(pawn, stack, shop) <= 0f))
+                {
+                    FoodShoppingTrace.Transaction(pawn, "PP_FoodTraceChanged".Translate());
+                    EndJobWith(JobCondition.Incompletable);
+                    return;
+                }
                 // Old in-flight v19 jobs do not have a bound quote; cancel without payment.
                 if (shop == null || quotedUnit <= 0 || shop.Key != shopKey || shop.Owner != quotedSeller ||
                     shop.IsColony != quotedColony || (wear && !ShopConsumer.WantsApparel(pawn, stack)) ||
                     (!job.playerForced && stack != null && stack.def.IsDrug && !ConsumerPreferences.WantsDrug(pawn, stack)) ||
                     !ShopUtility.TryBuy(pawn, shop, stack, job.count, job.playerForced, out Thing purchased, quotedUnit))
                 {
+                    if (food) FoodShoppingTrace.Transaction(pawn, "PP_FoodTraceFailed".Translate());
                     EndJobWith(JobCondition.Incompletable);
                     return;
                 }
+                if (food) FoodShoppingTrace.Transaction(pawn, "PP_FoodTracePurchased".Translate(purchased.LabelCap, job.count));
                 if (wear) ShopConsumer.WearPurchased(pawn, purchased);
             };
             yield return buy;
