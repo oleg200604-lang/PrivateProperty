@@ -204,4 +204,16 @@
   <PP_ServiceAppeal>Store appeal: {0}% (before personal preferences)</PP_ServiceAppeal>
   <PP_DemandDrug>Drugs</PP_DemandDrug>
   <PP_DemandPreference>Desired extra cold protection: {0} °C | heat: {1} °C | observed material preference: {2}</PP_DemandPreference>
+  <PP_ShowPropertyOverlay>Show property boundaries</PP_ShowPropertyOverlay>
+  <PP_PropertySearch>Search</PP_PropertySearch>
+  <PP_PropertyListEmpty>No matching properties. Create a property to begin.</PP_PropertyListEmpty>
+  <PP_ShrinkProperty>Remove cells from property</PP_ShrinkProperty>
+  <PP_ManageShort>Manage</PP_ManageShort>
+  <PP_PaintIntoShort>Expand</PP_PaintIntoShort>
+  <PP_ShrinkShort>Shrink</PP_ShrinkShort>
+  <PP_NoVault>Create a storage zone or shelf and assign it the Bank role first.</PP_NoVault>
+  <PP_TreasuryDeposit>Deposit silver</PP_TreasuryDeposit>
+  <PP_TreasuryToPawn>Transfer from treasury</PP_TreasuryToPawn>
+  <PP_PawnToTreasury>Transfer to treasury</PP_PawnToTreasury>
+  <PP_BankUnavailable>No available amount for this transaction.</PP_BankUnavailable>
 </LanguageData>
