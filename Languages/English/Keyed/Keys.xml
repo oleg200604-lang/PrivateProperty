@@ -201,4 +201,7 @@
   <PP_ExternalActual>Today: imports {0} silver | exports {1} silver</PP_ExternalActual>
   <PP_ExternalAuto>Autonomous external trade</PP_ExternalAuto>
   <PP_ExternalQuoteUnavailable>Price API unavailable: auto trade disabled</PP_ExternalQuoteUnavailable>
+  <PP_ServiceAppeal>Store appeal: {0}% (before personal preferences)</PP_ServiceAppeal>
+  <PP_DemandDrug>Drugs</PP_DemandDrug>
+  <PP_DemandPreference>Desired extra cold protection: {0} °C | heat: {1} °C | observed material preference: {2}</PP_DemandPreference>
 </LanguageData>
