@@ -228,4 +228,24 @@
   <PP_FoodTraceChanged>Food need or policy changed before payment.</PP_FoodTraceChanged>
   <PP_FoodTraceFailed>Checkout failed: check stock, price, bank backing and access.</PP_FoodTraceFailed>
   <PP_FoodTracePurchased>Purchased {0} × {1}.</PP_FoodTracePurchased>
+  <PP_EconomyMarket>Market</PP_EconomyMarket>
+  <PP_EconomyShops>Shops</PP_EconomyShops>
+  <PP_EconomyOther>Other / uncategorized</PP_EconomyOther>
+  <PP_EconomyFood>Food</PP_EconomyFood>
+  <PP_EconomyHintToday>Need and supply: latest hourly sample. Listed and asking prices: live. Click a product for offers; hover for details.</PP_EconomyHintToday>
+  <PP_EconomyHintHistory>Historical hourly snapshot and actual daily sales. No historical asking prices.</PP_EconomyHintHistory>
+  <PP_EconomyCollapse>Collapse all</PP_EconomyCollapse>
+  <PP_EconomyListedNow>Listed now</PP_EconomyListedNow>
+  <PP_EconomyListedSample>Listed (sample)</PP_EconomyListedSample>
+  <PP_EconomyAskAverage>Avg. ask</PP_EconomyAskAverage>
+  <PP_EconomySoldAverage>Avg. sold</PP_EconomySoldAverage>
+  <PP_EconomyAskTip>Current asking price per unit, weighted by actual listed stack quantities. No mixed-category price.</PP_EconomyAskTip>
+  <PP_EconomySoldTip>Actual retail silver divided by sold units for the selected day. Not a forecast, wholesale price or vanilla market value.</PP_EconomySoldTip>
+  <PP_EconomyProductTypes>Types</PP_EconomyProductTypes>
+  <PP_EconomyClosed>Closed</PP_EconomyClosed>
+  <PP_EconomyNoShops>No matching shops on this map.</PP_EconomyNoShops>
+  <PP_EconomyOpenShop>Open shop</PP_EconomyOpenShop>
+  <PP_EconomyPriceRange>Price range</PP_EconomyPriceRange>
+  <PP_EconomyOfferSummary>Average listed price: {0} silver / unit. Total listed: {1}.</PP_EconomyOfferSummary>
+  <PP_EconomyCategoryTip>Totals include every product in this category, even while searching. Mixed products have no average price.</PP_EconomyCategoryTip>
 </LanguageData>

@@ -228,4 +228,24 @@
   <PP_FoodTraceChanged>Потреба в їжі або харчова політика змінилася до оплати.</PP_FoodTraceChanged>
   <PP_FoodTraceFailed>Покупка не завершена: перевірте товар, ціну, забезпечення банку та доступ.</PP_FoodTraceFailed>
   <PP_FoodTracePurchased>Куплено: {0} × {1}.</PP_FoodTracePurchased>
+  <PP_EconomyMarket>Ринок</PP_EconomyMarket>
+  <PP_EconomyShops>Магазини</PP_EconomyShops>
+  <PP_EconomyOther>Інше / без категорії</PP_EconomyOther>
+  <PP_EconomyFood>Їжа</PP_EconomyFood>
+  <PP_EconomyHintToday>Попит і запас: останній годинний знімок. Продаж і ціни: зараз. Клік по товару — пропозиції, наведення — деталі.</PP_EconomyHintToday>
+  <PP_EconomyHintHistory>Історичний знімок попиту й запасів та фактичні продажі за день. Ціни пропозицій за минулі дні невідомі.</PP_EconomyHintHistory>
+  <PP_EconomyCollapse>Згорнути все</PP_EconomyCollapse>
+  <PP_EconomyListedNow>На продажу</PP_EconomyListedNow>
+  <PP_EconomyListedSample>Виставлено</PP_EconomyListedSample>
+  <PP_EconomyAskAverage>Сер. ціна</PP_EconomyAskAverage>
+  <PP_EconomySoldAverage>Сер. продаж</PP_EconomySoldAverage>
+  <PP_EconomyAskTip>Поточна ціна за одиницю, зважена за кількістю виставлених предметів. Для змішаних категорій не обчислюється.</PP_EconomyAskTip>
+  <PP_EconomySoldTip>Фактично отримане за роздріб срібло / кількість проданих одиниць за вибраний день. Не прогноз, оптова чи ванільна ціна.</PP_EconomySoldTip>
+  <PP_EconomyProductTypes>Види</PP_EconomyProductTypes>
+  <PP_EconomyClosed>Закрито</PP_EconomyClosed>
+  <PP_EconomyNoShops>На цій карті немає відповідних магазинів.</PP_EconomyNoShops>
+  <PP_EconomyOpenShop>Відкрити</PP_EconomyOpenShop>
+  <PP_EconomyPriceRange>Діапазон</PP_EconomyPriceRange>
+  <PP_EconomyOfferSummary>Середня ціна: {0} срібла за одиницю. Виставлено: {1}.</PP_EconomyOfferSummary>
+  <PP_EconomyCategoryTip>Підсумок охоплює всі товари категорії, навіть під час пошуку. Для різних товарів спільна середня ціна не обчислюється.</PP_EconomyCategoryTip>
 </LanguageData>
