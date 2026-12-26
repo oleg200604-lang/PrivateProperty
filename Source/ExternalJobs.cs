@@ -236,7 +236,7 @@ namespace PrivateProperty
                 bool apparel = t is Apparel;
                 bool wants = t != null && (apparel ? ShopConsumer.WantsApparel(pawn, t) : t.def.IsDrug ? ConsumerPreferences.WantsDrug(pawn, t) :
                     pawn.needs?.food != null && pawn.needs.food.CurLevelPercentage <= .65f &&
-                    !pawn.inventory.innerContainer.Any(x => x.def.IsNutritionGivingIngestible && !x.def.IsDrug && FoodUtility.WillEat(pawn, x)) &&
+                    !ShopConsumer.HasEnoughCarriedFood(pawn) &&
                     ShopConsumer.FoodValue(pawn, t) > 0f);
                 int qty = t == null || maxUnit <= 0 ? 0 : (int)Math.Min(Math.Min(job.count, t.stackCount), ExternalJobs.PersonalBudget(pawn) / maxUnit);
                 if (!wants || qty <= 0 || !ExternalSettlement.Buy(pawn, job.targetA.Thing as Pawn, pawn, t, qty, maxUnit, out Thing purchased, out int paid))
