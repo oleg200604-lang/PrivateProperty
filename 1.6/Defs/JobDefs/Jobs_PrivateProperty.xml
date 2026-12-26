@@ -47,4 +47,22 @@
     <allowOpportunisticPrefix>false</allowOpportunisticPrefix>
   </JobDef>
 
+  <JobDef>
+    <defName>PP_ExternalPurchase</defName>
+    <driverClass>PrivateProperty.JobDriver_ExternalPurchase</driverClass>
+    <reportString>shopping at a visiting trader.</reportString>
+    <casualInterruptible>true</casualInterruptible>
+  </JobDef>
+  <JobDef>
+    <defName>PP_ExternalProcure</defName>
+    <driverClass>PrivateProperty.JobDriver_ExternalProcure</driverClass>
+    <reportString>procuring goods from a visiting trader.</reportString>
+    <allowOpportunisticPrefix>false</allowOpportunisticPrefix>
+  </JobDef>
+  <JobDef>
+    <defName>PP_ExternalExport</defName>
+    <driverClass>PrivateProperty.JobDriver_ExternalExport</driverClass>
+    <reportString>selling goods to a visiting trader.</reportString>
+    <allowOpportunisticPrefix>false</allowOpportunisticPrefix>
+  </JobDef>
 </Defs>
