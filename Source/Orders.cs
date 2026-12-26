@@ -33,6 +33,10 @@ namespace PrivateProperty
         public int createdTick;
         // v23: same order record for retail replenishment and workshop input.
         public bool automatic, stockOnly;
+        public bool internalTransfer, rawProduction;
+        public List<int> rawTargets = new List<int>();
+        public List<RawDesignation> rawMarks = new List<RawDesignation>();
+        public List<IntVec3> rawGrowCells = new List<IntVec3>();
         public int buyerMapId = -1, buyerAreaId = -1, parentOrderId = -1, lastProgressTick;
         public string sourceStoreKey;
         public Pawn supplierPawn;
@@ -67,6 +71,11 @@ namespace PrivateProperty
             Scribe_Values.Look(ref createdTick, "createdTick");
             Scribe_Values.Look(ref automatic, "automatic");
             Scribe_Values.Look(ref stockOnly, "stockOnly");
+            Scribe_Values.Look(ref internalTransfer, "internalTransfer");
+            Scribe_Values.Look(ref rawProduction, "rawProduction");
+            Scribe_Collections.Look(ref rawTargets, "rawTargets", LookMode.Value);
+            Scribe_Collections.Look(ref rawMarks, "rawMarks", LookMode.Deep);
+            Scribe_Collections.Look(ref rawGrowCells, "rawGrowCells", LookMode.Value);
             Scribe_Values.Look(ref buyerMapId, "buyerMapId", -1);
             Scribe_Values.Look(ref buyerAreaId, "buyerAreaId", -1);
             Scribe_Values.Look(ref parentOrderId, "parentOrderId", -1);
@@ -80,6 +89,10 @@ namespace PrivateProperty
             {
                 if (billIds == null) billIds = new List<string>();
                 if (benchIds == null) benchIds = new List<int>();
+                if (rawTargets == null) rawTargets = new List<int>();
+                if (rawMarks == null) rawMarks = new List<RawDesignation>();
+                rawMarks.RemoveAll(m => m == null || m.def == null);
+                if (rawGrowCells == null) rawGrowCells = new List<IntVec3>();
             }
         }
     }
@@ -124,7 +137,7 @@ namespace PrivateProperty
             bool hourly = now % GenDate.TicksPerHour == 0;
             bool daily = now % GenDate.TicksPerDay == 0;
 
-            if (hourly) AutoProduction.Tick(this, now);
+            if (hourly) { RawSupply.Tick(this); AutoProduction.Tick(this, now); }
             foreach (ProductionOrder o in orders.Where(x => x.status == OrderStatus.Open).ToList())
             {
                 if (!OrderUtility.BuyerStoreValid(o))
@@ -138,7 +151,7 @@ namespace PrivateProperty
                     }
                     else OrderUtility.TryAccept(o);
                 }
-                if (daily && o.status == OrderStatus.Open && o.offerPerUnit < o.maxPerUnit)
+                if (daily && !o.internalTransfer && o.status == OrderStatus.Open && o.offerPerUnit < o.maxPerUnit)
                     o.offerPerUnit = Mathf.Min(o.maxPerUnit, Mathf.Max(o.offerPerUnit + 1, Mathf.RoundToInt(o.offerPerUnit * 1.05f)));
             }
             OrderUtility.Reallocate(this);
@@ -367,7 +380,9 @@ namespace PrivateProperty
         {
             if (order.status == OrderStatus.Delivered || order.status == OrderStatus.Cancelled) return;
             RemoveBills(order);
+            RawSupply.ClearMarks(order);
             order.status = OrderStatus.Cancelled;
+            if (order.automatic) order.lastProgressTick = Find.TickManager.TicksGame;
             order.ready = 0;
             var comp = GameComponent_Orders.Instance;
             if (comp != null)
@@ -390,7 +405,7 @@ namespace PrivateProperty
                 foreach (IntVec3 c in p.GetSlotGroup().CellsList)
                     foreach (Thing t in sup.map.thingGrid.ThingsListAt(c))
                         if (t.Spawned && t.def == def && !t.IsForbidden(Faction.OfPlayer) &&
-                            AssetOwnership.OwnerOf(t) == sup.Owner && seen.Add(t)) yield return t;
+                            AssetOwnership.OwnerOf(t) == sup.Owner && p.GetStoreSettings()?.AllowedToAccept(t) == true && seen.Add(t)) yield return t;
         }
         internal static Pawn Seller(ProductionOrder o) => o.automatic ? o.supplierPawn : o.Supplier()?.Owner;
         internal static bool SourceValid(ProductionOrder o)
@@ -401,11 +416,13 @@ namespace PrivateProperty
                 if (store == null) return false;
                 var shop = new ShopStore(store);
                 return shop.IsOpen && shop.Map?.uniqueID == o.supplierMapId && shop.Owner == o.supplierPawn &&
-                    shop.Owner != o.buyerPawn;
+                    !o.internalTransfer && shop.Owner != o.buyerPawn;
             }
             PropertyArea sup = o.Supplier();
             return sup != null && sup.type == PrivateZoneType.Workshop && AssetOwnership.ValidOwner(sup.Owner) &&
-                sup.Owner != o.buyerPawn && (!o.automatic || sup.Owner == o.supplierPawn);
+                (o.internalTransfer ? o.automatic && o.buyerPawn == sup.Owner && o.buyerPawn == o.supplierPawn &&
+                    BuyerShopArea(o) != sup && o.agreedPerUnit == 0 : sup.Owner != o.buyerPawn) &&
+                (!o.automatic || sup.Owner == o.supplierPawn);
         }
         internal static IEnumerable<Thing> SourceThings(ProductionOrder o)
         {
@@ -432,6 +449,7 @@ namespace PrivateProperty
                 if (o.delivered >= o.quantity)
                 {
                     RemoveBills(o);
+                    RawSupply.ClearMarks(o);
                     o.status = OrderStatus.Delivered;
                     o.ready = 0;
                     Messages.Message("PP_OrderDone".Translate(o.quantity, o.def.label), MessageTypeDefOf.PositiveEvent, false);
@@ -591,6 +609,9 @@ namespace PrivateProperty
         {
             GameComponent_Bank bank = GameComponent_Bank.Instance;
             Pawn seller = Seller(o);
+            if (o.internalTransfer)
+                return count > 0 && SourceValid(o) && BuyerStoreValid(o) && AssetOwnership.ValidOwner(o.buyerPawn) &&
+                    seller == o.buyerPawn && o.agreedPerUnit == 0;
             if (!SourceValid(o) || !BuyerStoreValid(o) || bank == null || count <= 0 ||
                 (o.buyerPawn != null && (!AssetOwnership.ValidOwner(o.buyerPawn) || o.buyerPawn == seller))) return false;
             long cost = (long)o.agreedPerUnit * count;
@@ -703,8 +724,9 @@ namespace PrivateProperty
                     if (!GenPlace.TryPlaceThing(part, pawn.Position, pawn.Map, ThingPlaceMode.Near))
                         GenSpawn.Spawn(part, pawn.Position, pawn.Map, WipeMode.VanishOrMoveAside);
                 // Payment transfers the whole purchased batch, including anything dropped beside the carrier.
-                GameComponent_Market.Instance?.ObserveWholesale(pawn.Map, o, count);
-                if (o.sourceStoreKey != null)
+                if (o.internalTransfer) GameComponent_Market.Instance?.ObserveInternalTransfer(pawn.Map, o, count);
+                else GameComponent_Market.Instance?.ObserveWholesale(pawn.Map, o, count);
+                if (!o.internalTransfer && o.sourceStoreKey != null)
                 {
                     var store = StorageRoles.FindByKey(o.sourceStoreKey);
                     if (store != null) new ShopStore(store).RecordWholesale(o.agreedPerUnit * count, count);

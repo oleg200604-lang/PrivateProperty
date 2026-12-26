@@ -21,7 +21,7 @@ namespace PrivateProperty
 
         public PropertyArea Target => p;
 
-        public override Vector2 InitialSize => new Vector2(420f, 830f);
+        public override Vector2 InitialSize => new Vector2(440f, 858f);
 
         public Window_Property(PropertyArea property)
         {
@@ -129,6 +129,8 @@ namespace PrivateProperty
             if (p.type == PrivateZoneType.Workshop && p.Owner != null)
             {
                 Widgets.CheckboxLabeled(new Rect(0f, y, w, 24f), "PP_AutoProduction".Translate(), ref p.autoProduction);
+                y += 28f;
+                Widgets.CheckboxLabeled(new Rect(0f, y, w, 24f), "PP_AutoRawSupply".Translate(), ref p.autoRawSupply);
                 y += 28f;
             }
             // --- резиденти ---

@@ -46,6 +46,7 @@ namespace PrivateProperty
         public List<IntVec3> cells = new List<IntVec3>();
 
         public bool autoProduction = true;
+        public bool autoRawSupply; // explicit opt-in: may designate natural resource extraction
         public bool autoHire = true;      // роботодавець сам наймає й звільняє за навантаженням
         public int maxEmployees = 2;      // верхня межа штату
         public float busyEma = 0.5f;      // частка запитів роботи, на які для працівників знайшлось діло у власності
@@ -255,6 +256,7 @@ namespace PrivateProperty
             Scribe_Collections.Look(ref residents, "residents", LookMode.Reference);
             Scribe_Values.Look(ref autoHire, "autoHire", true);
             Scribe_Values.Look(ref autoProduction, "autoProduction", true);
+            Scribe_Values.Look(ref autoRawSupply, "autoRawSupply", false);
             Scribe_Values.Look(ref maxEmployees, "maxEmployees", 2);
             Scribe_Values.Look(ref busyEma, "busyEma", 0.5f);
             Scribe_Values.Look(ref backlogEma, "backlogEma");

@@ -22,25 +22,25 @@ namespace PrivateProperty
             (o.status == OrderStatus.Open || o.status == OrderStatus.Accepted);
         internal static bool Enabled(ShopStore shop) => shop != null && shop.IsOpen && !shop.IsColony &&
             StorageRoles.EntryOf(shop.parent, false)?.autoProcure == true;
-        private static bool Enabled(PropertyArea area) => area != null && area.type == PrivateZoneType.Workshop &&
+        internal static bool Enabled(PropertyArea area) => area != null && area.type == PrivateZoneType.Workshop &&
             AssetOwnership.ValidOwner(area.Owner) && area.autoProduction;
         private static long FreeBudget(GameComponent_Orders comp, Pawn pawn, ProductionOrder except = null)
         {
             if (!AssetOwnership.ValidOwner(pawn)) return 0;
             long left = GameComponent_Bank.Instance?.Balance(pawn, ThingDefOf.Silver) ?? 0;
-            foreach (ProductionOrder o in comp.Orders.Where(o => o != except && Active(o) && o.buyerPawn == pawn))
+            foreach (ProductionOrder o in comp.Orders.Where(o => o != except && Active(o) && !o.internalTransfer && o.buyerPawn == pawn))
             {
                 int price = o.status == OrderStatus.Accepted ? o.agreedPerUnit : o.maxPerUnit;
                 left = Math.Max(0, left - (long)Math.Max(0, price) * o.Remaining);
             }
             return left;
         }
-        private static int Price(float expected)
+        internal static int Price(float expected)
         {
             if (float.IsNaN(expected) || expected <= 1f) return 1;
             return (int)Math.Min(1000000000d, Math.Ceiling(expected));
         }
-        private static float Value(ThingDef def) => def.BaseMarketValue * (GameComponent_Market.Instance?.IndexOf(def) ?? 1f);
+        internal static float Value(ThingDef def) => def.BaseMarketValue * (GameComponent_Market.Instance?.IndexOf(def) ?? 1f);
         private static bool InChain(GameComponent_Orders comp, ProductionOrder parent, ThingDef def)
         {
             var ids = new HashSet<int>();
@@ -59,6 +59,18 @@ namespace PrivateProperty
             if (o.buyerAreaId >= 0) return Enabled(OrderUtility.BuyerShopArea(o));
             return Enabled(new ShopStore(StorageRoles.FindByKey(o.destKey)));
         }
+        private static bool WaitingForRaw(GameComponent_Orders comp, ProductionOrder o)
+        {
+            if (o.rawProduction) return true;
+            var parents = new HashSet<int> { o.id };
+            for (int i = 0; i < MaxChain; i++)
+            {
+                var children = comp.Orders.Where(x => Active(x) && parents.Contains(x.parentOrderId)).ToList();
+                if (children.Any(x => x.rawProduction)) return true;
+                foreach (ProductionOrder child in children) parents.Add(child.id);
+            }
+            return false;
+        }
         internal static void Tick(GameComponent_Orders comp, int now)
         {
             // Cancel stale or disabled automatic work; recursive cancellations handled by parent validation.
@@ -67,11 +79,12 @@ namespace PrivateProperty
                 ProductionOrder parent = o.parentOrderId < 0 ? null : comp.Orders.Find(x => x.id == o.parentOrderId);
                 if (!BuyerEnabled(o) || (o.parentOrderId >= 0 && !Active(parent)) ||
                     (o.status == OrderStatus.Accepted && o.sourceStoreKey == null && !Enabled(o.Supplier())) ||
-                    now - Math.Max(o.createdTick, o.lastProgressTick) >= Timeout)
+                    (o.rawProduction && !RawSupply.Enabled(o.Supplier())) ||
+                    now - Math.Max(o.createdTick, o.lastProgressTick) >= (WaitingForRaw(comp, o) ? RawSupply.Timeout : Timeout))
                     OrderUtility.Cancel(o);
             }
             if (now % Interval != 0 || GameComponent_Market.Instance == null || GameComponent_Bank.Instance == null) return;
-            if (BankUtility.PhysicalCount(ThingDefOf.Silver) < GameComponent_Bank.Instance.TotalClaims(ThingDefOf.Silver)) return;
+            // Unbacked silver blocks purchases, but never a same-owner physical transfer.
             try
             {
                 foreach (Map map in Find.Maps.Where(m => m.IsPlayerHome).OrderBy(m => m.uniqueID))
@@ -92,7 +105,7 @@ namespace PrivateProperty
                     foreach (PropertyArea area in OrderUtility.Enterprises().Where(a => a.map == map && Enabled(a)).OrderBy(a => a.id))
                     {
                         ProductionOrder parent = comp.Orders.Where(o => Active(o) && o.status == OrderStatus.Accepted &&
-                            o.Supplier() == area && !o.stockOnly).OrderBy(o => o.id).FirstOrDefault();
+                            o.Supplier() == area && !o.stockOnly && !o.rawProduction).OrderBy(o => o.id).FirstOrDefault();
                         foreach (DemandRow row in rows.Where(r => r.scope == "W:" + area.id)
                             .OrderByDescending(r => r.procurement).ThenBy(r => r.def.defName))
                         {
@@ -107,7 +120,7 @@ namespace PrivateProperty
             }
             catch (Exception e) { Log.Warning("[PrivateProperty] v23 procurement scan failed: " + e.GetBaseException().Message); }
         }
-        private static bool HasRoom(ISlotGroupParent p, ThingDef def)
+        internal static bool HasRoom(ISlotGroupParent p, ThingDef def)
         {
             Map map = StorageRoles.MapOf(p);
             if (map == null || p.GetSlotGroup() == null) return false;
@@ -135,15 +148,20 @@ namespace PrivateProperty
                 (area == null || !t.IsInAnyStorage())))) return;
             if (map.mapPawns.FreeColonistsSpawned.Any(p => p.carryTracker?.CarriedThing is Thing t &&
                 t.def == row.def && AssetOwnership.OwnerOf(t) == buyer)) return;
-            int quantity = (int)Math.Min(MaxBatch, Math.Min(Math.Max(0, Math.Ceiling(row.procurement)),
-                FreeBudget(comp, buyer) / Math.Max(1, ceiling)));
+            bool preferInternal = !comp.Orders.Any(o => o.internalTransfer && o.status == OrderStatus.Cancelled &&
+                o.destKey == key && o.def == row.def && now - Math.Max(o.createdTick, o.lastProgressTick) < Timeout) &&
+                HasOwnSupply(comp, map, plot, buyer, row.def);
+            bool backed = BankUtility.PhysicalCount(ThingDefOf.Silver) >= GameComponent_Bank.Instance.TotalClaims(ThingDefOf.Silver);
+            long capacity = preferInternal ? MaxBatch : backed ? FreeBudget(comp, buyer) / Math.Max(1, ceiling) : 0;
+            int quantity = (int)Math.Min(MaxBatch, Math.Min(Math.Max(0, Math.Ceiling(row.procurement)), capacity));
             if (quantity <= 0) return;
             var order = comp.Create(row.def, quantity, buyer, key);
             order.automatic = true;
             order.buyerMapId = map.uniqueID;
             order.buyerAreaId = area?.id ?? -1;
             order.parentOrderId = parent?.id ?? -1;
-            order.offerPerUnit = order.maxPerUnit = ceiling;
+            order.internalTransfer = preferInternal;
+            order.offerPerUnit = order.maxPerUnit = preferInternal ? 0 : ceiling;
             order.lastProgressTick = now;
         }
         private static int AvailableExport(GameComponent_Orders comp, PropertyArea area, ProductionOrder order)
@@ -153,7 +171,7 @@ namespace PrivateProperty
             long stock = OrderUtility.ExportThings(area, order.def).Where(t => OrderUtility.AcceptsActual(order, t)).Sum(t => (long)t.stackCount);
             return (int)Math.Max(0, Math.Min(int.MaxValue, stock - committed));
         }
-        private static void Accept(ProductionOrder o, Map map, PropertyArea area, Pawn seller, int units, int price, bool stock, string source = null)
+        internal static void Accept(ProductionOrder o, Map map, PropertyArea area, Pawn seller, int units, int price, bool stock, string source = null)
         {
             o.quantity = Math.Min(o.quantity, units);
             o.supplierMapId = map.uniqueID;
@@ -171,11 +189,13 @@ namespace PrivateProperty
             var comp = GameComponent_Orders.Instance;
             var map = StorageRoles.MapOf(StorageRoles.FindByKey(o.destKey));
             if (map == null || comp == null) return false;
-            int maxUnits = (int)Math.Min(o.Remaining, FreeBudget(comp, o.buyerPawn, o) / Math.Max(1, o.maxPerUnit));
+            if (!o.internalTransfer && (GameComponent_Bank.Instance == null ||
+                BankUtility.PhysicalCount(ThingDefOf.Silver) < GameComponent_Bank.Instance.TotalClaims(ThingDefOf.Silver))) return false;
+            int maxUnits = o.internalTransfer ? o.Remaining : (int)Math.Min(o.Remaining, FreeBudget(comp, o.buyerPawn, o) / Math.Max(1, o.maxPerUnit));
             if (maxUnits <= 0) return false;
-            var areas = OrderUtility.Enterprises().Where(a => a.map == map && a.Owner != o.buyerPawn && Enabled(a)).OrderBy(a => a.id).ToList();
+            var areas = OrderUtility.Enterprises().Where(a => a.map == map && (o.internalTransfer ? a.Owner == o.buyerPawn && a != OrderUtility.BuyerShopArea(o) : a.Owner != o.buyerPawn) && Enabled(a)).OrderBy(a => a.id).ToList();
             // Existing offered stock is preferred to new production. No access to ordinary public/private stock.
-            int wholesale = Price(Value(o.def) * 0.80f);
+            int wholesale = o.internalTransfer ? 0 : Price(Value(o.def) * 0.80f);
             if (wholesale <= o.maxPerUnit)
                 foreach (PropertyArea area in areas)
                 {
@@ -183,7 +203,7 @@ namespace PrivateProperty
                     if (units > 0) { Accept(o, map, area, area.Owner, units, wholesale, true); return true; }
                 }
             // Only workshops may buy inputs from retail stores; no endless retailer-to-retailer resale.
-            if (o.buyerAreaId >= 0)
+            if (!o.internalTransfer && o.buyerAreaId >= 0)
                 foreach (var shop in StorageRoles.ShopStores(map).Where(s => s.IsOpen && s.Owner != o.buyerPawn).OrderBy(s => s.Key))
                 {
                     long committed = comp.Orders.Where(x => Active(x) && x.status == OrderStatus.Accepted && x.sourceStoreKey == shop.Key &&
@@ -194,6 +214,9 @@ namespace PrivateProperty
                     int units = (int)Math.Min(maxUnits, Math.Max(0, group.Sum(t => (long)t.stackCount) - committed));
                     if (units > 0) { Accept(o, map, shop.Shop, shop.Owner, units, group.Key, true, shop.Key); return true; }
                 }
+            // Natural extraction uses the same contract and physical export queue.
+            foreach (PropertyArea area in areas)
+                if (RawSupply.TryAccept(comp, o, area, maxUnits, wholesale)) return true;
             // One managed production contract per workshop; never modify a player's bills.
             if (!ProductionIngredients.Available) return false;
             foreach (PropertyArea area in areas)
@@ -215,7 +238,7 @@ namespace PrivateProperty
                         int units = Math.Min(maxUnits, runs * per);
                         // Price protects both buyer's maximum and producer's cost including labor and surplus batch.
                         int ask = Price(cost * OrderUtility.AcceptMargin / Math.Max(1, units));
-                        if (ask > o.maxPerUnit) continue;
+                        if (!o.internalTransfer && ask > o.maxPerUnit) continue;
                         bill.repeatMode = BillRepeatModeDefOf.RepeatCount;
                         bill.repeatCount = runs;
                         bill.SetStoreMode(BillStoreModeDefOf.SpecificStockpile, export.GetSlotGroup());
@@ -227,7 +250,7 @@ namespace PrivateProperty
                         o.billIds.Add(bill.GetUniqueLoadID());
                         o.benchIds.Add(bench.thingIDNumber);
                         bench.BillStack.AddBill(bill);
-                        Accept(o, map, area, area.Owner, units, Math.Max(ask, Math.Min(wholesale, o.maxPerUnit)), false);
+                        Accept(o, map, area, area.Owner, units, o.internalTransfer ? 0 : Math.Max(ask, Math.Min(wholesale, o.maxPerUnit)), false);
                         return true;
                     }
                 }
@@ -276,8 +299,13 @@ namespace PrivateProperty
                     int n = (int)Math.Min(need, pool[t]); pool[t] -= n; need -= n;
                     if (need == 0) break;
                 }
-                purchase += need * Price(Value(pick.def) * 1.25f);
-                cost += (float)(need * Math.Max(0, Price(Value(pick.def) * 1.25f) - Value(pick.def)));
+                // A feasible same-owner export/production source needs no cash transfer; the
+                // base opportunity cost is still retained in the producer's profitability estimate.
+                if (need > 0 && !HasOwnSupply(comp, area.map, area, area.Owner, pick.def))
+                {
+                    purchase += need * Price(Value(pick.def) * 1.25f);
+                    cost += (float)(need * Math.Max(0, Price(Value(pick.def) * 1.25f) - Value(pick.def)));
+                }
             }
             if (purchase > FreeBudget(comp, area.Owner)) return false;
             if (bill.ingredientFilter != null)
@@ -287,13 +315,24 @@ namespace PrivateProperty
             }
             return !float.IsNaN(cost) && !float.IsInfinity(cost);
         }
+        private static bool RecipeSupply(PropertyArea a, ThingDef def)
+        {
+            return OrderUtility.StoresIn(a, StorageRole.Export).Count > 0 &&
+                OrderUtility.BenchesIn(a).Any(b => b.def.AllRecipes != null && b.def.AllRecipes.Any(r => r.AvailableNow &&
+                    r.products != null && r.products.Count == 1 && r.products[0].thingDef == def));
+        }
+        private static bool HasOwnSupply(GameComponent_Orders comp, Map map, PropertyArea buyerPlot, Pawn owner, ThingDef def)
+        {
+            return OrderUtility.Enterprises().Any(a => a.map == map && a != buyerPlot && a.Owner == owner && Enabled(a) &&
+                (OrderUtility.ExportStock(a, def) > comp.Orders.Where(o => Active(o) && o.Supplier() == a && o.def == def).Sum(o => (long)o.Remaining) ||
+                    (!comp.Orders.Any(o => Active(o) && o.Supplier() == a && !o.stockOnly) &&
+                    (RecipeSupply(a, def) || RawSupply.CanSupply(a, def)))));
+        }
         private static bool HasLocalSupplier(PropertyArea buyer, ThingDef def)
         {
             if (StorageRoles.ShopStores(buyer.map).Any(s => s.IsOpen && s.Owner != buyer.Owner && s.Stock().Any(t => t.def == def))) return true;
-            return OrderUtility.Enterprises().Any(a => a.map == buyer.map && a.Owner != buyer.Owner && Enabled(a) &&
-                (OrderUtility.ExportStock(a, def) > 0 || OrderUtility.StoresIn(a, StorageRole.Export).Count > 0 &&
-                OrderUtility.BenchesIn(a).Any(b => b.def.AllRecipes != null && b.def.AllRecipes.Any(r => r.AvailableNow &&
-                    r.products != null && r.products.Count == 1 && r.products[0].thingDef == def))));
+            return OrderUtility.Enterprises().Any(a => a.map == buyer.map && a != buyer && Enabled(a) &&
+                (OrderUtility.ExportStock(a, def) > 0 || RecipeSupply(a, def) || RawSupply.CanSupply(a, def)));
         }
     }
 }

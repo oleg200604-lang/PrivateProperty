@@ -16,7 +16,7 @@ namespace PrivateProperty
     {
         public string scope = "", category = "";
         public ThingDef def;
-        public int consumed, retail, wholesale;
+        public int consumed, retail, wholesale, internalMoved;
         public long retailSilver;
         public float needed, unmet, solvent, publicStock, retailStock, exportStock, ordered, procurement, procurementSolvent, reservedExport, priceIndex;
         public void ExposeData()
@@ -27,6 +27,7 @@ namespace PrivateProperty
             Scribe_Values.Look(ref consumed, "consumed");
             Scribe_Values.Look(ref retail, "retail");
             Scribe_Values.Look(ref wholesale, "wholesale");
+            Scribe_Values.Look(ref internalMoved, "internalMoved");
             Scribe_Values.Look(ref retailSilver, "retailSilver");
             Scribe_Values.Look(ref needed, "needed");
             Scribe_Values.Look(ref unmet, "unmet");
@@ -133,6 +134,23 @@ namespace PrivateProperty
                 w.priceIndex = c.priceIndex;
             }
         }
+        public void ObserveInternalTransfer(Map map, ProductionOrder order, int count)
+        {
+            if (map == null || order?.def == null || count <= 0 || !order.internalTransfer) return;
+            DemandDay d = CurrentDay(map);
+            DemandRow c = d.Row("", order.def);
+            DemandRow w = d.Row("W:" + order.supplierAreaId, order.def);
+            c.internalMoved = AddUnits(c.internalMoved, count);
+            w.internalMoved = AddUnits(w.internalMoved, count);
+            c.priceIndex = w.priceIndex = IndexOf(order.def);
+            if (order.destKey != null)
+            {
+                string scope = order.buyerAreaId >= 0 ? "W:" + order.buyerAreaId : "S:" + order.destKey;
+                DemandRow destination = d.Row(scope, order.def);
+                destination.internalMoved = AddUnits(destination.internalMoved, count);
+                destination.priceIndex = c.priceIndex;
+            }
+        }
         private void SampleDemand(int now)
         {
             if (lastDemandSample == now) return;
@@ -151,7 +169,7 @@ namespace PrivateProperty
                 }
                 foreach (DemandRow row in d.rows)
                     if (row.def != null) row.priceIndex = IndexOf(row.def);
-                d.rows.RemoveAll(r => r.consumed == 0 && r.retail == 0 && r.wholesale == 0 &&
+                d.rows.RemoveAll(r => r.consumed == 0 && r.retail == 0 && r.wholesale == 0 && r.internalMoved == 0 &&
                     r.needed == 0 && r.unmet == 0 && r.solvent == 0 && r.publicStock == 0 && r.retailStock == 0 &&
                     r.exportStock == 0 && r.reservedExport == 0 && r.ordered == 0 && r.procurement == 0);
             }
@@ -234,7 +252,9 @@ namespace PrivateProperty
             var bootstrap = OrderUtility.Enterprises().Where(a => a.map == map && a.autoProduction &&
                 OrderUtility.StoresIn(a, StorageRole.Export).Count > 0).SelectMany(a => OrderUtility.BenchesIn(a))
                 .SelectMany(b => b.def.AllRecipes ?? new List<RecipeDef>()).Where(r => r.AvailableNow && r.products != null && r.products.Count == 1)
-                .Select(r => r.products[0].thingDef).Where(d => d != null && d.BaseMarketValue > 0).Distinct().OrderBy(d => d.BaseMarketValue)
+                .Select(r => r.products[0].thingDef)
+                .Concat(OrderUtility.Enterprises().Where(a => a.map == map).SelectMany(RawSupply.PotentialProducts))
+                .Where(d => d != null && d.BaseMarketValue > 0).Distinct().OrderBy(d => d.BaseMarketValue)
                 .ThenBy(d => d.defName).ToList();
             foreach (Pawn pawn in map.mapPawns.FreeColonists.Where(ShopUtility.EligibleBuyer).OrderBy(p => p.thingIDNumber))
                 SamplePawn(market, map, day, pawn, offers, shops, bootstrap);

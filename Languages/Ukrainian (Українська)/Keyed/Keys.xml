@@ -182,4 +182,7 @@
   <PP_AutoProcure>Автопоповнення</PP_AutoProcure>
   <PP_AutoProduction>Автономне виробництво та закупівлі</PP_AutoProduction>
   <PP_OrderWorkshop>Майстерня: {0}</PP_OrderWorkshop>
+  <PP_AutoRawSupply>Автономне отримання сировини</PP_AutoRawSupply>
+  <PP_DemandInternal>Внутр.</PP_DemandInternal>
+  <PP_OrderInternal>Внутрішнє</PP_OrderInternal>
 </LanguageData>

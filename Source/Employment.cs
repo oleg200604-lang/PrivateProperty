@@ -165,7 +165,7 @@ namespace PrivateProperty
                     if (filled < g.CellsList.Count * 0.25f) restock += 2f;
                 }
 
-            return idleBenches * 2f + Math.Min(loose, 20) * 0.25f + restock;
+            return idleBenches * 2f + Math.Min(loose, 20) * 0.25f + restock + RawSupply.Backlog(area);
         }
 
         // ---------- Цикл роботодавця ----------

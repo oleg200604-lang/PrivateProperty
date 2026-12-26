@@ -182,4 +182,7 @@
   <PP_AutoProcure>Auto restock</PP_AutoProcure>
   <PP_AutoProduction>Autonomous production and procurement</PP_AutoProduction>
   <PP_OrderWorkshop>Workshop: {0}</PP_OrderWorkshop>
+  <PP_AutoRawSupply>Autonomous raw material extraction</PP_AutoRawSupply>
+  <PP_DemandInternal>Internal</PP_DemandInternal>
+  <PP_OrderInternal>Internal</PP_OrderInternal>
 </LanguageData>
