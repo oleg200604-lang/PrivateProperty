@@ -76,14 +76,14 @@ namespace PrivateProperty
                     ? o.delivered + "/" + o.quantity + (o.ready > 0 ? " (+" + o.ready + ")" : "")
                     : "0/" + o.quantity;
                 if (o.status == OrderStatus.Delivered) progress = o.quantity + "/" + o.quantity;
-                string price = o.status == OrderStatus.Open
+                string price = o.internalTransfer ? "PP_OrderInternal".Translate().ToString() : o.status == OrderStatus.Open
                     ? o.offerPerUnit + " → " + o.maxPerUnit
                     : (o.agreedPerUnit > 0 ? o.agreedPerUnit.ToString() : "-");
                 PropertyArea sup = o.Supplier();
                 string supplier = o.sourceStoreKey != null ? "PP_OrderShop".Translate(o.supplierPawn?.LabelShort.ToString() ?? "PP_OrderColony".Translate().ToString()).ToString() :
                     sup != null ? sup.label : ("PP_OrderStatus" + o.status).Translate().ToString();
 
-                Widgets.Label(new Rect(4f, row.y + 3f, 36f, 24f), o.id.ToString() + (o.automatic ? "*" : ""));
+                Widgets.Label(new Rect(4f, row.y + 3f, 36f, 24f), o.id.ToString() + (o.rawProduction ? "R" : o.automatic ? "*" : ""));
                 Widgets.Label(new Rect(44f, row.y + 3f, 150f, 24f), buyer.Truncate(150f));
                 Widgets.Label(new Rect(200f, row.y + 3f, 150f, 24f), (o.quantity + " × " + o.def.label).Truncate(150f));
                 Widgets.Label(new Rect(355f, row.y + 3f, 110f, 24f), progress);
