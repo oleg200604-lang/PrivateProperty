@@ -22,6 +22,18 @@ namespace PrivateProperty
         private StorageEntry Entry => StorageRoles.EntryOf(parent, true);
         public int Revenue => Entry?.revenue ?? 0;
         public int SalesCount => Entry?.salesCount ?? 0;
+        private int appealTick = -1;
+        private float appeal = 1f;
+        public float ServiceAppeal
+        {
+            get
+            {
+                int now = Find.TickManager.TicksGame;
+                if (appealTick != now) { appeal = ConsumerPreferences.RoomAppeal(this); appealTick = now; }
+                return appeal;
+            }
+        }
+        public float Attractiveness(Pawn pawn) => ConsumerPreferences.PersonalAppeal(pawn, ServiceAppeal);
 
         public PropertyArea Shop
         {
