@@ -216,4 +216,16 @@
   <PP_TreasuryToPawn>Transfer from treasury</PP_TreasuryToPawn>
   <PP_PawnToTreasury>Transfer to treasury</PP_PawnToTreasury>
   <PP_BankUnavailable>No available amount for this transaction.</PP_BankUnavailable>
+  <PP_FoodTraceTitle>Food shopping: last decision</PP_FoodTraceTitle>
+  <PP_FoodTraceNever>No automatic food check recorded yet.</PP_FoodTraceNever>
+  <PP_FoodTraceInventory>Enough edible food in inventory.</PP_FoodTraceInventory>
+  <PP_FoodTraceMoney>No silver on personal bank account.</PP_FoodTraceMoney>
+  <PP_FoodTraceFree>Usable free food is preferred.</PP_FoodTraceFree>
+  <PP_FoodTraceOffers>Offers: {0}; edible: {1}; affordable: {2}; reachable: {3}.</PP_FoodTraceOffers>
+  <PP_FoodTraceSelected>Chosen: {0} × {1}.</PP_FoodTraceSelected>
+  <PP_FoodTraceReservation>Purchase reservation failed.</PP_FoodTraceReservation>
+  <PP_FoodTraceWalking>Going to shop.</PP_FoodTraceWalking>
+  <PP_FoodTraceChanged>Food need or policy changed before payment.</PP_FoodTraceChanged>
+  <PP_FoodTraceFailed>Checkout failed: check stock, price, bank backing and access.</PP_FoodTraceFailed>
+  <PP_FoodTracePurchased>Purchased {0} × {1}.</PP_FoodTracePurchased>
 </LanguageData>
