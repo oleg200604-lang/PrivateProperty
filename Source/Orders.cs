@@ -31,6 +31,11 @@ namespace PrivateProperty
         public int supplierMapId = -1;
         public int supplierAreaId = -1;
         public int createdTick;
+        // v23: same order record for retail replenishment and workshop input.
+        public bool automatic, stockOnly;
+        public int buyerMapId = -1, buyerAreaId = -1, parentOrderId = -1, lastProgressTick;
+        public string sourceStoreKey;
+        public Pawn supplierPawn;
         public int payBlockedUntil;     // не вистачило грошей: до цього тіку забирати не пробуємо
         public List<string> billIds = new List<string>();
         public List<int> benchIds = new List<int>();
@@ -60,6 +65,14 @@ namespace PrivateProperty
             Scribe_Values.Look(ref supplierMapId, "supplierMapId", -1);
             Scribe_Values.Look(ref supplierAreaId, "supplierAreaId", -1);
             Scribe_Values.Look(ref createdTick, "createdTick");
+            Scribe_Values.Look(ref automatic, "automatic");
+            Scribe_Values.Look(ref stockOnly, "stockOnly");
+            Scribe_Values.Look(ref buyerMapId, "buyerMapId", -1);
+            Scribe_Values.Look(ref buyerAreaId, "buyerAreaId", -1);
+            Scribe_Values.Look(ref parentOrderId, "parentOrderId", -1);
+            Scribe_Values.Look(ref lastProgressTick, "lastProgressTick");
+            Scribe_Values.Look(ref sourceStoreKey, "sourceStoreKey");
+            Scribe_References.Look(ref supplierPawn, "supplierPawn");
             Scribe_Values.Look(ref payBlockedUntil, "payBlockedUntil");
             Scribe_Collections.Look(ref billIds, "billIds", LookMode.Value);
             Scribe_Collections.Look(ref benchIds, "benchIds", LookMode.Value);
@@ -111,11 +124,20 @@ namespace PrivateProperty
             bool hourly = now % GenDate.TicksPerHour == 0;
             bool daily = now % GenDate.TicksPerDay == 0;
 
+            if (hourly) AutoProduction.Tick(this, now);
             foreach (ProductionOrder o in orders.Where(x => x.status == OrderStatus.Open).ToList())
             {
                 if (!OrderUtility.BuyerStoreValid(o))
                 { OrderUtility.Cancel(o); continue; }
-                if (hourly) OrderUtility.TryAccept(o);
+                if (hourly)
+                {
+                    if (o.automatic)
+                    {
+                        try { AutoProduction.TryAccept(o); }
+                        catch (Exception e) { OrderUtility.Cancel(o); Log.Warning("[PrivateProperty] v23 order planning failed: " + e.GetBaseException().Message); }
+                    }
+                    else OrderUtility.TryAccept(o);
+                }
                 if (daily && o.status == OrderStatus.Open && o.offerPerUnit < o.maxPerUnit)
                     o.offerPerUnit = Mathf.Min(o.maxPerUnit, Mathf.Max(o.offerPerUnit + 1, Mathf.RoundToInt(o.offerPerUnit * 1.05f)));
             }
@@ -237,7 +259,7 @@ namespace PrivateProperty
             return units == int.MaxValue ? 0 : units;
         }
 
-        private static List<ISlotGroupParent> StoresIn(PropertyArea area, StorageRole role)
+        internal static List<ISlotGroupParent> StoresIn(PropertyArea area, StorageRole role)
         {
             var result = new List<ISlotGroupParent>();
             if (area.map == null) return result;
@@ -347,31 +369,66 @@ namespace PrivateProperty
             RemoveBills(order);
             order.status = OrderStatus.Cancelled;
             order.ready = 0;
+            var comp = GameComponent_Orders.Instance;
+            if (comp != null)
+                foreach (ProductionOrder child in comp.Orders.Where(x => x.automatic && x.parentOrderId == order.id).ToList())
+                    Cancel(child);
         }
 
         // ---------- Готове на експорті ----------
-        private static int ExportStock(PropertyArea sup, ThingDef def)
+        internal static int ExportStock(PropertyArea sup, ThingDef def)
         {
-            int n = 0;
+            long n = ExportThings(sup, def).Sum(t => (long)t.stackCount);
+            return (int)Math.Min(int.MaxValue, n);
+        }
+
+        internal static IEnumerable<Thing> ExportThings(PropertyArea sup, ThingDef def)
+        {
+            if (sup?.map == null) yield break;
+            var seen = new HashSet<Thing>();
             foreach (ISlotGroupParent p in StoresIn(sup, StorageRole.Export))
                 foreach (IntVec3 c in p.GetSlotGroup().CellsList)
                     foreach (Thing t in sup.map.thingGrid.ThingsListAt(c))
-                        if (t.def == def && AssetOwnership.OwnerOf(t) == sup.Owner) n += t.stackCount;
-            return n;
+                        if (t.Spawned && t.def == def && !t.IsForbidden(Faction.OfPlayer) &&
+                            AssetOwnership.OwnerOf(t) == sup.Owner && seen.Add(t)) yield return t;
+        }
+        internal static Pawn Seller(ProductionOrder o) => o.automatic ? o.supplierPawn : o.Supplier()?.Owner;
+        internal static bool SourceValid(ProductionOrder o)
+        {
+            if (o.sourceStoreKey != null)
+            {
+                var store = StorageRoles.FindByKey(o.sourceStoreKey);
+                if (store == null) return false;
+                var shop = new ShopStore(store);
+                return shop.IsOpen && shop.Map?.uniqueID == o.supplierMapId && shop.Owner == o.supplierPawn &&
+                    shop.Owner != o.buyerPawn;
+            }
+            PropertyArea sup = o.Supplier();
+            return sup != null && sup.type == PrivateZoneType.Workshop && AssetOwnership.ValidOwner(sup.Owner) &&
+                sup.Owner != o.buyerPawn && (!o.automatic || sup.Owner == o.supplierPawn);
+        }
+        internal static IEnumerable<Thing> SourceThings(ProductionOrder o)
+        {
+            if (!SourceValid(o)) return Enumerable.Empty<Thing>();
+            if (o.sourceStoreKey == null) return ExportThings(o.Supplier(), o.def);
+            var shop = new ShopStore(StorageRoles.FindByKey(o.sourceStoreKey));
+            return shop.Stock().Where(t => t.def == o.def && ShopUtility.UnitPrice(shop, t) <= o.agreedPerUnit);
+        }
+        internal static bool AcceptsActual(ProductionOrder o, Thing t)
+        {
+            if (t == null || t.def != o.def || !BuyerStoreValid(o)) return false;
+            if (o.destKey == null) return true;
+            return StorageRoles.FindByKey(o.destKey)?.GetStoreSettings()?.AllowedToAccept(t) == true;
         }
 
         /// <summary>Розподіл готового на експорті між прийнятими замовленнями за чергою й закриття виконаних.</summary>
         public static void Reallocate(GameComponent_Orders comp)
         {
-            var left = new Dictionary<string, int>();
+            var left = new Dictionary<Thing, int>();
             bool any = false;
             foreach (ProductionOrder o in comp.Orders.Where(x => x.status == OrderStatus.Accepted).OrderBy(x => x.id).ToList())
             {
-                PropertyArea sup = o.Supplier();
-                if (sup == null || !AssetOwnership.ValidOwner(sup.Owner) || sup.type != PrivateZoneType.Workshop ||
-                    !BuyerStoreValid(o))
-                { Cancel(o); continue; } // підприємство зникло
-
+                if (!SourceValid(o) || !BuyerStoreValid(o)) { Cancel(o); continue; }
                 if (o.delivered >= o.quantity)
                 {
                     RemoveBills(o);
@@ -380,37 +437,74 @@ namespace PrivateProperty
                     Messages.Message("PP_OrderDone".Translate(o.quantity, o.def.label), MessageTypeDefOf.PositiveEvent, false);
                     continue;
                 }
-
-                string key = o.supplierMapId + ":" + o.supplierAreaId + ":" + o.def.defName;
-                if (!left.TryGetValue(key, out int stock)) stock = ExportStock(sup, o.def);
-                o.ready = Mathf.Max(0, Math.Min(o.Remaining, stock));
-                left[key] = stock - o.ready;
+                int remaining = o.Remaining;
+                foreach (Thing t in SourceThings(o).Where(t => AcceptsActual(o, t)).OrderBy(t => t.thingIDNumber))
+                {
+                    if (!left.TryGetValue(t, out int have)) have = t.stackCount;
+                    int count = Math.Min(remaining, have);
+                    left[t] = have - count;
+                    remaining -= count;
+                    if (remaining <= 0) break;
+                }
+                o.ready = o.Remaining - remaining;
                 if (o.ready > 0) any = true;
             }
             comp.HasReady = any;
         }
 
         // ---------- Доставка ----------
+        internal static int AllocatedFor(ProductionOrder target, Thing stack)
+        {
+            var left = new Dictionary<Thing, int>();
+            foreach (ProductionOrder o in GameComponent_Orders.Instance.Orders.Where(x => x.status == OrderStatus.Accepted &&
+                x.def == stack.def && x.supplierMapId == stack.Map.uniqueID && x.id <= target.id).OrderBy(x => x.id))
+            {
+                int remaining = Math.Max(0, o.Remaining);
+                foreach (Thing t in SourceThings(o).Where(t => AcceptsActual(o, t)).OrderBy(t => t.thingIDNumber))
+                {
+                    if (!left.TryGetValue(t, out int have)) have = t.stackCount;
+                    int take = Math.Min(remaining, have);
+                    left[t] = have - take;
+                    if (o == target && t == stack) return take;
+                    remaining -= take;
+                    if (remaining <= 0) break;
+                }
+            }
+            return 0;
+        }
+
         public static bool BuyerStoreValid(ProductionOrder o)
         {
             if (o.destKey == null) return o.buyerPawn == null;
             var store = StorageRoles.FindByKey(o.destKey);
             if (store == null) return false;
+            if (o.buyerAreaId >= 0)
+            {
+                Map map = StorageRoles.MapOf(store);
+                PropertyArea area = map == null ? null : MapComponent_Properties.Of(map)?.properties.Find(a => a.id == o.buyerAreaId);
+                return map?.uniqueID == o.buyerMapId && area != null && area.type == PrivateZoneType.Workshop &&
+                    AssetOwnership.ValidOwner(area.Owner) && area.Owner == o.buyerPawn && StorageRoles.RoleOf(store) == StorageRole.None &&
+                    store.GetSlotGroup()?.CellsList.Count > 0 && store.GetSlotGroup().CellsList.All(c => PrivateZoneUtility.GetAt(c, map) == area) &&
+                    store.GetStoreSettings()?.filter.Allows(o.def) == true;
+            }
             var shop = new ShopStore(store);
-            return shop.IsOpen && shop.Owner == o.buyerPawn &&
+            return shop.IsOpen && (!o.automatic || shop.Owner != null && shop.parent.GetStoreSettings()?.filter.Allows(o.def) == true) && shop.Owner == o.buyerPawn &&
                 (o.buyerPawn != null || shop.IsColony);
         }
 
         public static PropertyArea BuyerShopArea(ProductionOrder o)
         {
             ISlotGroupParent store = StorageRoles.FindByKey(o.destKey);
-            return store == null ? null : new ShopStore(store).Shop;
+            if (store == null) return null;
+            if (o.buyerAreaId < 0) return new ShopStore(store).Shop;
+            Map map = StorageRoles.MapOf(store);
+            return map == null ? null : MapComponent_Properties.Of(map)?.properties.Find(a => a.id == o.buyerAreaId);
         }
 
         /// <summary>Представник покупця: для колонії будь-який колоніст, для магазину його власник або працівник.</summary>
         public static bool IsRepresentative(Pawn pawn, ProductionOrder o)
         {
-            if (pawn == null || pawn.Faction != Faction.OfPlayer || !pawn.RaceProps.Humanlike || pawn.Downed || pawn.Dead) return false;
+            if (pawn == null || pawn.Faction != Faction.OfPlayer || !pawn.RaceProps.Humanlike || pawn.IsPrisoner || pawn.Downed || pawn.Dead || pawn.Drafted || pawn.InMentalState) return false;
             if (o.buyerPawn == null) return true;
             if (o.buyerPawn == pawn) return true;
             PropertyArea shop = BuyerShopArea(o);
@@ -422,17 +516,13 @@ namespace PrivateProperty
         {
             GameComponent_Orders comp = GameComponent_Orders.Instance;
             if (comp == null || !comp.HasReady || stack == null || !stack.Spawned) return null;
-            if (StorageRoles.RoleOf(stack.Position.GetSlotGroup(stack.Map)?.parent) != StorageRole.Export) return null;
-            PropertyArea here = PrivateZoneUtility.GetAt(stack.Position, stack.Map);
-            if (here == null || !AssetOwnership.ValidOwner(here.Owner) || AssetOwnership.OwnerOf(stack) != here.Owner ||
-                pawn.Map != stack.Map) return null;
-
+            if (pawn?.Map != stack.Map) return null;
             int now = Find.TickManager.TicksGame;
-            foreach (ProductionOrder o in comp.Orders)
+            foreach (ProductionOrder o in comp.Orders.OrderBy(x => x.id))
             {
-                if (o.status != OrderStatus.Accepted || o.ready <= 0 || o.def != stack.def || o.payBlockedUntil > now) continue;
-                if (o.supplierMapId != here.map.uniqueID || o.supplierAreaId != here.id) continue;
-                if (IsRepresentative(pawn, o)) return o;
+                if (o.status != OrderStatus.Accepted || o.ready <= 0 || o.def != stack.def || o.payBlockedUntil > now ||
+                    o.supplierMapId != stack.Map.uniqueID || !IsRepresentative(pawn, o) || !AcceptsActual(o, stack)) continue;
+                if (AllocatedFor(o, stack) > 0) return o;
             }
             return null;
         }
@@ -459,12 +549,9 @@ namespace PrivateProperty
             foreach (ProductionOrder o in comp.Orders)
             {
                 if (o.status != OrderStatus.Accepted || o.ready <= 0 || !IsRepresentative(pawn, o)) continue;
-                PropertyArea sup = o.Supplier();
-                if (sup == null || sup.map != pawn.Map) continue;
-                foreach (ISlotGroupParent p in StoresIn(sup, StorageRole.Export))
-                    foreach (IntVec3 c in p.GetSlotGroup().CellsList)
-                        foreach (Thing t in sup.map.thingGrid.ThingsListAt(c))
-                            if (t.def == o.def && AssetOwnership.OwnerOf(t) == sup.Owner && !result.Contains(t)) result.Add(t);
+                if (o.supplierMapId != pawn.Map?.uniqueID) continue;
+                foreach (Thing t in SourceThings(o))
+                    if (AcceptsActual(o, t) && !result.Contains(t)) result.Add(t);
             }
             return result;
         }
@@ -474,7 +561,7 @@ namespace PrivateProperty
         {
             ISlotGroupParent store = StorageRoles.FindByKey(o.destKey);
             Map map = pawn.Map;
-            if (store != null && StorageRoles.MapOf(store) == map && store.GetSlotGroup() != null)
+            if (store != null && AcceptsActual(o, stack) && StorageRoles.MapOf(store) == map && store.GetSlotGroup() != null)
             {
                 IntVec3 first = IntVec3.Invalid;
                 foreach (IntVec3 c in store.GetSlotGroup().CellsList)
@@ -486,12 +573,14 @@ namespace PrivateProperty
                     {
                         if (t.def.category != ThingCategory.Item) continue;
                         items++;
-                        if (t.def == stack.def && t.stackCount < stack.def.stackLimit) room = true;
+                        if (t.def == stack.def && AssetOwnership.OwnerOf(t) == o.buyerPawn && t.stackCount < stack.def.stackLimit &&
+                            t.Stuff == stack.Stuff && (AssetOwnership.OwnerOf(stack) != o.buyerPawn || t.CanStackWith(stack))) room = true;
                     }
-                    if (room || items < c.GetMaxItemsAllowedInCell(map)) return c;
+                    if ((room || items < c.GetMaxItemsAllowedInCell(map)) && pawn.CanReach(c, PathEndMode.OnCell, Danger.Some)) return c;
                 }
-                if (first.IsValid) return first;
+                return IntVec3.Invalid;
             }
+            if (o.destKey != null) return IntVec3.Invalid;
             if (StoreUtility.TryFindBestBetterStoreCellFor(stack, pawn, map, StoragePriority.Unstored, Faction.OfPlayer, out IntVec3 cell, true))
                 return cell;
             return pawn.Position;
@@ -500,17 +589,17 @@ namespace PrivateProperty
         /// <summary>Оплата за забрану партію в момент забору. false, якщо покупцю нічим платити.</summary>
         public static bool TryPay(ProductionOrder o, Pawn pawn, int count)
         {
-            PropertyArea sup = o.Supplier();
             GameComponent_Bank bank = GameComponent_Bank.Instance;
-            if (sup == null || !AssetOwnership.ValidOwner(sup.Owner) || bank == null || count <= 0 ||
-                (o.buyerPawn != null && (!AssetOwnership.ValidOwner(o.buyerPawn) || o.buyerPawn == sup.Owner))) return false;
-
+            Pawn seller = Seller(o);
+            if (!SourceValid(o) || !BuyerStoreValid(o) || bank == null || count <= 0 ||
+                (o.buyerPawn != null && (!AssetOwnership.ValidOwner(o.buyerPawn) || o.buyerPawn == seller))) return false;
             long cost = (long)o.agreedPerUnit * count;
             if (cost <= 0 || cost > int.MaxValue) return false;
             int total = (int)cost;
             bool ok = o.buyerPawn != null
-                ? bank.TryTransfer(o.buyerPawn, sup.Owner, ThingDefOf.Silver, total)
-                : BankUtility.FundFromColonyExact(sup.Owner, ThingDefOf.Silver, total, pawn.Map);
+                ? BankUtility.PhysicalCount(ThingDefOf.Silver) >= bank.TotalClaims(ThingDefOf.Silver) &&
+                    bank.TryPaySale(o.buyerPawn, seller, total)
+                : seller != null && BankUtility.FundFromColonyExact(seller, ThingDefOf.Silver, total, pawn.Map);
 
             if (!ok)
             {
@@ -546,12 +635,14 @@ namespace PrivateProperty
 
             // Тимчасовий пропуск у власність підприємства, щоб двері відчинились, а товар не був «чужим».
             PropertyArea sup = o.Supplier();
-            if (sup != null && !sup.HasValidPass(pawn)) sup.Invite(pawn, OrderUtility.WorkGiverPassTicks);
+            if (sup != null && sup.Owner != null && !sup.HasValidPass(pawn)) sup.Invite(pawn, OrderUtility.WorkGiverPassTicks);
 
-            int count = Mathf.Min(t.stackCount, o.ready, pawn.carryTracker.AvailableStackSpace(t.def));
+            int count = Mathf.Min(t.stackCount, o.ready, OrderUtility.AllocatedFor(o, t), pawn.carryTracker.AvailableStackSpace(t.def));
             if (count < 1) return null;
 
-            Job job = JobMaker.MakeJob(DefDatabase<JobDef>.GetNamed("PP_DeliverOrder"), t, OrderUtility.DestinationCell(o, pawn, t));
+            IntVec3 destination = OrderUtility.DestinationCell(o, pawn, t);
+            if (!destination.IsValid) return null;
+            Job job = JobMaker.MakeJob(DefDatabase<JobDef>.GetNamed("PP_DeliverOrder"), t, destination);
             job.count = count;
             return job;
         }
@@ -577,24 +668,47 @@ namespace PrivateProperty
                 Thing stack = job.targetA.Thing;
                 ProductionOrder o = OrderUtility.OrderFor(pawn, stack);
                 int count = stack == null || o == null ? 0 : Mathf.Min(job.count, stack.stackCount, o.ready,
-                    pawn.carryTracker.AvailableStackSpace(stack.def));
-                if (o == null || count < 1 || !OrderUtility.TryPay(o, pawn, count))
+                    OrderUtility.AllocatedFor(o, stack), pawn.carryTracker.AvailableStackSpace(stack.def));
+                IntVec3 dest = count > 0 ? OrderUtility.DestinationCell(o, pawn, stack) : IntVec3.Invalid;
+                if (o == null || count < 1 || !dest.IsValid || pawn.carryTracker.CarriedThing != null || GameComponent_Assets.Instance == null)
                 {
                     EndJobWith(JobCondition.Incompletable);
                     return;
                 }
+                job.SetTarget(TargetIndex.B, dest);
+                IntVec3 source = stack.Position;
+                Map map = pawn.Map;
+                Pawn seller = OrderUtility.Seller(o);
                 Thing part = stack.SplitOff(count);
+                if (part == null || part.Destroyed) { EndJobWith(JobCondition.Incompletable); return; }
                 AssetOwnership.SetOwner(part, o.buyerPawn);
+                IntVec3 actualDest = o.destKey == null ? dest : OrderUtility.DestinationCell(o, pawn, part);
+                if (AssetOwnership.OwnerOf(part) != o.buyerPawn || !actualDest.IsValid || !OrderUtility.TryPay(o, pawn, count))
+                {
+                    ShopUtility.Restore(part, stack, source, map, seller);
+                    EndJobWith(JobCondition.Incompletable);
+                    return;
+                }
+                job.SetTarget(TargetIndex.B, actualDest);
                 part.SetForbidden(false, false);
-                int carried = pawn.carryTracker.TryStartCarry(part, part.stackCount);
+                // Payment and ownership commit before movement, so an interrupted carry never repeats the charge.
+                o.delivered += count;
+                o.lastProgressTick = Find.TickManager.TicksGame;
+                o.ready = Mathf.Max(0, o.ready - count);
+                int carried = 0;
+                try { carried = pawn.carryTracker.TryStartCarry(part, part.stackCount); }
+                catch (Exception e) { Log.Warning("[PrivateProperty] v23 paid shipment carry failed: " + e.GetBaseException().Message); }
                 // Any overflow is already the buyer's property; it must not be deleted.
                 if (!part.Destroyed && part.stackCount > 0 && !part.Spawned && part.holdingOwner == null)
                     if (!GenPlace.TryPlaceThing(part, pawn.Position, pawn.Map, ThingPlaceMode.Near))
                         GenSpawn.Spawn(part, pawn.Position, pawn.Map, WipeMode.VanishOrMoveAside);
                 // Payment transfers the whole purchased batch, including anything dropped beside the carrier.
-                o.delivered += count;
                 GameComponent_Market.Instance?.ObserveWholesale(pawn.Map, o, count);
-                o.ready = Mathf.Max(0, o.ready - count);
+                if (o.sourceStoreKey != null)
+                {
+                    var store = StorageRoles.FindByKey(o.sourceStoreKey);
+                    if (store != null) new ShopStore(store).RecordWholesale(o.agreedPerUnit * count, count);
+                }
                 if (carried <= 0) EndJobWith(JobCondition.Incompletable);
             };
             yield return pick;
