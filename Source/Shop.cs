@@ -173,6 +173,7 @@ namespace PrivateProperty
         {
             int now = Find.TickManager.TicksGame;
             if (now % GenDate.TicksPerHour == 0) SampleDemand(now);
+            TickExternalMarket(now);
             if (now % GenDate.TicksPerDay != 0) return;
             DailyUpdate();
         }
@@ -211,6 +212,7 @@ namespace PrivateProperty
         public override void ExposeData()
         {
             ExposeDemand();
+            ExposeExternalMarket();
             Scribe_Collections.Look(ref index, "index", LookMode.Def, LookMode.Value, ref iKeys, ref iVals);
             Scribe_Collections.Look(ref pressure, "pressure", LookMode.Def, LookMode.Value, ref pKeys, ref pVals);
             if (Scribe.mode == LoadSaveMode.PostLoadInit)
