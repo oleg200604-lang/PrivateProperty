@@ -123,6 +123,7 @@ namespace PrivateProperty
                 // Old in-flight v19 jobs do not have a bound quote; cancel without payment.
                 if (shop == null || quotedUnit <= 0 || shop.Key != shopKey || shop.Owner != quotedSeller ||
                     shop.IsColony != quotedColony || (wear && !ShopConsumer.WantsApparel(pawn, stack)) ||
+                    (!job.playerForced && stack != null && stack.def.IsDrug && !ConsumerPreferences.WantsDrug(pawn, stack)) ||
                     !ShopUtility.TryBuy(pawn, shop, stack, job.count, job.playerForced, out Thing purchased, quotedUnit))
                 {
                     EndJobWith(JobCondition.Incompletable);

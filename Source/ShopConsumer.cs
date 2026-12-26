@@ -1,4 +1,5 @@
 using System;
+using System.Collections;
 using System.Collections.Generic;
 using System.Linq;
 using System.Reflection;
@@ -14,7 +15,7 @@ namespace PrivateProperty
     public static class ShopConsumer
     {
         private static readonly MethodInfo FoodThoughts = typeof(FoodUtility).GetMethods(BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Static)
-            .FirstOrDefault(m => m.Name == "ThoughtsFromIngesting" && typeof(IEnumerable<FoodUtility.ThoughtFromIngesting>).IsAssignableFrom(m.ReturnType)
+            .FirstOrDefault(m => m.Name == "ThoughtsFromIngesting" && typeof(IEnumerable).IsAssignableFrom(m.ReturnType)
                 && m.GetParameters().Any(p => p.ParameterType == typeof(Pawn)) &&
                 m.GetParameters().All(p => p.ParameterType == typeof(Pawn) || p.ParameterType == typeof(Thing) ||
                     p.ParameterType == typeof(ThingDef) || p.IsOptional));
@@ -37,11 +38,16 @@ namespace PrivateProperty
                     p.ParameterType == typeof(Pawn) ? (object)pawn :
                     p.ParameterType == typeof(Thing) ? food :
                     p.ParameterType == typeof(ThingDef) ? food.def : p.DefaultValue).ToArray();
-                var thoughts = FoodThoughts.Invoke(null, args) as IEnumerable<FoodUtility.ThoughtFromIngesting>;
+                var thoughts = FoodThoughts.Invoke(null, args) as IEnumerable;
                 if (thoughts == null) return 0f;
                 float mood = 0f;
-                foreach (var t in thoughts)
-                    if (t.thought?.stages != null && t.thought.stages.Count > 0) mood += t.thought.stages[0].baseMoodEffect;
+                foreach (var entry in thoughts)
+                {
+                    ThoughtDef thought = entry as ThoughtDef ?? Member(entry, "thought") as ThoughtDef;
+                    int stage = Member(entry, "stageIndex") is int index ? index : 0;
+                    if (thought?.stages != null && stage >= 0 && stage < thought.stages.Count)
+                        mood += thought.stages[stage].baseMoodEffect;
+                }
                 return mood;
             }
             catch (Exception e)
@@ -59,7 +65,7 @@ namespace PrivateProperty
             float nutrition = Mathf.Max(0.01f, thing.GetStatValue(StatDefOf.Nutrition));
             float need = (1f - pawn.needs.food.CurLevelPercentage) * pawn.needs.food.MaxLevel;
             float satisfaction = Mathf.Clamp01(nutrition / Mathf.Max(0.05f, need));
-            float preference = Mathf.Clamp(1f + FoodMood(pawn, thing) / 12f, 0.05f, 3f);
+            float preference = Mathf.Clamp(1f + FoodMood(pawn, thing) * .05f, 0.05f, 2.5f);
             if (thing.def.ingestible.preferability >= FoodPreferability.MealFine) preference *= 1.15f;
             return satisfaction * preference;
         }
@@ -97,7 +103,7 @@ namespace PrivateProperty
                 Thing t = offer.Value;
                 if (t.def.ingestible == null || t.def.ingestible.preferability < FoodPreferability.MealSimple) continue;
                 int price = ShopUtility.UnitPrice(offer.Key, t);
-                float utility = FoodValue(pawn, t) / (1f + price / (float)Mathf.Max(10, budget) * 2f + price / 40f);
+                float utility = ConsumerPreferences.Score(pawn, t, price, budget, offer.Key);
                 if (utility <= best || !pawn.CanReserve(t) || !pawn.CanReach(t, PathEndMode.Touch, Danger.Some)) continue;
                 float nut = Mathf.Max(0.05f, t.GetStatValue(StatDefOf.Nutrition));
                 int needed = Mathf.Clamp(Mathf.CeilToInt((1f - pawn.needs.food.CurLevelPercentage) * pawn.needs.food.MaxLevel / nut), 1, 3);
@@ -113,7 +119,7 @@ namespace PrivateProperty
             {
                 Thing t = offer.item;
                 if (offer.price > externalBudget || t.def.ingestible == null || t.def.ingestible.preferability < FoodPreferability.MealSimple) continue;
-                float utility = FoodValue(pawn, t) / (1f + offer.price / (float)Mathf.Max(10, budget) * 2f + offer.price / 40f);
+                float utility = ConsumerPreferences.Score(pawn, t, offer.price, budget);
                 if (utility <= best) continue;
                 float nut = Mathf.Max(.05f, t.GetStatValue(StatDefOf.Nutrition));
                 int needed = Mathf.Clamp(Mathf.CeilToInt((1f - pawn.needs.food.CurLevelPercentage) * pawn.needs.food.MaxLevel / nut), 1, 3);
@@ -150,17 +156,19 @@ namespace PrivateProperty
                 MethodInfo locked = AccessTools.Method(pawn.apparel.GetType(), "IsLocked", new[] { typeof(Apparel) });
                 if (forcedMethod == null || locked == null) return 0f;
                 float gain = Convert.ToSingle(RawScore.Invoke(null, new object[] { pawn, item }));
+                var replaced = new List<Apparel>();
                 foreach (Apparel worn in pawn.apparel.WornApparel)
                 {
                     if ((bool)Together.Invoke(null, new object[] { worn.def, item.def, pawn.RaceProps.body })) continue;
                     if ((bool)forcedMethod.Invoke(forced, new object[] { worn }) ||
                         (bool)locked.Invoke(pawn.apparel, new object[] { worn })) return 0f;
+                    replaced.Add(worn);
                     gain -= Convert.ToSingle(RawScore.Invoke(null, new object[] { pawn, worn }));
                     // A replacement for tattered apparel has additional urgency.
                     if (worn.MaxHitPoints > 0 && worn.HitPoints * 2 <= worn.MaxHitPoints &&
                         item.MaxHitPoints > 0 && item.HitPoints * 2 > item.MaxHitPoints) gain += 0.25f;
                 }
-                return gain;
+                return gain + ConsumerPreferences.ThermalGain(pawn, item, replaced);
             }
             catch (Exception e)
             {
@@ -192,7 +200,7 @@ namespace PrivateProperty
             {
                 if (!(offer.Value is Apparel item)) continue;
                 int price = ShopUtility.UnitPrice(offer.Key, item);
-                float gain = ApparelGain(pawn, item) / (1f + 2f * price / (float)Mathf.Max(1, budget));
+                float gain = ConsumerPreferences.Score(pawn, item, price, budget, offer.Key);
                 if (gain <= best || !pawn.CanReserve(item) || !pawn.CanReach(item, PathEndMode.Touch, Danger.Some)) continue;
                 best = gain;
                 selected = item;
@@ -202,7 +210,7 @@ namespace PrivateProperty
             foreach (var offer in externalBudget > 0 ? ExternalJobs.Offers(pawn, t => t is Apparel) : Enumerable.Empty<(Pawn trader, Thing item, int price)>())
             {
                 if (!(offer.item is Apparel item) || offer.price > externalBudget) continue;
-                float gain = ApparelGain(pawn, item) / (1f + 2f * offer.price / (float)Mathf.Max(1, budget));
+                float gain = ConsumerPreferences.Score(pawn, item, offer.price, budget);
                 if (gain <= best) continue;
                 best = gain; selected = item; visitor = offer.trader;
             }
@@ -210,6 +218,45 @@ namespace PrivateProperty
                 ExternalJobs.PersonalJob(visitor, selected, 1);
         }
 
+        internal static bool WantsApparelDef(Pawn pawn, ThingDef def)
+        {
+            if (def?.apparel == null || pawn?.apparel == null || ConsumerPreferences.Trait(pawn, "Nudist")) return false;
+            try
+            {
+                object tracker = Member(pawn, "outfits") ?? Member(pawn, "apparelPolicy") ?? Member(pawn, "apparelPolicyTracker");
+                var filter = Member(Member(tracker, "CurrentApparelPolicy") ?? Member(tracker, "CurrentOutfit"), "filter") as ThingFilter;
+                if (filter?.Allows(def) != true || Parts == null || !(bool)Parts.Invoke(null, new object[] { pawn, def })) return false;
+                var climate = ConsumerPreferences.Climate(pawn);
+                return pawn.apparel.WornApparel.Any(a => a.def == def && a.MaxHitPoints > 0 && a.HitPoints * 2 <= a.MaxHitPoints) ||
+                    climate.cold > 0 && ConsumerPreferences.Base(def, "Insulation_Cold") > 0 ||
+                    climate.heat > 0 && ConsumerPreferences.Base(def, "Insulation_Heat") > 0;
+            }
+            catch (Exception) { return false; }
+        }
+
+        public static Job DrugJob(Pawn pawn)
+        {
+            if (!ShopUtility.EligibleBuyer(pawn) || !ConsumerPreferences.DrugOpportunity(pawn)) return null;
+            int budget = GameComponent_Bank.Instance?.Balance(pawn, ThingDefOf.Silver) ?? 0;
+            if (budget <= 0) return null;
+            float best = 0f; Thing selected = null; Pawn visitor = null;
+            foreach (var offer in Available(pawn, budget))
+            {
+                Thing t = offer.Value;
+                if (!ConsumerPreferences.WantsDrug(pawn, t) || !pawn.CanReserve(t) || !pawn.CanReach(t, PathEndMode.Touch, Danger.Some)) continue;
+                float score = ConsumerPreferences.Score(pawn, t, ShopUtility.UnitPrice(offer.Key, t), budget, offer.Key);
+                if (score > best) { best = score; selected = t; }
+            }
+            long externalBudget = ExternalJobs.PersonalBudget(pawn);
+            if (externalBudget > 0)
+                foreach (var offer in ExternalJobs.Offers(pawn, t => ConsumerPreferences.WantsDrug(pawn, t)))
+                {
+                    if (offer.price > externalBudget) continue;
+                    float score = ConsumerPreferences.Score(pawn, offer.item, offer.price, budget);
+                    if (score > best) { best = score; selected = offer.item; visitor = offer.trader; }
+                }
+            return selected == null ? null : visitor == null ? ShopUtility.MakeShoppingJob(selected, 1, false) : ExternalJobs.PersonalJob(visitor, selected, 1);
+        }
         public static bool WantsApparel(Pawn pawn, Thing item) => item is Apparel ap && ApparelGain(pawn, ap) > 0.05f;
 
         public static void WearPurchased(Pawn pawn, Thing purchased)

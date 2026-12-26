@@ -20,6 +20,20 @@ namespace PrivateProperty
         public long retailSilver;
         public int externalImported, externalExported;
         public long externalImportSilver, externalExportSilver;
+        public float coldWish, heatWish;
+        public int preferenceCount, preferenceVotes;
+        public ThingDef preferredStuff;
+        internal void Prefer(Pawn pawn, Thing item)
+        {
+            if (!(item is Apparel) && def?.apparel == null && category != "Apparel") return;
+            var climate = ConsumerPreferences.Climate(pawn);
+            coldWish += climate.cold; heatWish += climate.heat; preferenceCount++;
+            if (item?.Stuff == null) return;
+            // Bounded majority candidate, not an item or a second demand count.
+            if (preferenceVotes == 0) { preferredStuff = item.Stuff; preferenceVotes = 1; }
+            else if (preferredStuff == item.Stuff) preferenceVotes++;
+            else if (--preferenceVotes == 0) preferredStuff = null;
+        }
         public float needed, unmet, solvent, publicStock, retailStock, exportStock, ordered, procurement, procurementSolvent, reservedExport, priceIndex;
         public void ExposeData()
         {
@@ -46,9 +60,15 @@ namespace PrivateProperty
             Scribe_Values.Look(ref procurementSolvent, "procurementSolvent");
             Scribe_Values.Look(ref reservedExport, "reservedExport");
             Scribe_Values.Look(ref priceIndex, "priceIndex");
+            Scribe_Values.Look(ref coldWish, "coldWishV261");
+            Scribe_Values.Look(ref heatWish, "heatWishV261");
+            Scribe_Values.Look(ref preferenceCount, "preferenceCountV261");
+            Scribe_Values.Look(ref preferenceVotes, "preferenceVotesV261");
+            Scribe_Defs.Look(ref preferredStuff, "preferredStuffV261");
         }
         internal void ResetSample()
         {
+            coldWish = heatWish = 0; preferenceCount = preferenceVotes = 0; preferredStuff = null;
             needed = unmet = solvent = publicStock = retailStock = exportStock = ordered = procurement = procurementSolvent = reservedExport = priceIndex = 0;
         }
     }
@@ -56,11 +76,16 @@ namespace PrivateProperty
     public sealed class DemandDay : IExposable
     {
         public int mapId, day;
+        public bool hasTemperature;
+        public float lowTemperature, highTemperature;
         public List<DemandRow> rows = new List<DemandRow>();
         public void ExposeData()
         {
             Scribe_Values.Look(ref mapId, "mapId");
             Scribe_Values.Look(ref day, "day");
+            Scribe_Values.Look(ref hasTemperature, "hasTemperatureV261");
+            Scribe_Values.Look(ref lowTemperature, "lowTemperatureV261");
+            Scribe_Values.Look(ref highTemperature, "highTemperatureV261");
             Scribe_Collections.Look(ref rows, "rows", LookMode.Deep);
             if (Scribe.mode == LoadSaveMode.PostLoadInit)
             {
@@ -178,6 +203,13 @@ namespace PrivateProperty
             foreach (Map map in Find.Maps.Where(m => m.IsPlayerHome).OrderBy(m => m.uniqueID))
             {
                 DemandDay d = CurrentDay(map);
+                float outside = map.mapTemperature.OutdoorTemp;
+                if (!float.IsNaN(outside) && !float.IsInfinity(outside))
+                {
+                    d.lowTemperature = d.hasTemperature ? Mathf.Min(d.lowTemperature, outside) : outside;
+                    d.highTemperature = d.hasTemperature ? Mathf.Max(d.highTemperature, outside) : outside;
+                    d.hasTemperature = true;
+                }
                 foreach (DemandRow row in d.rows) row.ResetSample();
                 try { DemandSampler.Sample(this, map, d, procurement); }
                 catch (Exception e)
@@ -245,7 +277,7 @@ namespace PrivateProperty
                     continue;
                 }
                 if (AssetOwnership.OwnerOf(t) == null) day.Row("", t.def).publicStock += t.stackCount;
-                if (t.def.IsNutritionGivingIngestible || t is Apparel)
+                if (t.def.IsNutritionGivingIngestible || t is Apparel || t.def.IsDrug)
                     offers.Add(new Offer { thing = t, left = t.stackCount });
             }
             var orders = (GameComponent_Orders.Instance?.Orders ?? new List<ProductionOrder>()).Where(Active).ToList();
@@ -354,42 +386,46 @@ namespace PrivateProperty
             {
                 var candidates = offers.Where(o => o.thing.def.IsNutritionGivingIngestible && ShopConsumer.FoodValue(pawn, o.thing) > 0f &&
                     (o.shop == null || Free(pawn, o) || o.thing.def.ingestible.preferability >= FoodPreferability.MealSimple))
-                    .OrderByDescending(o => ShopConsumer.FoodValue(pawn, o.thing)).ThenBy(o => o.price).ToList();
+                    .OrderByDescending(o => ConsumerPreferences.Score(pawn, o.thing, Free(pawn, o) ? 0 : o.price, budget, Free(pawn,o) ? null : o.shop)).ThenBy(o => o.price).ToList();
                 AllocateNeed(market, map, day, pawn, candidates, shops, bootstrap, "Food", ref budget);
             }
             if (pawn.apparel != null && pawn.story?.traits != null && !pawn.story.traits.HasTrait(TraitDefOf.Nudist) &&
                 !pawn.inventory.innerContainer.Any(t => ShopConsumer.WantsApparel(pawn, t)))
             {
                 var candidates = offers.Where(o => ShopConsumer.WantsApparel(pawn, o.thing))
-                    .OrderByDescending(o => ShopConsumer.ApparelGain(pawn, (Apparel)o.thing)).ThenBy(o => o.price).ToList();
-                if (candidates.Count > 0 || pawn.apparel.WornApparel.Any(a => a.MaxHitPoints > 0 && a.HitPoints * 2 <= a.MaxHitPoints))
+                    .OrderByDescending(o => ConsumerPreferences.Score(pawn, o.thing, Free(pawn, o) ? 0 : o.price, budget, Free(pawn,o) ? null : o.shop)).ThenBy(o => o.price).ToList();
+                var climate = ConsumerPreferences.Climate(pawn);
+                if (candidates.Count > 0 || climate.cold > 0 || climate.heat > 0 || pawn.apparel.WornApparel.Any(a => a.MaxHitPoints > 0 && a.HitPoints * 2 <= a.MaxHitPoints))
                     AllocateNeed(market, map, day, pawn, candidates, shops, bootstrap, "Apparel", ref budget);
             }
+            var drugs = offers.Where(o => ConsumerPreferences.WantsDrug(pawn, o.thing))
+                .OrderByDescending(o => ConsumerPreferences.Score(pawn, o.thing, Free(pawn, o) ? 0 : o.price, budget, Free(pawn,o) ? null : o.shop)).ToList();
+            if (drugs.Count > 0 && ConsumerPreferences.DrugOpportunity(pawn)) AllocateNeed(market, map, day, pawn, drugs, shops, bootstrap, "Drug", ref budget);
         }
         private static void AllocateNeed(GameComponent_Market market, Map map, DemandDay day, Pawn pawn, List<Offer> candidates, List<ShopStore> shops, List<ThingDef> bootstrap, string category, ref int budget)
         {
             // One opportunity per pawn/category/hour; same physical unit and silver cannot satisfy two needs.
             Offer free = candidates.FirstOrDefault(o => Free(pawn, o) && Reachable(pawn, o));
-            if (free != null)
-            {
-                day.Row("", free.thing.def).needed++;
-                free.left--;
-                return;
-            }
             int availableBudget = budget;
             Offer paid = candidates.FirstOrDefault(o => o.shop != null && o.shop.Owner != pawn && o.price <= availableBudget &&
                 Reachable(pawn, o) && GameComponent_Bank.Instance?.CanPaySale(pawn, o.shop.Owner, o.price) == true);
+            if (free != null && (paid == null || category != "Food" ||
+                ConsumerPreferences.Score(pawn, paid.thing, paid.price, budget, paid.shop) <= ConsumerPreferences.Value(pawn, free.thing) * 1.05f))
+            {
+                var row = day.Row("", free.thing.def); row.needed++; row.Prefer(pawn, free.thing);
+                free.left--; return;
+            }
             if (paid != null)
             {
                 DemandRow r = day.Row("", paid.thing.def);
-                r.needed++; r.solvent++;
-                day.Row("S:" + paid.shop.Key, paid.thing.def).solvent++;
+                r.needed++; r.solvent++; r.Prefer(pawn, paid.thing);
+                var shopRow = day.Row("S:" + paid.shop.Key, paid.thing.def); shopRow.solvent++; shopRow.Prefer(pawn, paid.thing);
                 paid.left--; budget -= paid.price;
                 return;
             }
             // Observe unmet needs even with zero balance or zero stock, without inventing a product.
             Offer wanted = candidates.FirstOrDefault(o => o.shop != null && o.shop.Owner != pawn);
-            if (wanted == null)
+            if (wanted == null && category != "Drug")
             {
                 // Out-of-stock signal only for previously sold products with a compatible current filter.
                 // No material, quality or food opinion is fabricated for a nonexistent Thing.
@@ -397,7 +433,8 @@ namespace PrivateProperty
                 var historical = market.DemandHistory(map).Take(8).SelectMany(d => d.rows)
                     .Where(r => r.scope.StartsWith("S:") && r.def != null && r.retail > 0)
                     .GroupBy(r => new { r.scope, r.def })
-                    .OrderByDescending(g => g.Sum(r => (long)r.retail)).ThenBy(g => g.Key.def.defName);
+                    .OrderByDescending(g => category == "Apparel" ? ConsumerPreferences.ApparelDefFit(pawn, g.Key.def) : 0f)
+                    .ThenByDescending(g => g.Sum(r => (long)r.retail)).ThenBy(g => g.Key.def.defName);
                 foreach (var group in historical)
                 {
                     ThingDef def = group.Key.def;
@@ -405,29 +442,29 @@ namespace PrivateProperty
                     if (shop == null || shop.parent.GetStoreSettings()?.filter?.Allows(def) != true) continue;
                     bool suitable = category == "Food" ? def.IsNutritionGivingIngestible && !def.IsDrug &&
                         def.ingestible.preferability >= FoodPreferability.MealSimple && CanEatDef(pawn, def) :
-                        pawn.apparel.WornApparel.Any(a => a.def == def && a.MaxHitPoints > 0 && a.HitPoints * 2 <= a.MaxHitPoints);
+                        ShopConsumer.WantsApparelDef(pawn, def);
                     if (!suitable) continue;
                     float average = (float)(group.Sum(r => r.retailSilver) / (double)Math.Max(1L, group.Sum(r => (long)r.retail)));
                     int unit = shop.FixedPrice(def);
                     if (unit <= 0) unit = shop.FixedShopPrice;
                     if (unit <= 0) unit = Mathf.Max(1, Mathf.CeilToInt(average));
                     DemandRow estimate = day.Row("", def);
-                    estimate.needed++; estimate.unmet++;
+                    estimate.needed++; estimate.unmet++; estimate.Prefer(pawn, null);
                     if (unit <= funds && GameComponent_Bank.Instance?.CanPaySale(pawn, shop.Owner, unit) == true)
                     {
                         estimate.solvent++;
-                        day.Row("S:" + shop.Key, def).solvent++;
+                        var shopRow = day.Row("S:" + shop.Key, def); shopRow.solvent++; shopRow.Prefer(pawn, null);
                         budget -= unit;
                     }
                     return;
                 }
                 // No prior sales: estimate a single locally craftable def, only if a private shop
                 // accepts it and a real pawn can plausibly afford it. No imaginary item or transaction.
-                foreach (ThingDef def in bootstrap)
+                foreach (ThingDef def in bootstrap.OrderByDescending(d => category == "Apparel" ? ConsumerPreferences.ApparelDefFit(pawn, d) : 0f))
                 {
                     bool suitable = category == "Food" ? def.IsNutritionGivingIngestible && !def.IsDrug &&
                         def.ingestible != null && def.ingestible.preferability >= FoodPreferability.MealSimple && CanEatDef(pawn, def) :
-                        pawn.apparel.WornApparel.Any(a => a.def == def && a.MaxHitPoints > 0 && a.HitPoints * 2 <= a.MaxHitPoints);
+                        ShopConsumer.WantsApparelDef(pawn, def);
                     if (!suitable) continue;
                     foreach (ShopStore shop in shops.Where(s => AutoProduction.Enabled(s) && s.Owner != pawn &&
                         s.parent.GetStoreSettings()?.filter.Allows(def) == true))
@@ -435,21 +472,21 @@ namespace PrivateProperty
                         int price = Mathf.Max(1, Mathf.CeilToInt(def.BaseMarketValue * market.IndexOf(def) * shop.AutoMultiplier(def)));
                         if (price > budget || GameComponent_Bank.Instance?.CanPaySale(pawn, shop.Owner, price) != true) continue;
                         DemandRow estimated = day.Row("", def);
-                        estimated.needed++; estimated.unmet++; estimated.solvent++;
-                        day.Row("S:" + shop.Key, def).solvent++;
+                        estimated.needed++; estimated.unmet++; estimated.solvent++; estimated.Prefer(pawn, null);
+                        var shopRow = day.Row("S:" + shop.Key, def); shopRow.solvent++; shopRow.Prefer(pawn, null);
                         budget -= price;
                         return;
                     }
                 }
             }
             DemandRow missing = wanted == null ? day.Row("", null, category) : day.Row("", wanted.thing.def);
-            missing.needed++; missing.unmet++;
+            missing.needed++; missing.unmet++; missing.Prefer(pawn, wanted?.thing);
             // An exhausted (already allocated) real offer informs replenishment if affordable.
             if (wanted != null && wanted.left == 0 && wanted.price <= budget &&
                 GameComponent_Bank.Instance?.CanPaySale(pawn, wanted.shop.Owner, wanted.price) == true)
             {
                 missing.solvent++;
-                day.Row("S:" + wanted.shop.Key, wanted.thing.def).solvent++;
+                var shopRow = day.Row("S:" + wanted.shop.Key, wanted.thing.def); shopRow.solvent++; shopRow.Prefer(pawn, wanted.thing);
                 budget -= wanted.price;
             }
         }

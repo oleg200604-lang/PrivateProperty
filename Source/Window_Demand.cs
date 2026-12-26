@@ -62,8 +62,12 @@ namespace PrivateProperty
             {
                 DemandRow r = rows[i]; float y = i * 32f;
                 if (i % 2 == 0) Widgets.DrawAltRect(new Rect(0, y, rect.width - 18, 32));
-                string label = r.def?.label ?? (r.category == "Food" ? "PP_DemandFood".Translate().ToString() : "PP_DemandApparel".Translate().ToString());
+                string label = r.def?.label ?? (r.category == "Food" ? "PP_DemandFood".Translate().ToString() : r.category == "Drug" ? "PP_DemandDrug".Translate().ToString() : "PP_DemandApparel".Translate().ToString());
                 Widgets.Label(new Rect(0, y, nameWidth, 32), label.Truncate(nameWidth));
+                if (r.preferenceCount > 0)
+                    TooltipHandler.TipRegion(new Rect(0, y, nameWidth, 32), "PP_DemandPreference".Translate(
+                        (r.coldWish / r.preferenceCount).ToString("0.0"), (r.heatWish / r.preferenceCount).ToString("0.0"),
+                        r.preferredStuff?.label ?? "—"));
                 string[] values = { r.consumed.ToString(), r.retail.ToString(), r.wholesale.ToString(), r.internalMoved.ToString(), r.externalImported.ToString(), r.externalExported.ToString(), r.needed.ToString("0.#"),
                     r.unmet.ToString("0.#"), r.solvent.ToString("0.#"), (r.publicStock + r.retailStock + Mathf.Max(0, r.exportStock-r.reservedExport)).ToString("0.#"),
                     r.ordered.ToString("0.#"), r.procurement.ToString("0.#") + "/" + r.procurementSolvent.ToString("0.#"), r.priceIndex.ToString("0.00") };

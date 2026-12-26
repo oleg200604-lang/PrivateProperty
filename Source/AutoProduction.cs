@@ -277,13 +277,17 @@ namespace PrivateProperty
                 .ToDictionary(t => t, t => t.stackCount);
             var chosen = new HashSet<ThingDef>();
             double purchase = 0;
+            var demand = GameComponent_Market.Instance?.CurrentDemand(area.map).FirstOrDefault(r =>
+                r.def == contract.def && r.scope == (contract.destKey == null ? "" : contract.buyerAreaId >= 0 ? "W:" + contract.buyerAreaId : "S:" + contract.destKey));
+            if (demand == null || demand.preferenceCount == 0)
+                demand = GameComponent_Market.Instance?.CurrentDemand(area.map).FirstOrDefault(r => r.def == contract.def && r.scope == "");
             foreach (IngredientCount ing in recipe.ingredients)
             {
                 var options = ing.filter.AllowedThingDefs.Where(d => d != null && d.BaseMarketValue > 0 &&
                     (recipe.fixedIngredientFilter == null || recipe.fixedIngredientFilter.Allows(d)) &&
                     (ing.IsFixedIngredient || bill.ingredientFilter == null || bill.ingredientFilter.Allows(d)))
                     .Select(d => new { def = d, count = Units(ing, d, recipe, bill) })
-                    .Where(x => x.count > 0).OrderBy(x => Value(x.def) * x.count).ThenBy(x => x.def.defName).ToList();
+                    .Where(x => x.count > 0).OrderBy(x => Value(x.def) * x.count / ConsumerPreferences.MaterialPreference(demand, contract.def, x.def)).ThenBy(x => x.def.defName).ToList();
                 // Prefer a complete own-stock alternative; otherwise require an explicit input store and a local source.
                 var pick = options.FirstOrDefault(x => pool.Where(t => t.Key.def == x.def && ing.filter.Allows(t.Key) &&
                     (ing.IsFixedIngredient || bill.ingredientFilter == null || bill.ingredientFilter.Allows(t.Key))).Sum(t => (long)t.Value) >= (long)x.count * runs);
