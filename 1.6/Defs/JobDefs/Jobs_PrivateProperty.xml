@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Defs>
+
+  <!-- Візит до друга: гість іде до власника (який запросив і зараз удома) і спілкується. -->
+  <JobDef>
+    <defName>PP_VisitFriend</defName>
+    <driverClass>PrivateProperty.JobDriver_VisitFriend</driverClass>
+    <reportString>visiting a friend.</reportString>
+    <casualInterruptible>true</casualInterruptible>
+    <joyKind>Social</joyKind>
+    <joyGainRate>1.0</joyGainRate>
+  </JobDef>
+
+  <JoyGiverDef>
+    <defName>PP_VisitFriend</defName>
+    <giverClass>PrivateProperty.JoyGiver_VisitFriend</giverClass>
+    <baseChance>3</baseChance>
+    <joyKind>Social</joyKind>
+    <jobDef>PP_VisitFriend</jobDef>
+    <canDoWhileInBed>false</canDoWhileInBed>
+  </JoyGiverDef>
+
+  <!-- Покупки: піти до магазину й купити потрібне за срібло з банківського рахунку. -->
+  <JobDef>
+    <defName>PP_Shopping</defName>
+    <driverClass>PrivateProperty.JobDriver_Shopping</driverClass>
+    <reportString>shopping.</reportString>
+    <casualInterruptible>true</casualInterruptible>
+    <joyKind>Social</joyKind>
+    <joyGainRate>1.0</joyGainRate>
+  </JobDef>
+
+  <JoyGiverDef>
+    <defName>PP_Shopping</defName>
+    <giverClass>PrivateProperty.JoyGiver_Shopping</giverClass>
+    <baseChance>4</baseChance>
+    <joyKind>Social</joyKind>
+    <jobDef>PP_Shopping</jobDef>
+    <canDoWhileInBed>false</canDoWhileInBed>
+  </JoyGiverDef>
+
+  <!-- Доставка замовлення: забрати з експорту підприємства й віднести на склад покупця. -->
+  <JobDef>
+    <defName>PP_DeliverOrder</defName>
+    <driverClass>PrivateProperty.JobDriver_DeliverOrder</driverClass>
+    <reportString>delivering an order.</reportString>
+    <allowOpportunisticPrefix>false</allowOpportunisticPrefix>
+  </JobDef>
+
+</Defs>

@@ -1,0 +1,163 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LanguageData>
+  <PP_PrivateZoneLabel>Приватна власність</PP_PrivateZoneLabel>
+  <PP_Owner>Власник</PP_Owner>
+  <PP_NoOwner>Без власника</PP_NoOwner>
+  <PP_Type>Тип</PP_Type>
+  <PP_Type_Residence>Житло</PP_Type_Residence>
+  <PP_Type_Public>Громадська (вечірки, вхід)</PP_Type_Public>
+  <PP_Type_Shop>Магазин</PP_Type_Shop>
+  <PP_Type_Workshop>Виробництво</PP_Type_Workshop>
+  <PP_Type_Service>Послуги</PP_Type_Service>
+  <PP_Guests>Гості (активні запрошення)</PP_Guests>
+  <PP_Invite>Запросити</PP_Invite>
+  <PP_InviteEveryone>Усіх</PP_InviteEveryone>
+  <PP_RevokeAll>Скасувати запрошення</PP_RevokeAll>
+  <PP_ColorR>Червоний</PP_ColorR>
+  <PP_ColorG>Зелений</PP_ColorG>
+  <PP_ColorB>Синій</PP_ColorB>
+  <PP_ColorOpacity>Прозорість</PP_ColorOpacity>
+  <PP_ColorReset>За замовч.</PP_ColorReset>
+  <PP_ColorClose>Готово</PP_ColorClose>
+  <PP_PaintLabel>Приватна власність</PP_PaintLabel>
+  <PP_PaintDesc>Зафарбувати клітинки (кімнати разом зі стінами й дверима) як нову приватну власність. Кожне виділення створює окрему власність.</PP_PaintDesc>
+  <PP_PaintInto>Малювати в цю власність</PP_PaintInto>
+  <PP_PaintIntoLabel>Малювати в: {0}</PP_PaintIntoLabel>
+  <PP_EraseLabel>Прибрати приватну власність</PP_EraseLabel>
+  <PP_EraseDesc>Прибрати клітинки з приватної власності.</PP_EraseDesc>
+  <PP_ManageLabel>Керування власністю</PP_ManageLabel>
+  <PP_ManageDesc>Клікніть по приватній власності, щоб змінити назву, власника, тип, колір і гостей.</PP_ManageDesc>
+  <PP_AlreadyOwned>Уже входить у приватну власність.</PP_AlreadyOwned>
+  <PP_NoProperty>Тут немає приватної власності.</PP_NoProperty>
+  <PP_PropertyTitle>Приватна власність</PP_PropertyTitle>
+  <PP_Name>Назва</PP_Name>
+  <PP_DeleteProperty>Видалити</PP_DeleteProperty>
+  <PP_DeleteConfirm>Видалити цю приватну власність? Будівлі й речі залишаться, зникне лише право власності.</PP_DeleteConfirm>
+  <PP_TabProperty>Власність</PP_TabProperty>
+  <PP_OwnsNothing>Цей колоніст поки не має власності.</PP_OwnsNothing>
+  <PP_TotalWealth>Загальна вартість власності</PP_TotalWealth>
+  <PP_PropertiesCount>Нерухомість</PP_PropertiesCount>
+  <PP_CellsCount>Клітинок у власності</PP_CellsCount>
+  <PP_BuildingsCount>Будівель</PP_BuildingsCount>
+  <PP_RealEstate>Нерухомість</PP_RealEstate>
+  <PP_Resources>Речі та ресурси</PP_Resources>
+  <PP_Buildings>Будівлі та меблі</PP_Buildings>
+  <PP_Empty>Тут порожньо.</PP_Empty>
+  <PP_House>Будинок</PP_House>
+  <PP_RoomBedroom>Спальня</PP_RoomBedroom>
+  <PP_RoomDining>Їдальня</PP_RoomDining>
+  <PP_RoomOther>Кімната</PP_RoomOther>
+  <PP_RoomRank0>скромна</PP_RoomRank0>
+  <PP_RoomRank1>затишна</PP_RoomRank1>
+  <PP_RoomRank2>вражаюча</PP_RoomRank2>
+  <PP_RoomRank3>розкішна</PP_RoomRank3>
+  <PP_RoomNotCounted>не враховується</PP_RoomNotCounted>
+  <PP_Surplus>розкіш</PP_Surplus>
+  <PP_Luxury>Розкіш понад потреби</PP_Luxury>
+  <PP_LuxuryHint>Кожному потрібні 1 спальня, 1 їдальня і 1 кімната. Кожна зайва кімната додає розкоші відповідно до її якості; крихітні дешеві кімнати не дають нічого. Розкіш покращує настрій.</PP_LuxuryHint>
+  <PP_Residents>Резиденти</PP_Residents>
+  <PP_NoResidents>немає</PP_NoResidents>
+  <PP_AutoResidents>Автоматично заселяти дружину й дітей (потрібне вільне ліжко)</PP_AutoResidents>
+  <PP_ResidentOf>Резидент у</PP_ResidentOf>
+  <PP_ResidentMoved>{0} оселяється в «{1}» (власник: {2}).</PP_ResidentMoved>
+  <PP_PartyAtHouse>{0} влаштовує вечірку в «{1}»: запрошені всі.</PP_PartyAtHouse>
+  <PP_Bank>Банківські рахунки</PP_Bank>
+  <PP_BankOpen>Банк</PP_BankOpen>
+  <PP_BankOpenDesc>Відкрити банк: баланси, внески, зняття та перекази між колоністами.</PP_BankOpenDesc>
+  <PP_BankTitle>Банк</PP_BankTitle>
+  <PP_BankResource>Ресурс</PP_BankResource>
+  <PP_BankInVault>У сховищі</PP_BankInVault>
+  <PP_BankClaims>На рахунках</PP_BankClaims>
+  <PP_BankColonyStock>Склад колонії</PP_BankColonyStock>
+  <PP_BankColonist>Колоніст</PP_BankColonist>
+  <PP_BankBalance>Баланс</PP_BankBalance>
+  <PP_BankWallet>При собі</PP_BankWallet>
+  <PP_BankActions>Дії</PP_BankActions>
+  <PP_BankFund>Зарахувати зі складу колонії</PP_BankFund>
+  <PP_BankDepositInv>Внести з інвентаря</PP_BankDepositInv>
+  <PP_BankWithdrawInv>Зняти в інвентар</PP_BankWithdrawInv>
+  <PP_BankReturn>Повернути на склад колонії</PP_BankReturn>
+  <PP_BankTransferTo>Переказати: {0}</PP_BankTransferTo>
+  <PP_BankAmount>Кількість</PP_BankAmount>
+  <PP_BankNotEnough>Недостатньо ресурсу «{0}»: доступно {1}.</PP_BankNotEnough>
+  <PP_BankVaultFull>Сховище повне: влізло лише {0}.</PP_BankVaultFull>
+  <PP_BankShortfall>У сховищі не вистачає ресурсу «{0}» (бракує {1}): усі рахунки зменшено пропорційно.</PP_BankShortfall>
+  <PP_ShopOpen>Магазин</PP_ShopOpen>
+  <PP_ShopOpenDesc>Відкрити магазин: наявні товари та ціни. Приватні продавці визначають ціни автоматично.</PP_ShopOpenDesc>
+  <PP_ShopTitle>Магазин</PP_ShopTitle>
+  <PP_ShopOwner>Власник</PP_ShopOwner>
+  <PP_ShopNoOwner>Магазин має бути на землі колонії або повністю в межах однієї власності типу «Магазин».</PP_ShopNoOwner>
+  <PP_ShopRevenue>Виторг</PP_ShopRevenue>
+  <PP_ShopHint>Асортимент визначає ванільний фільтр «Склад».</PP_ShopHint>
+  <PP_ShopItem>Товар</PP_ShopItem>
+  <PP_ShopQty>У наявності</PP_ShopQty>
+  <PP_ShopMarket>Ринкова вартість</PP_ShopMarket>
+  <PP_ShopIndex>Ринок</PP_ShopIndex>
+  <PP_ShopPrice>Ціна</PP_ShopPrice>
+  <PP_ShopAuto>Авто</PP_ShopAuto>
+  <PP_ShopEmpty>Нічого не продається: поклади на прилавок речі, що проходять фільтр.</PP_ShopEmpty>
+  <PP_ShopBuy>Купити</PP_ShopBuy>
+  <PP_ShopNoBuyers>Тут нікому купувати.</PP_ShopNoBuyers>
+  <PP_ShopBought>{0} купує {1} × {2} за {3} срібла в {4}.</PP_ShopBought>
+  <PP_ShopFailGeneric>Покупка не вдалася.</PP_ShopFailGeneric>
+  <PP_ShopFailOwner>{0} не може купувати у власному магазині.</PP_ShopFailOwner>
+  <PP_ShopFailStock>Цього товару вже немає.</PP_ShopFailStock>
+  <PP_ShopFailFunds>У {0} на банківському рахунку {1} срібла, потрібно {2}.</PP_ShopFailFunds>
+  <PP_ShopFailReach>{0} не може дістатися прилавка.</PP_ShopFailReach>
+  <PP_RoleLabel>Роль: {0}</PP_RoleLabel>
+  <PP_RoleDesc>Обери, чим є цей склад: звичайним складом, банком (його вміст забезпечує рахунки колоністів) або магазином (його вміст продається).</PP_RoleDesc>
+  <PP_RoleNone>звичайний</PP_RoleNone>
+  <PP_RoleBank>банк</PP_RoleBank>
+  <PP_RoleShop>магазин</PP_RoleShop>
+  <PP_RoleBankGuard>Роль «банк» зняти не можна: решта банківських складів не покриє рахунки. Спершу зніми гроші.</PP_RoleBankGuard>
+  <PP_Employees>Працівники</PP_Employees>
+  <PP_NoEmployees>немає</PP_NoEmployees>
+  <PP_Fire>Звільнити</PP_Fire>
+  <PP_WagePerHour>{0} срібла/год</PP_WagePerHour>
+  <PP_AutoHire>Наймати й звільняти автоматично</PP_AutoHire>
+  <PP_MaxEmployees>Макс. працівників</PP_MaxEmployees>
+  <PP_WorkLoad>Завантаження: {0}% зайнятості, черга {1}</PP_WorkLoad>
+  <PP_EmployeeHired>{0} наймає {1}: {2} срібла/год.</PP_EmployeeHired>
+  <PP_EmployeeFiredIdle>{0} звільняє {1}: немає роботи.</PP_EmployeeFiredIdle>
+  <PP_EmployeeFiredUnpaid>{1} йде: {0} перестав платити зарплату.</PP_EmployeeFiredUnpaid>
+  <PP_EmployeeOf>Працює в</PP_EmployeeOf>
+  <PP_RoleExport>експорт</PP_RoleExport>
+  <PP_ExportAuto>{0}: один зі складів власності став експортним.</PP_ExportAuto>
+  <PP_ColonyOrdersLabel>Замовлення колонії</PP_ColonyOrdersLabel>
+  <PP_ColonyOrdersDesc>Відкрити базу замовлень від імені колонії: замовляти товари, які виробляють підприємства.</PP_ColonyOrdersDesc>
+  <PP_OrdersOpen>Замовлення</PP_OrdersOpen>
+  <PP_OrdersTitle>Замовлення</PP_OrdersTitle>
+  <PP_OrdersNew>Нове замовлення</PP_OrdersNew>
+  <PP_OrdersEmpty>Замовлень ще немає.</PP_OrdersEmpty>
+  <PP_OrderColony>Колонія</PP_OrderColony>
+  <PP_OrderShop>магазин {0}</PP_OrderShop>
+  <PP_OrderBuyer>Покупець</PP_OrderBuyer>
+  <PP_OrderProgress>Доставлено</PP_OrderProgress>
+  <PP_OrderSupplier>Постачальник</PP_OrderSupplier>
+  <PP_OrderCancel>Скасувати</PP_OrderCancel>
+  <PP_OrderPick>Обери товар</PP_OrderPick>
+  <PP_OrderStatusOpen>постачальника ще немає</PP_OrderStatusOpen>
+  <PP_OrderStatusAccepted>у виробництві</PP_OrderStatusAccepted>
+  <PP_OrderStatusDelivered>доставлено</PP_OrderStatusDelivered>
+  <PP_OrderStatusCancelled>скасовано</PP_OrderStatusCancelled>
+  <PP_OrderAccepted>{0} прийняв замовлення: {1} × {2} по {3} срібла.</PP_OrderAccepted>
+  <PP_OrderDone>Замовлення виконано: доставлено {0} × {1}.</PP_OrderDone>
+  <PP_OrderPayFail>{0} не може заплатити {1} срібла за замовлення.</PP_OrderPayFail>
+  <PP_AssetManage>Керування майном</PP_AssetManage>
+  <PP_AssetManageDesc>Виберіть будівлю або стопку предметів і призначте власника. Переміщення не змінює власника. Резерви банку керуються через банк.</PP_AssetManageDesc>
+  <PP_AssetColony>Колонія</PP_AssetColony>
+  <PP_AssetBankReject>Перед призначенням ролі банку приберіть приватні товари зі складу.</PP_AssetBankReject>
+  <PP_AssetStoreBoundary>Магазин має бути на землі колонії або в одній власності типу «Магазин»; експорт потребує приватної майстерні.</PP_AssetStoreBoundary>
+  <PP_AssetTransferConfirm>Передати територію разом із майном попереднього власника, що зараз розташоване в ній? Чуже майно й банківські резерви не передаються. Гості, працівники та активні замовлення будуть скинуті.</PP_AssetTransferConfirm>
+  <PP_ColonyTreasury>Казна колонії: {0} срібла</PP_ColonyTreasury>
+  <PP_TreasuryWithdraw>Зняти з казни</PP_TreasuryWithdraw>
+  <PP_ShopBasePrice>Ринкова вартість</PP_ShopBasePrice>
+  <PP_ShopAllPrice>Усі товари</PP_ShopAllPrice>
+  <PP_ShopPrivateAuto>Власник автоматично коригує ціни за продажами та запасами.</PP_ShopPrivateAuto>
+  <PP_ShopDefaultPrice>Типова ціна</PP_ShopDefaultPrice>
+  <PP_ShopPriceHint>Срібла за одиницю (0 = типова ціна).</PP_ShopPriceHint>
+  <PP_ShopApplyPrice>Застосувати</PP_ShopApplyPrice>
+  <PP_ShopInvalidPrice>Введіть цілу ціну від 0 до 1 000 000 000.</PP_ShopInvalidPrice>
+  <PP_ShopPriceChanged>Ціна зросла; оплата не здійснена.</PP_ShopPriceChanged>
+  <PP_ShopUnbacked>Банку бракує срібла для забезпечення рахунків.</PP_ShopUnbacked>
+</LanguageData>

@@ -1,0 +1,163 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LanguageData>
+  <PP_PrivateZoneLabel>Private zone</PP_PrivateZoneLabel>
+  <PP_Owner>Owner</PP_Owner>
+  <PP_NoOwner>No owner</PP_NoOwner>
+  <PP_Type>Type</PP_Type>
+  <PP_Type_Residence>Residence</PP_Type_Residence>
+  <PP_Type_Public>Public (parties, entry fee)</PP_Type_Public>
+  <PP_Type_Shop>Shop</PP_Type_Shop>
+  <PP_Type_Workshop>Workshop</PP_Type_Workshop>
+  <PP_Type_Service>Services</PP_Type_Service>
+  <PP_Guests>Guests (active passes)</PP_Guests>
+  <PP_Invite>Invite</PP_Invite>
+  <PP_InviteEveryone>Everyone</PP_InviteEveryone>
+  <PP_RevokeAll>Revoke invites</PP_RevokeAll>
+  <PP_ColorR>Red</PP_ColorR>
+  <PP_ColorG>Green</PP_ColorG>
+  <PP_ColorB>Blue</PP_ColorB>
+  <PP_ColorOpacity>Opacity</PP_ColorOpacity>
+  <PP_ColorReset>Default</PP_ColorReset>
+  <PP_ColorClose>Done</PP_ColorClose>
+  <PP_PaintLabel>Private property</PP_PaintLabel>
+  <PP_PaintDesc>Paint cells (rooms with their walls and doors) as a new private property. Each selection creates a separate property.</PP_PaintDesc>
+  <PP_PaintInto>Paint into this property</PP_PaintInto>
+  <PP_PaintIntoLabel>Paint into: {0}</PP_PaintIntoLabel>
+  <PP_EraseLabel>Remove private property</PP_EraseLabel>
+  <PP_EraseDesc>Remove cells from a private property.</PP_EraseDesc>
+  <PP_ManageLabel>Manage property</PP_ManageLabel>
+  <PP_ManageDesc>Click a private property to set its name, owner, type, color and guests.</PP_ManageDesc>
+  <PP_AlreadyOwned>Already part of a private property.</PP_AlreadyOwned>
+  <PP_NoProperty>No private property here.</PP_NoProperty>
+  <PP_PropertyTitle>Private property</PP_PropertyTitle>
+  <PP_Name>Name</PP_Name>
+  <PP_DeleteProperty>Delete</PP_DeleteProperty>
+  <PP_DeleteConfirm>Delete this private property? Buildings and items stay; only the ownership is removed.</PP_DeleteConfirm>
+  <PP_TabProperty>Property</PP_TabProperty>
+  <PP_OwnsNothing>This colonist does not own any property yet.</PP_OwnsNothing>
+  <PP_TotalWealth>Total value of property</PP_TotalWealth>
+  <PP_PropertiesCount>Properties</PP_PropertiesCount>
+  <PP_CellsCount>Cells owned</PP_CellsCount>
+  <PP_BuildingsCount>Buildings</PP_BuildingsCount>
+  <PP_RealEstate>Real estate</PP_RealEstate>
+  <PP_Resources>Items and resources</PP_Resources>
+  <PP_Buildings>Buildings and furniture</PP_Buildings>
+  <PP_Empty>Nothing here.</PP_Empty>
+  <PP_House>House</PP_House>
+  <PP_RoomBedroom>Bedroom</PP_RoomBedroom>
+  <PP_RoomDining>Dining room</PP_RoomDining>
+  <PP_RoomOther>Room</PP_RoomOther>
+  <PP_RoomRank0>modest</PP_RoomRank0>
+  <PP_RoomRank1>cozy</PP_RoomRank1>
+  <PP_RoomRank2>impressive</PP_RoomRank2>
+  <PP_RoomRank3>magnificent</PP_RoomRank3>
+  <PP_RoomNotCounted>not counted</PP_RoomNotCounted>
+  <PP_Surplus>luxury</PP_Surplus>
+  <PP_Luxury>Luxury beyond needs</PP_Luxury>
+  <PP_LuxuryHint>Everyone needs 1 bedroom, 1 dining room and 1 room. Every extra room adds luxury equal to its quality; tiny cheap rooms add nothing. Luxury gives a mood bonus.</PP_LuxuryHint>
+  <PP_Residents>Residents</PP_Residents>
+  <PP_NoResidents>none</PP_NoResidents>
+  <PP_AutoResidents>Move in spouse and children automatically (needs a free bed)</PP_AutoResidents>
+  <PP_ResidentOf>Resident of</PP_ResidentOf>
+  <PP_ResidentMoved>{0} moved into {1} (owner: {2}).</PP_ResidentMoved>
+  <PP_PartyAtHouse>{0} hosts a party at {1}: everyone is welcome.</PP_PartyAtHouse>
+  <PP_Bank>Bank accounts</PP_Bank>
+  <PP_BankOpen>Bank</PP_BankOpen>
+  <PP_BankOpenDesc>Open the bank: balances, deposits, withdrawals and transfers between colonists.</PP_BankOpenDesc>
+  <PP_BankTitle>Bank</PP_BankTitle>
+  <PP_BankResource>Resource</PP_BankResource>
+  <PP_BankInVault>In vault</PP_BankInVault>
+  <PP_BankClaims>On accounts</PP_BankClaims>
+  <PP_BankColonyStock>Colony stock</PP_BankColonyStock>
+  <PP_BankColonist>Colonist</PP_BankColonist>
+  <PP_BankBalance>Balance</PP_BankBalance>
+  <PP_BankWallet>Carried</PP_BankWallet>
+  <PP_BankActions>Actions</PP_BankActions>
+  <PP_BankFund>Credit from colony stock</PP_BankFund>
+  <PP_BankDepositInv>Deposit from inventory</PP_BankDepositInv>
+  <PP_BankWithdrawInv>Withdraw to inventory</PP_BankWithdrawInv>
+  <PP_BankReturn>Return to colony stock</PP_BankReturn>
+  <PP_BankTransferTo>Transfer to {0}</PP_BankTransferTo>
+  <PP_BankAmount>Amount</PP_BankAmount>
+  <PP_BankNotEnough>Not enough {0}: {1} available.</PP_BankNotEnough>
+  <PP_BankVaultFull>The vault is full: only {0} fit.</PP_BankVaultFull>
+  <PP_BankShortfall>The vault is short of {0} ({1} missing): every account is reduced proportionally.</PP_BankShortfall>
+  <PP_ShopOpen>Shop</PP_ShopOpen>
+  <PP_ShopOpenDesc>Open the shop: actual stock and prices. Private sellers set prices automatically.</PP_ShopOpenDesc>
+  <PP_ShopTitle>Shop</PP_ShopTitle>
+  <PP_ShopOwner>Owner</PP_ShopOwner>
+  <PP_ShopNoOwner>The shop must be on colony land or wholly inside one shop property.</PP_ShopNoOwner>
+  <PP_ShopRevenue>Revenue</PP_ShopRevenue>
+  <PP_ShopHint>Set the assortment using the vanilla Storage filter.</PP_ShopHint>
+  <PP_ShopItem>Item</PP_ShopItem>
+  <PP_ShopQty>In stock</PP_ShopQty>
+  <PP_ShopMarket>Market value</PP_ShopMarket>
+  <PP_ShopIndex>Market</PP_ShopIndex>
+  <PP_ShopPrice>Price</PP_ShopPrice>
+  <PP_ShopAuto>Auto</PP_ShopAuto>
+  <PP_ShopEmpty>Nothing is for sale: put items that pass the filter on the counter.</PP_ShopEmpty>
+  <PP_ShopBuy>Buy</PP_ShopBuy>
+  <PP_ShopNoBuyers>No one can buy here.</PP_ShopNoBuyers>
+  <PP_ShopBought>{0} bought {1} × {2} for {3} silver from {4}.</PP_ShopBought>
+  <PP_ShopFailGeneric>The purchase failed.</PP_ShopFailGeneric>
+  <PP_ShopFailOwner>{0} cannot buy from their own shop.</PP_ShopFailOwner>
+  <PP_ShopFailStock>That item is no longer available.</PP_ShopFailStock>
+  <PP_ShopFailFunds>{0} has {1} silver in the bank and needs {2}.</PP_ShopFailFunds>
+  <PP_ShopFailReach>{0} cannot reach the counter.</PP_ShopFailReach>
+  <PP_RoleLabel>Role: {0}</PP_RoleLabel>
+  <PP_RoleDesc>Choose what this storage is: an ordinary storage, the bank (its contents back colonists' accounts) or a shop (its contents are for sale).</PP_RoleDesc>
+  <PP_RoleNone>ordinary</PP_RoleNone>
+  <PP_RoleBank>bank</PP_RoleBank>
+  <PP_RoleShop>shop</PP_RoleShop>
+  <PP_RoleBankGuard>The bank role cannot be removed: the other bank storages hold too little to cover the accounts. Withdraw first.</PP_RoleBankGuard>
+  <PP_Employees>Employees</PP_Employees>
+  <PP_NoEmployees>none</PP_NoEmployees>
+  <PP_Fire>Dismiss</PP_Fire>
+  <PP_WagePerHour>{0} silver/hour</PP_WagePerHour>
+  <PP_AutoHire>Hire and dismiss automatically</PP_AutoHire>
+  <PP_MaxEmployees>Max employees</PP_MaxEmployees>
+  <PP_WorkLoad>Workload: {0}% busy, backlog {1}</PP_WorkLoad>
+  <PP_EmployeeHired>{0} hires {1}: {2} silver/hour.</PP_EmployeeHired>
+  <PP_EmployeeFiredIdle>{0} dismisses {1}: not enough work.</PP_EmployeeFiredIdle>
+  <PP_EmployeeFiredUnpaid>{1} quits: {0} has stopped paying wages.</PP_EmployeeFiredUnpaid>
+  <PP_EmployeeOf>Works at</PP_EmployeeOf>
+  <PP_RoleExport>export</PP_RoleExport>
+  <PP_ExportAuto>{0}: a storage in the property became the export storage.</PP_ExportAuto>
+  <PP_ColonyOrdersLabel>Colony orders</PP_ColonyOrdersLabel>
+  <PP_ColonyOrdersDesc>Open the order database on behalf of the colony: order goods that enterprises produce for you.</PP_ColonyOrdersDesc>
+  <PP_OrdersOpen>Orders</PP_OrdersOpen>
+  <PP_OrdersTitle>Orders</PP_OrdersTitle>
+  <PP_OrdersNew>New order</PP_OrdersNew>
+  <PP_OrdersEmpty>No orders yet.</PP_OrdersEmpty>
+  <PP_OrderColony>Colony</PP_OrderColony>
+  <PP_OrderShop>{0}'s shop</PP_OrderShop>
+  <PP_OrderBuyer>Buyer</PP_OrderBuyer>
+  <PP_OrderProgress>Delivered</PP_OrderProgress>
+  <PP_OrderSupplier>Supplier</PP_OrderSupplier>
+  <PP_OrderCancel>Cancel</PP_OrderCancel>
+  <PP_OrderPick>Choose a product</PP_OrderPick>
+  <PP_OrderStatusOpen>no supplier yet</PP_OrderStatusOpen>
+  <PP_OrderStatusAccepted>in production</PP_OrderStatusAccepted>
+  <PP_OrderStatusDelivered>delivered</PP_OrderStatusDelivered>
+  <PP_OrderStatusCancelled>cancelled</PP_OrderStatusCancelled>
+  <PP_OrderAccepted>{0} accepted the order: {1} × {2} at {3} silver each.</PP_OrderAccepted>
+  <PP_OrderDone>Order completed: {0} × {1} delivered.</PP_OrderDone>
+  <PP_OrderPayFail>{0} cannot pay {1} silver for the order.</PP_OrderPayFail>
+  <PP_AssetManage>Manage asset</PP_AssetManage>
+  <PP_AssetManageDesc>Choose a building or item stack and explicitly assign its owner. Moving an item does not transfer ownership. Bank reserves are managed through the bank.</PP_AssetManageDesc>
+  <PP_AssetColony>Colony</PP_AssetColony>
+  <PP_AssetBankReject>Transfer private stock out of the bank storage before assigning the bank role.</PP_AssetBankReject>
+  <PP_AssetStoreBoundary>A shop must be on colony land or in a single shop property; export needs a privately owned workshop.</PP_AssetStoreBoundary>
+  <PP_AssetTransferConfirm>Transfer this territory and the former owner’s assets currently anchored inside it? Foreign assets and bank reserves will not transfer. Guests, employees and active orders will be cleared.</PP_AssetTransferConfirm>
+  <PP_ColonyTreasury>Colony treasury: {0} silver</PP_ColonyTreasury>
+  <PP_TreasuryWithdraw>Withdraw treasury</PP_TreasuryWithdraw>
+  <PP_ShopBasePrice>Market value</PP_ShopBasePrice>
+  <PP_ShopAllPrice>All items</PP_ShopAllPrice>
+  <PP_ShopPrivateAuto>The owner adjusts prices automatically based on sales and stock.</PP_ShopPrivateAuto>
+  <PP_ShopDefaultPrice>Default</PP_ShopDefaultPrice>
+  <PP_ShopPriceHint>Silver per unit (0 = default).</PP_ShopPriceHint>
+  <PP_ShopApplyPrice>Apply</PP_ShopApplyPrice>
+  <PP_ShopInvalidPrice>Enter a whole price from 0 to 1,000,000,000.</PP_ShopInvalidPrice>
+  <PP_ShopPriceChanged>The price increased; no payment was made.</PP_ShopPriceChanged>
+  <PP_ShopUnbacked>The bank lacks enough silver to cover its accounts.</PP_ShopUnbacked>
+</LanguageData>

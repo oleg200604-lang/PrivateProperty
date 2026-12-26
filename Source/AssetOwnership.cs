@@ -1,0 +1,329 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Reflection;
+using HarmonyLib;
+using RimWorld;
+using Verse;
+
+namespace PrivateProperty
+{
+    // One entry per physical Thing (a stack has exactly one owner). Null owner = colony.
+    // The record is independent of the map, zone, carrier and stack's position.
+    public sealed class AssetRecord : IExposable
+    {
+        public Thing thing;
+        public Pawn owner;
+        public void ExposeData()
+        {
+            Scribe_References.Look(ref thing, "thing");
+            Scribe_References.Look(ref owner, "owner");
+        }
+    }
+
+    public sealed class GameComponent_Assets : GameComponent
+    {
+        private List<AssetRecord> saved = new List<AssetRecord>();
+        private readonly Dictionary<Thing, AssetRecord> records = new Dictionary<Thing, AssetRecord>();
+        private bool migrated;
+        public GameComponent_Assets(Game game) { }
+        public static GameComponent_Assets Instance => Current.Game?.GetComponent<GameComponent_Assets>();
+        internal bool Migrated => migrated;
+        internal bool TryGet(Thing t, out AssetRecord record)
+        {
+            t = AssetOwnership.Canonical(t);
+            record = null;
+            return t != null && records.TryGetValue(t, out record);
+        }
+
+        internal void Set(Thing t, Pawn owner)
+        {
+            t = AssetOwnership.Canonical(t);
+            if (!AssetOwnership.Trackable(t) || t.Destroyed) return;
+            if (!records.TryGetValue(t, out AssetRecord record))
+                records[t] = record = new AssetRecord { thing = t };
+            Pawn previous = record.owner;
+            record.owner = AssetOwnership.ValidOwner(owner) ? owner : null;
+            if (previous != record.owner)
+            {
+                LedgerUtility.Invalidate(previous);
+                LedgerUtility.Invalidate(record.owner);
+            }
+        }
+
+        public IEnumerable<Thing> OwnedBy(Pawn pawn)
+        {
+            if (pawn == null) yield break;
+            foreach (AssetRecord r in records.Values)
+                if (r.owner == pawn && r.thing != null && !r.thing.Destroyed)
+                    yield return r.thing;
+        }
+
+        // v18 migration: freeze the old territorial ownership, once; never infer it again
+        // for existing objects. A fresh game follows the same initialization.
+        public void EnsureMigrated()
+        {
+            if (migrated || Scribe.mode != LoadSaveMode.Inactive) return;
+            foreach (Map map in Find.Maps)
+            {
+                foreach (PropertyArea area in MapComponent_Properties.Of(map)?.properties ?? new List<PropertyArea>())
+                    foreach (Thing t in AssetOwnership.InArea(area))
+                        if (!TryGet(t, out _)) Set(t, AssetOwnership.LegacyOwner(t));
+                foreach (Pawn p in map.mapPawns.FreeColonists)
+                {
+                    if (p.inventory != null)
+                        foreach (Thing t in p.inventory.innerContainer)
+                            if (!TryGet(t, out _)) Set(t, p);
+                    if (p.equipment != null)
+                        foreach (Thing t in p.equipment.AllEquipmentListForReading)
+                            if (!TryGet(t, out _)) Set(t, p);
+                    if (p.apparel != null)
+                        foreach (Thing t in p.apparel.WornApparel)
+                            if (!TryGet(t, out _)) Set(t, p);
+                }
+            }
+            migrated = true;
+        }
+
+        public override void LoadedGame()
+        {
+            EnsureMigrated();
+        }
+
+        public override void GameComponentTick()
+        {
+            EnsureMigrated();
+            if (Find.TickManager.TicksGame % 2500 != 0) return;
+            foreach (var pair in records.ToList())
+            {
+                if (pair.Key.Destroyed) { LedgerUtility.Invalidate(pair.Value.owner); records.Remove(pair.Key); continue; }
+                if (pair.Value.owner != null && !AssetOwnership.ValidOwner(pair.Value.owner))
+                    Set(pair.Key, null);
+            }
+        }
+
+        public override void ExposeData()
+        {
+            if (Scribe.mode == LoadSaveMode.Saving)
+            {
+                saved = records.Values.Where(r => r.thing != null && !r.thing.Destroyed &&
+                    (r.thing.Spawned || r.thing.holdingOwner != null)).ToList();
+            }
+            Scribe_Values.Look(ref migrated, "assetOwnershipMigrated", false);
+            Scribe_Collections.Look(ref saved, "assetOwnershipRecords", LookMode.Deep);
+            if (Scribe.mode == LoadSaveMode.PostLoadInit)
+            {
+                records.Clear();
+                foreach (AssetRecord r in saved ?? new List<AssetRecord>())
+                    if (r?.thing != null && !r.thing.Destroyed && AssetOwnership.Trackable(r.thing))
+                        records[r.thing] = r;
+                saved = new List<AssetRecord>();
+            }
+        }
+    }
+
+    public static class AssetOwnership
+    {
+        public static bool ValidOwner(Pawn p) => p != null && !p.Dead && !p.Destroyed;
+        // Minification is a wrapper around the same physical building, not a transfer.
+        public static Thing Canonical(Thing t) => t is MinifiedThing m && m.InnerThing != null ? m.InnerThing : t;
+        public static bool Trackable(Thing t) => t != null && (t.def.category == ThingCategory.Item ||
+            (t.def.category == ThingCategory.Building && t.def.building != null &&
+            !t.def.building.isNaturalRock && t.Faction == Faction.OfPlayer));
+
+        public static Pawn LegacyOwner(Thing t)
+        {
+            if (!Trackable(t) || !t.Spawned || BankUtility.IsInVault(t)) return null;
+            Pawn p = PrivateZoneUtility.GetAt(t.Position, t.Map)?.Owner;
+            return ValidOwner(p) ? p : null;
+        }
+
+        public static Pawn OwnerOf(Thing t)
+        {
+            if (!Trackable(t)) return null;
+            var registry = GameComponent_Assets.Instance;
+            if (registry != null && registry.TryGet(t, out AssetRecord r))
+                return ValidOwner(r.owner) ? r.owner : null;
+            return registry != null && !registry.Migrated ? LegacyOwner(t) : null;
+        }
+
+        public static void SetOwner(Thing t, Pawn owner) => GameComponent_Assets.Instance?.Set(t, owner);
+
+        public static void Remember(Thing t)
+        {
+            var registry = GameComponent_Assets.Instance;
+            if (registry == null || !Trackable(t) || Scribe.mode != LoadSaveMode.Inactive) return;
+            if (!registry.TryGet(t, out _)) registry.Set(t, OwnerOf(t));
+        }
+
+        public static IEnumerable<Thing> InArea(PropertyArea area)
+        {
+            var seen = new HashSet<Thing>();
+            if (area?.map == null) yield break;
+            foreach (IntVec3 c in area.cells)
+                if (c.InBounds(area.map))
+                    foreach (Thing t in area.map.thingGrid.ThingsListAt(c))
+                        if (t.Position == c && Trackable(t) && seen.Add(t) && !BankUtility.IsInVault(t))
+                            yield return t;
+        }
+
+        // Reassign only assets of the former owner physically anchored in the transferred land.
+        // Foreign assets and bank reserves never change hands with the land.
+        public static void TransferArea(PropertyArea area, Pawn previous, Pawn next)
+        {
+            foreach (Thing t in InArea(area))
+                if (OwnerOf(t) == previous) SetOwner(t, next);
+        }
+
+        public static bool SameOwner(Thing a, Thing b) => OwnerOf(a) == OwnerOf(b);
+
+        public static bool CanUse(Thing t, Pawn pawn)
+        {
+            if (!Trackable(t) || pawn == null || pawn.Faction != Faction.OfPlayer || !pawn.RaceProps.Humanlike || pawn.IsPrisoner)
+                return true;
+            if (BankUtility.IsInVault(t)) return false;
+            Pawn owner = OwnerOf(t);
+            if (owner == null || owner == pawn) return true;
+            if (t.Spawned)
+            {
+                PropertyArea a = PrivateZoneUtility.GetAt(t.Position, t.Map);
+                if (a?.Owner == owner)
+                {
+                    if (a.IsResident(pawn) || a.IsEmployee(pawn)) return true;
+                    // Guests may use furnishings, but may not take merchandise or resources.
+                    if (t.def.category == ThingCategory.Building && a.HasValidPass(pawn)) return true;
+                }
+                if (t.def.category == ThingCategory.Building && EmergencyUtility.IsActive(t.Map)) return true;
+            }
+            return false;
+        }
+    }
+
+    // Patch the vanilla base implementation and declared ThingWithComps overrides.
+    // Signatures are discovered, rather than relying on argument names.
+    internal static class AssetPatchTargets
+    {
+        public static IEnumerable<MethodBase> Methods(string name, Type result, Type first)
+        {
+            foreach (Type type in new[] { typeof(Thing), typeof(ThingWithComps) })
+                foreach (MethodInfo m in type.GetMethods(BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.DeclaredOnly))
+                {
+                    var p = m.GetParameters();
+                    if (m.Name == name && !m.IsAbstract && m.ReturnType == result && p.Length > 0 && p[0].ParameterType == first)
+                        yield return m;
+                }
+        }
+    }
+
+    [HarmonyPatch]
+    public static class Patch_AssetSplit
+    {
+        [HarmonyPrepare]
+        public static bool Prepare()
+        {
+            if (AssetPatchTargets.Methods("SplitOff", typeof(Thing), typeof(int)).Any()) return true;
+            Log.Error("[PrivateProperty] Missing SplitOff ownership patch; stack ownership cannot be guaranteed.");
+            return false;
+        }
+        [HarmonyTargetMethods]
+        public static IEnumerable<MethodBase> TargetMethods() => AssetPatchTargets.Methods("SplitOff", typeof(Thing), typeof(int));
+        public static void Prefix(Thing __instance, out Pawn __state)
+        {
+            AssetOwnership.Remember(__instance);
+            __state = AssetOwnership.OwnerOf(__instance);
+        }
+        public static void Postfix(Thing __result, Pawn __state)
+        {
+            if (Scribe.mode == LoadSaveMode.Inactive) AssetOwnership.SetOwner(__result, __state);
+        }
+    }
+
+    [HarmonyPatch]
+    public static class Patch_AssetCanStack
+    {
+        [HarmonyPrepare]
+        public static bool Prepare()
+        {
+            if (AssetPatchTargets.Methods("CanStackWith", typeof(bool), typeof(Thing)).Any()) return true;
+            Log.Error("[PrivateProperty] Missing CanStackWith ownership patch; stack ownership cannot be guaranteed.");
+            return false;
+        }
+        [HarmonyTargetMethods]
+        public static IEnumerable<MethodBase> TargetMethods() => AssetPatchTargets.Methods("CanStackWith", typeof(bool), typeof(Thing));
+        public static void Postfix(Thing __instance, Thing __0, ref bool __result)
+        {
+            if (__result && !AssetOwnership.SameOwner(__instance, __0)) __result = false;
+        }
+    }
+
+    [HarmonyPatch]
+    public static class Patch_AssetAbsorb
+    {
+        [HarmonyPrepare]
+        public static bool Prepare()
+        {
+            if (AssetPatchTargets.Methods("TryAbsorbStack", typeof(bool), typeof(Thing)).Any()) return true;
+            Log.Error("[PrivateProperty] Missing TryAbsorbStack ownership patch; stack ownership cannot be guaranteed.");
+            return false;
+        }
+        [HarmonyTargetMethods]
+        public static IEnumerable<MethodBase> TargetMethods() => AssetPatchTargets.Methods("TryAbsorbStack", typeof(bool), typeof(Thing));
+        public static bool Prefix(Thing __instance, Thing __0, ref bool __result)
+        {
+            if (AssetOwnership.SameOwner(__instance, __0)) return true;
+            __result = false;
+            return false;
+        }
+    }
+
+    [HarmonyPatch(typeof(Thing), nameof(Thing.DeSpawn))]
+    public static class Patch_AssetDespawn
+    {
+        public static void Prefix(Thing __instance) => AssetOwnership.Remember(__instance);
+    }
+
+    [HarmonyPatch(typeof(Thing), nameof(Thing.SpawnSetup))]
+    public static class Patch_AssetSpawn
+    {
+        public static void Postfix(Thing __instance, bool respawningAfterLoad)
+        {
+            var r = GameComponent_Assets.Instance;
+            if (r == null || respawningAfterLoad || Scribe.mode != LoadSaveMode.Inactive || !AssetOwnership.Trackable(__instance)) return;
+            // Unknown items fail closed to colony ownership; only actual new buildings
+            // inherit the plot owner. Recipe products are assigned before placement.
+            if (!r.TryGet(__instance, out _))
+                r.Set(__instance, __instance.def.category == ThingCategory.Building ? AssetOwnership.LegacyOwner(__instance) : null);
+        }
+    }
+
+    // Production outputs belong to the owner of the actual workbench, even when placed outside its territory.
+    [HarmonyPatch]
+    public static class Patch_AssetRecipe
+    {
+        private static MethodInfo Target() => typeof(GenRecipe).GetMethods(BindingFlags.Public | BindingFlags.Static)
+            .FirstOrDefault(m => m.Name == "MakeRecipeProducts" && m.ReturnType == typeof(IEnumerable<Thing>));
+        [HarmonyPrepare]
+        public static bool Prepare()
+        {
+            if (Target() != null) return true;
+            Log.Warning("[PrivateProperty] Recipe ownership hook unavailable.");
+            return false;
+        }
+        [HarmonyTargetMethod]
+        public static MethodBase TargetMethod() => Target();
+        public static void Postfix(object[] __args, ref IEnumerable<Thing> __result)
+        {
+            Thing bench = __args.OfType<Thing>().FirstOrDefault(t => t is IBillGiver);
+            if (bench == null || __result == null || !AssetOwnership.Trackable(bench)) return;
+            __result = Assign(__result, AssetOwnership.OwnerOf(bench));
+        }
+        private static IEnumerable<Thing> Assign(IEnumerable<Thing> products, Pawn owner)
+        {
+            foreach (Thing t in products)
+            {
+                AssetOwnership.SetOwner(t, owner);
+                yield return t;
+            }
+        }
+    }
+}

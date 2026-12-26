@@ -1,0 +1,138 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using RimWorld;
+using UnityEngine;
+using Verse;
+
+namespace PrivateProperty
+{
+    /// <summary>Вікно банку: баланси колоністів за вибраним ресурсом і операції (внесок, зняття, переказ).</summary>
+    public class Window_Bank : Window
+    {
+        private readonly ISlotGroupParent vault;
+        private ThingDef def = ThingDefOf.Silver;
+        private Vector2 scroll;
+
+        private const float RowH = 30f;
+
+        public Window_Bank(ISlotGroupParent vault)
+        {
+            this.vault = vault;
+            doCloseX = true;
+            draggable = true;
+            absorbInputAroundWindow = false;
+            closeOnClickedOutside = false;
+            preventCameraMotion = false;
+        }
+
+        public override Vector2 InitialSize => new Vector2(760f, 520f);
+
+        public override void DoWindowContents(Rect inRect)
+        {
+            GameComponent_Bank bank = GameComponent_Bank.Instance;
+            if (bank == null || vault == null || !StorageRoles.IsAlive(vault) || StorageRoles.RoleOf(vault) != StorageRole.Bank)
+            {
+                Close();
+                return;
+            }
+            Map map = StorageRoles.MapOf(vault);
+
+            Text.Font = GameFont.Medium;
+            Widgets.Label(new Rect(0f, 0f, inRect.width - 40f, 32f), "PP_BankTitle".Translate());
+            Text.Font = GameFont.Small;
+
+            // Вибір ресурсу: лише ті, що колонія реально рахує як ресурси, + срібло + ті, що вже на рахунках.
+            if (Widgets.ButtonText(new Rect(0f, 38f, 260f, 30f),
+                    "PP_BankResource".Translate().ToString() + ": " + def.LabelCap.ToString()))
+            {
+                var defs = new HashSet<ThingDef>(map.resourceCounter.AllCountedAmounts.Keys) { ThingDefOf.Silver };
+                foreach (ThingDef d in bank.DefsWithClaims()) defs.Add(d);
+                var opts = new List<FloatMenuOption>();
+                foreach (ThingDef d in defs.OrderBy(x => x.label))
+                {
+                    ThingDef pick = d;
+                    opts.Add(new FloatMenuOption(pick.LabelCap.ToString(), () => def = pick));
+                }
+                Find.WindowStack.Add(new FloatMenu(opts));
+            }
+
+            string stats = "PP_BankInVault".Translate().ToString() + ": " + BankUtility.PhysicalCount(def, map)
+                         + "    " + "PP_BankClaims".Translate().ToString() + ": " + bank.TotalClaims(def)
+                         + "    " + "PP_BankColonyStock".Translate().ToString() + ": " + BankUtility.ColonyStock(map, def);
+            Widgets.Label(new Rect(270f, 42f, inRect.width - 270f, 26f), stats);
+
+            float y = 76f;
+            if (def == ThingDefOf.Silver)
+            {
+                Widgets.Label(new Rect(4f, y, inRect.width - 170f, 26f),
+                    "PP_ColonyTreasury".Translate(bank.ColonySilver));
+                int cap = Math.Min(bank.ColonySilver, BankUtility.PhysicalCount(def, map));
+                if (Widgets.ButtonText(new Rect(inRect.width - 160f, y, 150f, 26f), "PP_TreasuryWithdraw".Translate()) && cap > 0)
+                    Find.WindowStack.Add(new Dialog_Slider("PP_BankAmount".Translate(), 1, cap,
+                        n => BankUtility.WithdrawColonySilver(map, n)));
+                y += 32f;
+            }
+            Widgets.Label(new Rect(4f, y, 200f, 24f), "<b>" + "PP_BankColonist".Translate() + "</b>");
+            Widgets.Label(new Rect(210f, y, 140f, 24f), "<b>" + "PP_BankBalance".Translate() + "</b>");
+            Widgets.Label(new Rect(360f, y, 120f, 24f), "<b>" + "PP_BankWallet".Translate() + "</b>");
+            y += 26f;
+
+            List<Pawn> pawns = map.mapPawns.FreeColonists;
+            Rect outRect = new Rect(0f, y, inRect.width, inRect.height - y);
+            float viewW = outRect.width - 16f;
+            Rect viewRect = new Rect(0f, 0f, viewW, pawns.Count * RowH);
+
+            Widgets.BeginScrollView(outRect, ref scroll, viewRect);
+            for (int i = 0; i < pawns.Count; i++)
+            {
+                Pawn pawn = pawns[i];
+                Rect row = new Rect(0f, i * RowH, viewW, RowH);
+                if (i % 2 == 0) Widgets.DrawAltRect(row);
+
+                Widgets.Label(new Rect(4f, row.y + 3f, 196f, 24f), pawn.LabelShortCap);
+                Widgets.Label(new Rect(210f, row.y + 3f, 140f, 24f), bank.Balance(pawn, def).ToString("N0"));
+                int carried = pawn.inventory != null ? pawn.inventory.innerContainer.TotalStackCountOfDef(def) : 0;
+                Widgets.Label(new Rect(360f, row.y + 3f, 120f, 24f), carried.ToString("N0"));
+
+                if (Widgets.ButtonText(new Rect(viewW - 160f, row.y + 1f, 150f, RowH - 2f), "PP_BankActions".Translate()))
+                    OpenActions(pawn, bank, map);
+            }
+            Widgets.EndScrollView();
+        }
+
+        private void OpenActions(Pawn pawn, GameComponent_Bank bank, Map map)
+        {
+            int bal = bank.Balance(pawn, def);
+            int inv = pawn.inventory != null ? pawn.inventory.innerContainer.TotalStackCountOfDef(def) : 0;
+            int outCap = Math.Min(bal, BankUtility.PhysicalCount(def, map));
+            ThingDef d = def;
+
+            var opts = new List<FloatMenuOption>
+            {
+                Option("PP_BankFund".Translate(), BankUtility.ColonyStock(map, d), n => BankUtility.FundFromColony(pawn, d, n, map)),
+                Option("PP_BankDepositInv".Translate(), inv, n => BankUtility.DepositFromInventory(pawn, d, n, map)),
+                Option("PP_BankWithdrawInv".Translate(), outCap, n => BankUtility.WithdrawToInventory(pawn, d, n, map)),
+                Option("PP_BankReturn".Translate(), outCap, n => BankUtility.ReturnToColony(pawn, d, n, map))
+            };
+            foreach (Pawn other in map.mapPawns.FreeColonists)
+            {
+                if (other == pawn) continue;
+                Pawn o = other;
+                opts.Add(Option("PP_BankTransferTo".Translate(o.LabelShort), bal, n => bank.TryTransfer(pawn, o, d, n)));
+            }
+            Find.WindowStack.Add(new FloatMenu(opts));
+        }
+
+        /// <summary>Пункт меню: недоступний, якщо cap &lt; 1; інакше питає кількість повзунком.</summary>
+        private static FloatMenuOption Option(string label, int cap, Action<int> act)
+        {
+            if (cap < 1) return new FloatMenuOption(label + " (0)", null);
+            return new FloatMenuOption(label + " (max " + cap + ")", () =>
+            {
+                if (cap == 1) act(1);
+                else Find.WindowStack.Add(new Dialog_Slider("PP_BankAmount".Translate(), 1, cap, n => act(n)));
+            });
+        }
+    }
+}

@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LanguageData>
+  <PP_OwnProperty.stages.0.label>своє місце, скромне</PP_OwnProperty.stages.0.label>
+  <PP_OwnProperty.stages.0.description>Це моє, нехай навіть тут скромно.</PP_OwnProperty.stages.0.description>
+  <PP_OwnProperty.stages.1.label>своє місце, затишне</PP_OwnProperty.stages.1.label>
+  <PP_OwnProperty.stages.1.description>У мене є власний затишний куточок.</PP_OwnProperty.stages.1.description>
+  <PP_OwnProperty.stages.2.label>своє місце, вражаюче</PP_OwnProperty.stages.2.label>
+  <PP_OwnProperty.stages.2.description>Моє власне місце виглядає чудово.</PP_OwnProperty.stages.2.description>
+  <PP_OwnProperty.stages.3.label>своє місце, розкішне</PP_OwnProperty.stages.3.label>
+  <PP_OwnProperty.stages.3.description>Моє місце розкішне. Я пишаюся ним.</PP_OwnProperty.stages.3.description>
+
+  <PP_Luxury.stages.0.label>трохи більше, ніж треба</PP_Luxury.stages.0.label>
+  <PP_Luxury.stages.0.description>У мене трохи більше місця, ніж мені справді потрібно.</PP_Luxury.stages.0.description>
+  <PP_Luxury.stages.1.label>місце про запас</PP_Luxury.stages.1.label>
+  <PP_Luxury.stages.1.description>У мене є простір, якого я навіть не потребую.</PP_Luxury.stages.1.description>
+  <PP_Luxury.stages.2.label>життя в розкоші</PP_Luxury.stages.2.label>
+  <PP_Luxury.stages.2.description>Я маю набагато більше, ніж треба, і це чудово.</PP_Luxury.stages.2.description>
+  <PP_Luxury.stages.3.label>надлишок, і мені це подобається</PP_Luxury.stages.3.label>
+  <PP_Luxury.stages.3.description>Кімнати, до яких я навіть не заходжу. Ось це життя.</PP_Luxury.stages.3.description>
+
+  <PP_AteAtOwnTable.stages.0.label>поїв за власним столом</PP_AteAtOwnTable.stages.0.label>
+  <PP_AteAtOwnTable.stages.0.description>Я поїв у своєму місці.</PP_AteAtOwnTable.stages.0.description>
+</LanguageData>
