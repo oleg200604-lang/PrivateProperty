@@ -195,4 +195,10 @@
   <PP_ExternalWeight>Arrival weight</PP_ExternalWeight>
   <PP_ExternalFactions>Potential factions</PP_ExternalFactions>
   <PP_ExternalTop>Strongest product signal: {0}</PP_ExternalTop>
+  <PP_DemandImported>Imports</PP_DemandImported>
+  <PP_DemandExported>Exports</PP_DemandExported>
+  <PP_ExternalMoney>Actual silver: {0}</PP_ExternalMoney>
+  <PP_ExternalActual>Today: imports {0} silver | exports {1} silver</PP_ExternalActual>
+  <PP_ExternalAuto>Autonomous external trade</PP_ExternalAuto>
+  <PP_ExternalQuoteUnavailable>Price API unavailable: auto trade disabled</PP_ExternalQuoteUnavailable>
 </LanguageData>
