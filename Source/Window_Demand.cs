@@ -18,7 +18,7 @@ namespace PrivateProperty
             scope = initialScope;
             doCloseX = true; draggable = true; absorbInputAroundWindow = false;
         }
-        public override Vector2 InitialSize => new Vector2(1160f, 600f);
+        public override Vector2 InitialSize => new Vector2(1260f, 600f);
         private string ScopeLabel(string key)
         {
             if (key == "") return "PP_DemandColony".Translate();
@@ -53,8 +53,8 @@ namespace PrivateProperty
             if (d == null) { Widgets.Label(new Rect(0, 125, rect.width, 30), "PP_DemandEmpty".Translate()); return; }
             var rows = d.rows.Where(r => r.scope == scope).OrderBy(r => r.def?.label ?? r.category).ToList();
             const float nameWidth = 160f;
-            float w = (rect.width - 18 - nameWidth) / 11f;
-            string[] headings = { "PP_DemandUsed", "PP_DemandRetail", "PP_DemandWholesale", "PP_DemandInternal", "PP_DemandNeeded", "PP_DemandUnmet", "PP_DemandSolvent", "PP_DemandSupply", "PP_DemandOrders", "PP_DemandProcure", "PP_DemandIndex" };
+            float w = (rect.width - 18 - nameWidth) / 13f;
+            string[] headings = { "PP_DemandUsed", "PP_DemandRetail", "PP_DemandWholesale", "PP_DemandInternal", "PP_DemandImported", "PP_DemandExported", "PP_DemandNeeded", "PP_DemandUnmet", "PP_DemandSolvent", "PP_DemandSupply", "PP_DemandOrders", "PP_DemandProcure", "PP_DemandIndex" };
             for (int j = 0; j < headings.Length; j++) Widgets.Label(new Rect(nameWidth + j*w, 124, w, 44), headings[j].Translate());
             Rect outRect = new Rect(0, 170, rect.width, rect.height - 170);
             Widgets.BeginScrollView(outRect, ref scroll, new Rect(0, 0, rect.width - 18, rows.Count * 32f));
@@ -64,10 +64,12 @@ namespace PrivateProperty
                 if (i % 2 == 0) Widgets.DrawAltRect(new Rect(0, y, rect.width - 18, 32));
                 string label = r.def?.label ?? (r.category == "Food" ? "PP_DemandFood".Translate().ToString() : "PP_DemandApparel".Translate().ToString());
                 Widgets.Label(new Rect(0, y, nameWidth, 32), label.Truncate(nameWidth));
-                string[] values = { r.consumed.ToString(), r.retail.ToString(), r.wholesale.ToString(), r.internalMoved.ToString(), r.needed.ToString("0.#"),
+                string[] values = { r.consumed.ToString(), r.retail.ToString(), r.wholesale.ToString(), r.internalMoved.ToString(), r.externalImported.ToString(), r.externalExported.ToString(), r.needed.ToString("0.#"),
                     r.unmet.ToString("0.#"), r.solvent.ToString("0.#"), (r.publicStock + r.retailStock + Mathf.Max(0, r.exportStock-r.reservedExport)).ToString("0.#"),
                     r.ordered.ToString("0.#"), r.procurement.ToString("0.#") + "/" + r.procurementSolvent.ToString("0.#"), r.priceIndex.ToString("0.00") };
                 for (int j = 0; j < values.Length; j++) Widgets.Label(new Rect(nameWidth + j*w, y, w, 32), values[j]);
+                TooltipHandler.TipRegion(new Rect(nameWidth + 4*w, y, w, 32), "PP_ExternalMoney".Translate(r.externalImportSilver));
+                TooltipHandler.TipRegion(new Rect(nameWidth + 5*w, y, w, 32), "PP_ExternalMoney".Translate(r.externalExportSilver));
             }
             Widgets.EndScrollView();
         }
