@@ -1,0 +1,51 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Patch>
+  <!--
+    Add the ledger comp to Humanlike ThingDefs.
+    Handle ThingDefs both with and without an existing <comps> node.
+    Every step is success=Always: a step that matches nothing must NOT abort the whole sequence.
+  -->
+  <Operation Class="PatchOperationSequence">
+    <operations>
+      <!-- ThingDefs that do not have a comps node yet. -->
+      <li Class="PatchOperationAdd">
+        <success>Always</success>
+        <xpath>/Defs/ThingDef[race/intelligence="Humanlike" and not(comps)]</xpath>
+        <value>
+          <comps>
+            <li Class="PrivateProperty.CompProperties_PropertyLedger" />
+          </comps>
+        </value>
+      </li>
+
+      <!-- ThingDefs that already have comps: add only if not present. -->
+      <li Class="PatchOperationAdd">
+        <success>Always</success>
+        <xpath>/Defs/ThingDef[race/intelligence="Humanlike" and comps and not(comps/li[@Class="PrivateProperty.CompProperties_PropertyLedger"])]/comps</xpath>
+        <value>
+          <li Class="PrivateProperty.CompProperties_PropertyLedger" />
+        </value>
+      </li>
+
+      <!-- ThingDefs that do not have inspectorTabs yet. -->
+      <li Class="PatchOperationAdd">
+        <success>Always</success>
+        <xpath>/Defs/ThingDef[race/intelligence="Humanlike" and not(inspectorTabs)]</xpath>
+        <value>
+          <inspectorTabs>
+            <li>PrivateProperty.ITab_Pawn_Property</li>
+          </inspectorTabs>
+        </value>
+      </li>
+
+      <!-- ThingDefs that already have inspectorTabs: add only if absent. -->
+      <li Class="PatchOperationAdd">
+        <success>Always</success>
+        <xpath>/Defs/ThingDef[race/intelligence="Humanlike" and inspectorTabs and not(inspectorTabs/li="PrivateProperty.ITab_Pawn_Property")]/inspectorTabs</xpath>
+        <value>
+          <li>PrivateProperty.ITab_Pawn_Property</li>
+        </value>
+      </li>
+    </operations>
+  </Operation>
+</Patch>

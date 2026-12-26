@@ -1,6 +1,9 @@
-# Private Property v26.1 — індивідуальний попит та конкуренція
-RimWorld 1.6 / Harmony / packageId you.privateproperty. Основа — v19, без v20.
+# Private Property v26.2 — адаптація під RimWorld 1.7
+RimWorld 1.6 / 1.7 / Harmony / packageId you.privateproperty. Основа — v19, без v20.
 Це **вихідний код**, а не готова DLL. Перед застосуванням потрібні збірка та тести в грі.
+
+## Сумісність v26.2
+Окремі збірки 1.6 та 1.7, без змін економічних правил. [Збірка, міграція і перелік перевірок](RIMWORLD_1.7.md). Підтримка 1.7 поки непідтверджена грою.
 
 ## Споживчі переваги v26.1
 Клімат, реальні характеристики одягу, реакції на їжу, дозволені препарати й привабливість приміщень впливають на покупки. [Модель та перевірки](CONSUMER_DEMAND_v26.1.md).
@@ -19,10 +22,8 @@ RimWorld 1.6 / Harmony / packageId you.privateproperty. Основа — v19, б
 
 ## Встановлення
 1. Зроби резервну копію збереження та старої папки моду.
-2. Розпакуй папку PrivateProperty, встанови .NET SDK, .NET Framework 4.7.2 targeting pack і Harmony.
-3. У Source запусти:
-   `dotnet build -c Release -p:RimWorldPath="C:\Program Files (x86)\Steam\steamapps\common\RimWorld"`
-   Заміни шлях своїм. Перевір 1.6/Assemblies/PrivateProperty.dll.
+2. Розпакуй папку PrivateProperty, встанови .NET SDK 10 та версію Harmony для своєї гри.
+3. Для RimWorld 1.7 із кореня моду: `dotnet build Source/PrivateProperty.csproj -c Release -p:RimWorldVersion=1.7`. DLL: `1.7/Assemblies/PrivateProperty.dll`. Для 1.6 потрібні окремі встановлені файли гри та команда з `-p:RimWorldVersion=1.6 -p:RimWorldPath="шлях до RimWorld 1.6"`; вихід у `1.6/Assemblies`.
 4. Замінюй папку моду повністю, не копіюй поверх старої DLL. Harmony має завантажуватись раніше.
 5. Спершу нова тестова гра, потім копія старого збереження. Докладні тести — у REPORT_v21.md.
 
