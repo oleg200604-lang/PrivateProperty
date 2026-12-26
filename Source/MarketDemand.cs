@@ -18,6 +18,8 @@ namespace PrivateProperty
         public ThingDef def;
         public int consumed, retail, wholesale, internalMoved;
         public long retailSilver;
+        public int externalImported, externalExported;
+        public long externalImportSilver, externalExportSilver;
         public float needed, unmet, solvent, publicStock, retailStock, exportStock, ordered, procurement, procurementSolvent, reservedExport, priceIndex;
         public void ExposeData()
         {
@@ -29,6 +31,10 @@ namespace PrivateProperty
             Scribe_Values.Look(ref wholesale, "wholesale");
             Scribe_Values.Look(ref internalMoved, "internalMoved");
             Scribe_Values.Look(ref retailSilver, "retailSilver");
+            Scribe_Values.Look(ref externalImported, "externalImportedV26");
+            Scribe_Values.Look(ref externalExported, "externalExportedV26");
+            Scribe_Values.Look(ref externalImportSilver, "externalImportSilverV26");
+            Scribe_Values.Look(ref externalExportSilver, "externalExportSilverV26");
             Scribe_Values.Look(ref needed, "needed");
             Scribe_Values.Look(ref unmet, "unmet");
             Scribe_Values.Look(ref solvent, "solvent");
@@ -151,6 +157,18 @@ namespace PrivateProperty
                 destination.priceIndex = c.priceIndex;
             }
         }
+        public void ObserveExternal(Map map, ThingDef def, int count, int silver, bool importing, string scope = "")
+        {
+            if (map == null || !map.IsPlayerHome || def == null || count <= 0 || silver <= 0) return;
+            DemandDay day = CurrentDay(map);
+            var rows = new List<DemandRow> { day.Row("", def) };
+            if (!string.IsNullOrEmpty(scope)) rows.Add(day.Row(scope, def));
+            foreach (DemandRow row in rows)
+            {
+                if (importing) { row.externalImported = AddUnits(row.externalImported, count); row.externalImportSilver += silver; }
+                else { row.externalExported = AddUnits(row.externalExported, count); row.externalExportSilver += silver; }
+            }
+        }
         private void SampleDemand(int now)
         {
             if (lastDemandSample == now) return;
@@ -169,7 +187,7 @@ namespace PrivateProperty
                 }
                 foreach (DemandRow row in d.rows)
                     if (row.def != null) row.priceIndex = IndexOf(row.def);
-                d.rows.RemoveAll(r => r.consumed == 0 && r.retail == 0 && r.wholesale == 0 && r.internalMoved == 0 &&
+                d.rows.RemoveAll(r => r.consumed == 0 && r.retail == 0 && r.wholesale == 0 && r.internalMoved == 0 && r.externalImported == 0 && r.externalExported == 0 &&
                     r.needed == 0 && r.unmet == 0 && r.solvent == 0 && r.publicStock == 0 && r.retailStock == 0 &&
                     r.exportStock == 0 && r.reservedExport == 0 && r.ordered == 0 && r.procurement == 0);
             }
