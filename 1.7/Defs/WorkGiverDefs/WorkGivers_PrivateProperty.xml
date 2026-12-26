@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Defs>
+
+  <!-- Доставка замовлень: представник покупця забирає готове з експортного складу підприємства. -->
+  <WorkGiverDef>
+    <defName>PP_DeliverOrders</defName>
+    <label>deliver orders</label>
+    <giverClass>PrivateProperty.WorkGiver_DeliverOrders</giverClass>
+    <workType>Hauling</workType>
+    <priorityInType>25</priorityInType>
+    <verb>deliver</verb>
+    <gerund>delivering</gerund>
+    <scanThings>true</scanThings>
+    <requiredCapacities>
+      <li>Manipulation</li>
+    </requiredCapacities>
+  </WorkGiverDef>
+
+</Defs>
