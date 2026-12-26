@@ -1,0 +1,31 @@
+name: RimWorld 1.7 compile and static checks
+on:
+  push:
+    branches: [v26.2-rimworld-1.7]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install pygments
+      - run: for test in Tests/validate_*.py; do python "$test" || exit 1; done
+      - run: dotnet build Source/PrivateProperty.csproj -c Release -p:RimWorldVersion=1.7
+      - name: Verify mod assembly
+        run: |
+          test -f 1.7/Assemblies/PrivateProperty.dll
+          test "$(find 1.7/Assemblies -name '*.dll' | wc -l)" -eq 1
+      - name: Upload compiled 1.7 assembly
+        uses: actions/upload-artifact@v4
+        with:
+          name: PrivateProperty-RimWorld-1.7-assembly
+          path: 1.7/Assemblies/PrivateProperty.dll
+          if-no-files-found: error
