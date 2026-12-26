@@ -60,7 +60,7 @@ namespace PrivateProperty
 
         internal static float FoodValue(Pawn pawn, Thing thing)
         {
-            if (thing == null || !thing.def.IsNutritionGivingIngestible || thing.def.IsDrug ||
+            if (pawn?.needs?.food == null || thing == null || !thing.def.IsNutritionGivingIngestible || thing.def.IsDrug ||
                 thing.def.ingestible == null || !FoodUtility.WillEat(pawn, thing)) return 0f;
             float nutrition = Mathf.Max(0.01f, thing.GetStatValue(StatDefOf.Nutrition));
             float need = (1f - pawn.needs.food.CurLevelPercentage) * pawn.needs.food.MaxLevel;
@@ -83,52 +83,125 @@ namespace PrivateProperty
             }
         }
 
-        // If a normal vanilla food job can satisfy the need, keep it unless a paid alternative
-        // has clearly greater utility. No store = the original job, unmodified.
-        public static Job FoodJob(Pawn pawn, Job original)
+        internal static bool Hungry(Pawn pawn) => pawn?.needs?.food != null &&
+            pawn.needs.food.CurLevelPercentage <= .65f;
+
+        internal static float MissingNutrition(Pawn pawn) =>
+            Mathf.Max(.05f, (1f - pawn.needs.food.CurLevelPercentage) * pawn.needs.food.MaxLevel);
+
+        // A single edible object is not automatically an adequate meal.
+        internal static bool HasEnoughCarriedFood(Pawn pawn)
+        {
+            if (pawn?.inventory == null || pawn.needs?.food == null) return false;
+            float amount = 0f;
+            foreach (Thing t in pawn.inventory.innerContainer)
+            {
+                Pawn owner = AssetOwnership.OwnerOf(t);
+                if ((owner == null || owner == pawn) && FoodValue(pawn, t) > 0f)
+                    amount += Mathf.Max(0f, t.GetStatValue(StatDefOf.Nutrition)) * t.stackCount;
+                if (amount >= MissingNutrition(pawn)) return true;
+            }
+            return false;
+        }
+
+        internal static float FoodOfferValue(Pawn pawn, Thing t, ShopStore shop)
+        {
+            using (RetailCheck.Enter(pawn, shop, t)) return FoodValue(pawn, t);
+        }
+
+        private static bool IsFreeFood(Pawn pawn, Thing t)
+        {
+            if (t == null || t.Destroyed || FoodValue(pawn, t) <= 0f ||
+                !AssetOwnership.CanUse(t, pawn)) return false;
+            if (!t.Spawned) return pawn.inventory?.innerContainer.Contains(t) == true;
+            return t.Map == pawn.Map && !t.IsForbidden(pawn) && !ShopUtility.BlockOrdinaryUse(t, pawn) &&
+                !BankUtility.IsInVault(t) && pawn.CanReserve(t) && pawn.CanReach(t, PathEndMode.Touch, Danger.Some);
+        }
+
+        // Work fallback is deliberately conservative: only very hungry pawns whose food hook
+        // has not evaluated recently, and no usable free food found. Never supersedes emergencies.
+        internal static Job FoodFallback(Pawn pawn)
         {
             if (!ShopUtility.EligibleBuyer(pawn) || pawn.needs?.food == null ||
-                pawn.needs.food.CurLevelPercentage > 0.65f) return null;
-            if (pawn.inventory.innerContainer.Any(t => t.def.IsNutritionGivingIngestible && !t.def.IsDrug && FoodUtility.WillEat(pawn, t)))
-                return null;
-            if (original != null && original.def != JobDefOf.Ingest) return null;
-            int budget = GameComponent_Bank.Instance?.Balance(pawn, ThingDefOf.Silver) ?? 0;
-            if (budget <= 0) return null;
-            Thing vanilla = original?.targetA.Thing;
-            float best = vanilla == null ? 0f : FoodValue(pawn, vanilla) * 1.05f;
-            Thing selected = null;
-            int count = 0;
-            foreach (var offer in Available(pawn, budget))
+                pawn.needs.food.CurLevelPercentage > .30f || !FoodShoppingTrace.ShouldFallback(pawn)) return null;
+            if (HasEnoughCarriedFood(pawn)) return NoFoodJob(pawn, "PP_FoodTraceInventory".Translate());
+            foreach (Thing t in pawn.Map.listerThings.AllThings)
             {
-                Thing t = offer.Value;
-                if (t.def.ingestible == null || t.def.ingestible.preferability < FoodPreferability.MealSimple) continue;
-                int price = ShopUtility.UnitPrice(offer.Key, t);
-                float utility = ConsumerPreferences.Score(pawn, t, price, budget, offer.Key);
-                if (utility <= best || !pawn.CanReserve(t) || !pawn.CanReach(t, PathEndMode.Touch, Danger.Some)) continue;
-                float nut = Mathf.Max(0.05f, t.GetStatValue(StatDefOf.Nutrition));
-                int needed = Mathf.Clamp(Mathf.CeilToInt((1f - pawn.needs.food.CurLevelPercentage) * pawn.needs.food.MaxLevel / nut), 1, 3);
-                count = Mathf.Min(needed, t.stackCount, budget / price);
-                if (count < 1) continue;
-                best = utility;
-                selected = t;
+                if (t.def.IsNutritionGivingIngestible && IsFreeFood(pawn, t))
+                    return NoFoodJob(pawn, "PP_FoodTraceFree".Translate());
+                // Leave paste dispensers, including custom variants using the vanilla class, to vanilla.
+                if (t is Building_NutrientPasteDispenser && !t.IsForbidden(pawn) &&
+                    pawn.CanReach(t, PathEndMode.Touch, Danger.Some))
+                    return NoFoodJob(pawn, "PP_FoodTraceFree".Translate());
             }
-            // Same need scoring, local and visiting offers compete; preserve free vanilla choice.
+            return FoodJob(pawn, null);
+        }
+
+        private static Job NoFoodJob(Pawn pawn, string reason)
+        {
+            FoodShoppingTrace.Decision(pawn, reason);
+            return null;
+        }
+
+        public static Job FoodJob(Pawn pawn, Job original)
+        {
+            if (!ShopUtility.EligibleBuyer(pawn) || !Hungry(pawn)) return null;
+            if (HasEnoughCarriedFood(pawn))
+                return NoFoodJob(pawn, "PP_FoodTraceInventory".Translate());
+            var bank = GameComponent_Bank.Instance;
+            int budget = bank?.Balance(pawn, ThingDefOf.Silver) ?? 0;
+            if (budget <= 0) return NoFoodJob(pawn, "PP_FoodTraceMoney".Translate());
+            // Only a genuinely usable free ingest target competes against a paid offer.
+            // A vanilla desperate attempt to eat listed stock, or a search/hunt fallback, is NOT free food.
+            Thing vanilla = original?.def == JobDefOf.Ingest ? original.targetA.Thing : null;
+            bool free = IsFreeFood(pawn, vanilla);
+            float best = free ? ConsumerPreferences.Score(pawn, vanilla, 0, budget) * 1.05f : 0f;
+            Thing selected = null;
+            int count = 0, listed = 0, edible = 0, affordable = 0, reachable = 0;
+            foreach (ShopStore shop in StorageRoles.ShopStores(pawn.Map))
+            {
+                if (!shop.IsOpen || shop.Owner == pawn) continue;
+                foreach (Thing t in shop.Stock())
+                {
+                    if (!shop.Lists(t) || !t.def.IsNutritionGivingIngestible || t.def.IsDrug) continue;
+                    listed++;
+                    if (FoodOfferValue(pawn, t, shop) <= 0f) continue;
+                    edible++;
+                    int price = ShopUtility.UnitPrice(shop, t);
+                    if (price > budget) continue;
+                    int needed = Mathf.Clamp(Mathf.CeilToInt(MissingNutrition(pawn) /
+                        Mathf.Max(.05f, t.GetStatValue(StatDefOf.Nutrition))), 1, 3);
+                    int units = Mathf.Min(needed, t.stackCount, budget / price);
+                    if (units < 1 || ShopUtility.PurchaseProblem(pawn, shop, t, units) != null) continue;
+                    affordable++;
+                    if (!ShopUtility.CanVisitOffer(pawn, shop, t, units)) continue;
+                    reachable++;
+                    float utility = ConsumerPreferences.Score(pawn, t, price, budget, shop);
+                    if (utility <= best) continue;
+                    best = utility; selected = t; count = units;
+                }
+            }
+            // Same need scoring for visiting offers. Food policy and real external budget still constrain buys.
             long externalBudget = ExternalJobs.PersonalBudget(pawn);
             Pawn visitor = null;
             foreach (var offer in externalBudget > 0 ? ExternalJobs.Offers(pawn, t => t.def.IsNutritionGivingIngestible && !t.def.IsDrug) : Enumerable.Empty<(Pawn trader, Thing item, int price)>())
             {
                 Thing t = offer.item;
-                if (offer.price > externalBudget || t.def.ingestible == null || t.def.ingestible.preferability < FoodPreferability.MealSimple) continue;
+                if (FoodValue(pawn, t) <= 0f || offer.price > externalBudget) continue;
                 float utility = ConsumerPreferences.Score(pawn, t, offer.price, budget);
                 if (utility <= best) continue;
-                float nut = Mathf.Max(.05f, t.GetStatValue(StatDefOf.Nutrition));
-                int needed = Mathf.Clamp(Mathf.CeilToInt((1f - pawn.needs.food.CurLevelPercentage) * pawn.needs.food.MaxLevel / nut), 1, 3);
+                int needed = Mathf.Clamp(Mathf.CeilToInt(MissingNutrition(pawn) / Mathf.Max(.05f, t.GetStatValue(StatDefOf.Nutrition))), 1, 3);
                 int units = (int)Math.Min(Math.Min(needed, t.stackCount), externalBudget / offer.price);
                 if (units <= 0) continue;
                 best = utility; selected = t; visitor = offer.trader; count = units;
             }
-            return selected == null ? null : visitor == null ? ShopUtility.MakeShoppingJob(selected, count, false) :
-                ExternalJobs.PersonalJob(visitor, selected, count);
+            if (selected == null)
+            {
+                if (free) return NoFoodJob(pawn, "PP_FoodTraceFree".Translate());
+                return NoFoodJob(pawn, "PP_FoodTraceOffers".Translate(listed, edible, affordable, reachable));
+            }
+            FoodShoppingTrace.Decision(pawn, "PP_FoodTraceSelected".Translate(selected.LabelCap, count));
+            return visitor == null ? ShopUtility.MakeShoppingJob(selected, count, false) : ExternalJobs.PersonalJob(visitor, selected, count);
         }
 
         private static object Member(object instance, string name)
