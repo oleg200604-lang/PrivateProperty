@@ -195,4 +195,10 @@
   <PP_ExternalWeight>Вага приходу</PP_ExternalWeight>
   <PP_ExternalFactions>Потенційні фракції</PP_ExternalFactions>
   <PP_ExternalTop>Найсильніший сигнал товару: {0}</PP_ExternalTop>
+  <PP_DemandImported>Імпорт</PP_DemandImported>
+  <PP_DemandExported>Експорт</PP_DemandExported>
+  <PP_ExternalMoney>Фактичне срібло: {0}</PP_ExternalMoney>
+  <PP_ExternalActual>Сьогодні: імпорт {0} срібла | експорт {1} срібла</PP_ExternalActual>
+  <PP_ExternalAuto>Автономна зовнішня торгівля</PP_ExternalAuto>
+  <PP_ExternalQuoteUnavailable>API ціни недоступний: автоторгівля вимкнена</PP_ExternalQuoteUnavailable>
 </LanguageData>

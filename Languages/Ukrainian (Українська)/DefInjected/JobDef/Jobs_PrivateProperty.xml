@@ -3,4 +3,7 @@
   <PP_VisitFriend.reportString>в гостях у друга.</PP_VisitFriend.reportString>
   <PP_Shopping.reportString>робить покупки.</PP_Shopping.reportString>
   <PP_DeliverOrder.reportString>доставляє замовлення.</PP_DeliverOrder.reportString>
+  <PP_ExternalPurchase.reportString>купує у мандрівного торговця.</PP_ExternalPurchase.reportString>
+  <PP_ExternalProcure.reportString>закуповує товари у мандрівного торговця.</PP_ExternalProcure.reportString>
+  <PP_ExternalExport.reportString>продає товари мандрівному торговцеві.</PP_ExternalExport.reportString>
 </LanguageData>

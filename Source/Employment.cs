@@ -378,6 +378,12 @@ namespace PrivateProperty
                 __result = new ThinkResult(delivery, __instance);
                 return false;
             }
+            Job external = ExternalJobs.WorkJob(pawn);
+            if (external != null)
+            {
+                __result = new ThinkResult(external, __instance);
+                return false;
+            }
             PropertyArea area = EmploymentUtility.EmployerAreaOf(pawn);
             if (area == null) return true;
 

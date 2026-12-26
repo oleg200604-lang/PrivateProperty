@@ -106,7 +106,23 @@ namespace PrivateProperty
                 best = utility;
                 selected = t;
             }
-            return selected != null ? ShopUtility.MakeShoppingJob(selected, count, false) : null;
+            // Same need scoring, local and visiting offers compete; preserve free vanilla choice.
+            long externalBudget = ExternalJobs.PersonalBudget(pawn);
+            Pawn visitor = null;
+            foreach (var offer in externalBudget > 0 ? ExternalJobs.Offers(pawn, t => t.def.IsNutritionGivingIngestible && !t.def.IsDrug) : Enumerable.Empty<(Pawn trader, Thing item, int price)>())
+            {
+                Thing t = offer.item;
+                if (offer.price > externalBudget || t.def.ingestible == null || t.def.ingestible.preferability < FoodPreferability.MealSimple) continue;
+                float utility = FoodValue(pawn, t) / (1f + offer.price / (float)Mathf.Max(10, budget) * 2f + offer.price / 40f);
+                if (utility <= best) continue;
+                float nut = Mathf.Max(.05f, t.GetStatValue(StatDefOf.Nutrition));
+                int needed = Mathf.Clamp(Mathf.CeilToInt((1f - pawn.needs.food.CurLevelPercentage) * pawn.needs.food.MaxLevel / nut), 1, 3);
+                int units = (int)Math.Min(Math.Min(needed, t.stackCount), externalBudget / offer.price);
+                if (units <= 0) continue;
+                best = utility; selected = t; visitor = offer.trader; count = units;
+            }
+            return selected == null ? null : visitor == null ? ShopUtility.MakeShoppingJob(selected, count, false) :
+                ExternalJobs.PersonalJob(visitor, selected, count);
         }
 
         private static object Member(object instance, string name)
@@ -181,7 +197,17 @@ namespace PrivateProperty
                 best = gain;
                 selected = item;
             }
-            return selected == null ? null : ShopUtility.MakeShoppingJob(selected, 1, true);
+            Pawn visitor = null;
+            long externalBudget = ExternalJobs.PersonalBudget(pawn);
+            foreach (var offer in externalBudget > 0 ? ExternalJobs.Offers(pawn, t => t is Apparel) : Enumerable.Empty<(Pawn trader, Thing item, int price)>())
+            {
+                if (!(offer.item is Apparel item) || offer.price > externalBudget) continue;
+                float gain = ApparelGain(pawn, item) / (1f + 2f * offer.price / (float)Mathf.Max(1, budget));
+                if (gain <= best) continue;
+                best = gain; selected = item; visitor = offer.trader;
+            }
+            return selected == null ? null : visitor == null ? ShopUtility.MakeShoppingJob(selected, 1, true) :
+                ExternalJobs.PersonalJob(visitor, selected, 1);
         }
 
         public static bool WantsApparel(Pawn pawn, Thing item) => item is Apparel ap && ApparelGain(pawn, ap) > 0.05f;

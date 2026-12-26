@@ -100,12 +100,14 @@ namespace PrivateProperty
         private List<int> arrivalKeys, arrivalTicks;
         private readonly Dictionary<int, ExternalMarketSnapshot> externalSnapshots = new Dictionary<int, ExternalMarketSnapshot>();
         private int lastExternalCheck = -1;
+        public bool autonomousExternalTrades = true;
         private List<ObservedTraderStock> observedTraderStock = new List<ObservedTraderStock>();
         private int lastStockObservation = -1;
         private void ExposeExternalMarket()
         {
             Scribe_Collections.Look(ref lastMarketArrival, "lastMarketArrivalV25", LookMode.Value, LookMode.Value, ref arrivalKeys, ref arrivalTicks);
             Scribe_Values.Look(ref lastExternalCheck, "lastExternalCheckV25", -1);
+            Scribe_Values.Look(ref autonomousExternalTrades, "autonomousExternalTradesV26", true);
             Scribe_Collections.Look(ref observedTraderStock, "observedTraderStockV25", LookMode.Deep);
             Scribe_Values.Look(ref lastStockObservation, "lastStockObservationV25", -1);
             if (Scribe.mode == LoadSaveMode.PostLoadInit)
@@ -204,12 +206,14 @@ namespace PrivateProperty
                     float sold = days == null ? 0 : (float)days.Sum(r => (long)r.retail) / history.Count;
                     float wholesale = days == null ? 0 : (float)days.Sum(r => (long)r.wholesale) / history.Count;
                     float money = days == null ? 0 : (float)days.Sum(r => (double)r.retailSilver) / history.Count;
+                    // External sales/purchases are separate trade legs, not new consumer or wholesale demand.
+                    float externalMoney = days == null ? 0 : (float)days.Sum(r => (double)r.externalImportSilver + r.externalExportSilver) / history.Count;
                     if (history.Count == 0 && row != null)
                     {
                         // Cold start only: count actual transactions today, not extrapolated hourly activity.
-                        sold = row.retail; wholesale = row.wholesale; money = row.retailSilver;
+                        sold = row.retail; wholesale = row.wholesale; money = row.retailSilver; externalMoney = row.externalImportSilver + row.externalExportSilver;
                     }
-                    result.turnover += money + wholesale * unit;
+                    result.turnover += money + wholesale * unit + externalMoney;
                     float ordered = row?.ordered ?? 0;
                     float available = (row?.publicStock ?? 0) + (row?.retailStock ?? 0) +
                         Mathf.Max(0, (row?.exportStock ?? 0) - (row?.reservedExport ?? 0));
