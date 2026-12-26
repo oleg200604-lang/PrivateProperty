@@ -47,7 +47,7 @@ namespace PrivateProperty
         public static int PhysicalCount(ThingDef def, Map map = null)
         {
             int n = 0;
-            foreach (ISlotGroupParent v in map != null ? VaultsOn(map) : AllVaults()) n += CountIn(v, def);
+            foreach (ISlotGroupParent v in (map != null ? VaultsOn(map) : AllVaults()).Distinct()) n += CountIn(v, def);
             return n;
         }
 
@@ -87,6 +87,10 @@ namespace PrivateProperty
         /// <summary>Покласти відокремлений (незаспавнений) предмет у банківські склади карти. Повертає, скільки НЕ влізло.</summary>
         private static int PlaceInVault(Map map, Thing thing)
         {
+            if (thing == null || thing.Destroyed) return 0;
+            // A full SplitOff can preserve the original object. Explicitly detach before placing.
+            if (thing.Spawned) thing.DeSpawn();
+            if (thing.holdingOwner != null) return thing.stackCount;
             AssetOwnership.SetOwner(thing, null); // pooled claims, not a physical private stack
             ThingDef def = thing.def;
             foreach (ISlotGroupParent vault in VaultsOn(map))
@@ -95,31 +99,30 @@ namespace PrivateProperty
                 if (g == null) continue;
                 foreach (IntVec3 cell in g.CellsList)
                 {
+                    if (!cell.InBounds(map) || StorageRoles.RoleOf(cell.GetSlotGroup(map)?.parent) != StorageRole.Bank) continue;
                     int maxItems = cell.GetMaxItemsAllowedInCell(map);
-                    List<Thing> here = map.thingGrid.ThingsListAt(cell);
-                    int itemCount = 0;
-                    for (int i = here.Count - 1; i >= 0; i--)
+                    var items = map.thingGrid.ThingsListAt(cell).Where(t => t.def.category == ThingCategory.Item).ToList();
+                    foreach (Thing o in items)
                     {
-                        Thing o = here[i];
-                        if (o.def.category != ThingCategory.Item) continue;
-                        itemCount++;
-                        if (o.def == def && o.stackCount < def.stackLimit && o.CanStackWith(thing))
-                        {
-                            o.TryAbsorbStack(thing, true);
-                            if (thing.Destroyed) return 0;
-                        }
+                        if (o.def != def || AssetOwnership.OwnerOf(o) != null || o.stackCount >= def.stackLimit ||
+                            !o.CanStackWith(thing)) continue;
+                        o.TryAbsorbStack(thing, true);
+                        o.SetForbidden(true, false);
+                        if (thing.Destroyed) return 0;
                     }
-                    while (thing.stackCount > 0 && itemCount < maxItems)
+                    // Use non-destructive vanilla placement rather than GenSpawn (which may wipe existing things).
+                    if (items.Count >= maxItems || thing.stackCount > def.stackLimit) continue;
+                    if (GenPlace.TryPlaceThing(thing, cell, map, ThingPlaceMode.Direct))
                     {
-                        Thing piece = thing.stackCount > def.stackLimit ? thing.SplitOff(def.stackLimit) : thing;
-                        GenSpawn.Spawn(piece, cell, map);
-                        piece.SetForbidden(true, false);
-                        itemCount++;
-                        if (piece == thing) return 0;
+                        foreach (Thing placed in map.thingGrid.ThingsListAt(cell))
+                            if (placed.def == def && AssetOwnership.OwnerOf(placed) == null)
+                                placed.SetForbidden(true, false);
+                        if (thing.Destroyed || IsInVault(thing)) return 0;
                     }
+                    if (thing.Destroyed || IsInVault(thing)) return 0;
                 }
             }
-            return thing.Destroyed ? 0 : thing.stackCount;
+            return thing.Destroyed || IsInVault(thing) ? 0 : thing.stackCount;
         }
 
         /// <summary>Забрати до n предметів з банківських складів карти; повертає відокремлені (незаспавнені) частини.</summary>
@@ -136,7 +139,9 @@ namespace PrivateProperty
                     {
                         if (t.def != def || !t.Spawned || AssetOwnership.OwnerOf(t) != null) continue;
                         int take = Math.Min(need, t.stackCount);
-                        result.Add(t.SplitOff(take));
+                        Thing part = t.SplitOff(take);
+                        if (part.Spawned) part.DeSpawn();
+                        result.Add(part);
                         need -= take;
                         if (need <= 0) return result;
                     }
@@ -147,6 +152,8 @@ namespace PrivateProperty
         /// <summary>Викласти предмет у світ поруч із банком (не на клітинки банку) і зняти заборону.</summary>
         private static void DropNearVault(Map map, Thing t)
         {
+            if (t == null || t.Destroyed) return;
+            if (t.Spawned) t.DeSpawn();
             t.SetForbidden(false, false);
             IntVec3 near = IntVec3.Invalid;
             foreach (ISlotGroupParent v in VaultsOn(map))
@@ -180,31 +187,48 @@ namespace PrivateProperty
             GameComponent_Bank bank = GameComponent_Bank.Instance;
             if (bank == null || !AssetOwnership.ValidOwner(pawn) || map == null || n <= 0) return false;
             if (def == null || bank.Balance(pawn, def) > int.MaxValue - n) return false;
-            List<Thing> stacks = ColonyStacks(map, def);
-            int have = stacks.Sum(t => t.stackCount);
-            if (have < n) { Reject("PP_BankNotEnough".Translate(def.label, have)); return false; }
-
-            int remaining = n;
-            var parts = new List<Thing>();
-            foreach (Thing t in stacks)
-            {
-                int take = Math.Min(remaining, t.stackCount);
-                parts.Add(t.SplitOff(take));
-                remaining -= take;
-                if (remaining <= 0) break;
-            }
-
-            int placed = 0;
-            foreach (Thing part in parts)
-            {
-                int count = part.stackCount;
-                int leftover = PlaceInVault(map, part);
-                placed += count - leftover;
-                if (leftover > 0) DropNearVault(map, part); // сховище повне
-            }
-            if (placed < n) Reject("PP_BankVaultFull".Translate(placed));
+            int placed = DepositColonyStock(map, def, n);
             bank.Credit(pawn, def, placed);
             return placed > 0;
+        }
+
+        /// <summary>Move unowned stock to physical vaults; credit only successfully deposited units.</summary>
+        private static int DepositColonyStock(Map map, ThingDef def, int n)
+        {
+            if (map == null || def == null || n <= 0) return 0;
+            if (VaultsOn(map).Count == 0) { Reject("PP_NoVault".Translate()); return 0; }
+            List<Thing> stacks = ColonyStacks(map, def);
+            int have = stacks.Sum(t => t.stackCount);
+            if (have < n) { Reject("PP_BankNotEnough".Translate(def.label, have)); return 0; }
+            int remaining = n, placed = 0;
+            foreach (Thing t in stacks)
+            {
+                if (remaining <= 0) break;
+                if (!t.Spawned || t.Destroyed || IsInVault(t) || AssetOwnership.OwnerOf(t) != null) continue;
+                var origin = t.Position;
+                int take = Math.Min(remaining, t.stackCount);
+                Thing part = t.SplitOff(take);
+                if (part.Spawned) part.DeSpawn();
+                int leftover = PlaceInVault(map, part);
+                placed += take - leftover;
+                if (leftover > 0)
+                {
+                    part.SetForbidden(false, false);
+                    if (!GenPlace.TryPlaceThing(part, origin, map, ThingPlaceMode.Direct))
+                        DropNearVault(map, part);
+                }
+                remaining -= take;
+            }
+            if (placed < n) Reject("PP_BankVaultFull".Translate(placed));
+            return placed;
+        }
+
+        public static bool DepositColonySilver(Map map, int n)
+        {
+            var bank = GameComponent_Bank.Instance;
+            if (bank == null || n <= 0 || bank.ColonySilver > int.MaxValue - n) return false;
+            int placed = DepositColonyStock(map, ThingDefOf.Silver, n);
+            return placed > 0 && bank.CreditColony(placed);
         }
 
         public static bool FundFromColonyExact(Pawn pawn, ThingDef def, int n, Map map)

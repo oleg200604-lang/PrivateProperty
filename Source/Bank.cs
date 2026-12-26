@@ -70,6 +70,35 @@ namespace PrivateProperty
             return true;
         }
 
+        internal bool CreditColony(int amount)
+        {
+            if (amount <= 0 || colonySilver > int.MaxValue - amount) return false;
+            colonySilver += amount;
+            return true;
+        }
+
+        // A transfer changes claims only; no silver is spawned or removed.
+        public bool TryTransferColonyToPawn(Pawn pawn, int amount)
+        {
+            if (!AssetOwnership.ValidOwner(pawn) || amount <= 0 || colonySilver < amount ||
+                Balance(pawn, ThingDefOf.Silver) > int.MaxValue - amount) return false;
+            BankAccount to = AccountOf(pawn, true);
+            colonySilver -= amount;
+            to.Add(ThingDefOf.Silver, amount);
+            LedgerUtility.Invalidate(pawn);
+            return true;
+        }
+
+        public bool TryTransferPawnToColony(Pawn pawn, int amount)
+        {
+            if (!AssetOwnership.ValidOwner(pawn) || amount <= 0 ||
+                Balance(pawn, ThingDefOf.Silver) < amount || colonySilver > int.MaxValue - amount) return false;
+            AccountOf(pawn, false).Add(ThingDefOf.Silver, -amount);
+            colonySilver += amount;
+            LedgerUtility.Invalidate(pawn);
+            return true;
+        }
+
         internal bool DebitColony(int amount)
         {
             if (amount <= 0 || amount > colonySilver) return false;

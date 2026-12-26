@@ -10,6 +10,8 @@ namespace PrivateProperty
         public List<PropertyArea> properties = new List<PropertyArea>();
         private PropertyArea[] grid;
         private int nextId = 1;
+        // Presentation only; not serialized, and never affects property access.
+        public bool showPropertyOverlay;
 
 
         public MapComponent_Properties(Map map) : base(map) { }
@@ -74,14 +76,14 @@ namespace PrivateProperty
             return target;
         }
 
-        public void Erase(IEnumerable<IntVec3> cells)
+        public void Erase(IEnumerable<IntVec3> cells, PropertyArea target = null)
         {
             EnsureGrid();
             var byProperty = new Dictionary<PropertyArea, HashSet<IntVec3>>();
             foreach (IntVec3 c in cells)
             {
                 PropertyArea p = GetAt(c);
-                if (p == null) continue;
+                if (p == null || (target != null && p != target)) continue;
                 if (!byProperty.TryGetValue(p, out HashSet<IntVec3> set))
                     byProperty[p] = set = new HashSet<IntVec3>();
                 set.Add(c);
@@ -125,11 +127,19 @@ namespace PrivateProperty
         {
             base.MapComponentUpdate();
             if (properties.Count == 0 || map != Find.CurrentMap) return;
-            if (!Find.PlaySettings.showZones) return;
-
-            bool anyEdges = Find.DesignatorManager.SelectedDesignator is Designator_PropertyBase;
-            foreach (PropertyArea p in properties)
-                p.Draw(anyEdges || p == PropertyArea.Highlighted);
+            bool editing = Find.DesignatorManager.SelectedDesignator is Designator_PropertyBase;
+            if (editing || showPropertyOverlay)
+            {
+                foreach (PropertyArea p in properties)
+                    p.Draw(true);
+            }
+            else
+            {
+                // A single property is visible only while its management window is open.
+                PropertyArea selected = PropertyArea.Highlighted;
+                if (selected != null && selected.map == map && properties.Contains(selected))
+                    selected.Draw(true);
+            }
         }
 
         public override void ExposeData()

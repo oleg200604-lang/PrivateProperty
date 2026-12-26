@@ -26,7 +26,7 @@ namespace PrivateProperty
             preventCameraMotion = false;
         }
 
-        public override Vector2 InitialSize => new Vector2(760f, 520f);
+        public override Vector2 InitialSize => new Vector2(840f, 520f);
 
         public override void DoWindowContents(Rect inRect)
         {
@@ -65,12 +65,14 @@ namespace PrivateProperty
             float y = 76f;
             if (def == ThingDefOf.Silver)
             {
-                Widgets.Label(new Rect(4f, y, inRect.width - 170f, 26f),
+                Widgets.Label(new Rect(4f, y, inRect.width - 330f, 26f),
                     "PP_ColonyTreasury".Translate(bank.ColonySilver));
                 int cap = Math.Min(bank.ColonySilver, BankUtility.PhysicalCount(def, map));
-                if (Widgets.ButtonText(new Rect(inRect.width - 160f, y, 150f, 26f), "PP_TreasuryWithdraw".Translate()) && cap > 0)
-                    Find.WindowStack.Add(new Dialog_Slider("PP_BankAmount".Translate(), 1, cap,
-                        n => BankUtility.WithdrawColonySilver(map, n)));
+                int depositCap = Math.Min(BankUtility.ColonyStock(map, def), int.MaxValue - bank.ColonySilver);
+                if (Widgets.ButtonText(new Rect(inRect.width - 320f, y, 155f, 26f), "PP_TreasuryDeposit".Translate()))
+                    AskAmount(depositCap, n => BankUtility.DepositColonySilver(map, n));
+                if (Widgets.ButtonText(new Rect(inRect.width - 160f, y, 150f, 26f), "PP_TreasuryWithdraw".Translate()))
+                    AskAmount(cap, n => BankUtility.WithdrawColonySilver(map, n));
                 y += 32f;
             }
             Widgets.Label(new Rect(4f, y, 200f, 24f), "<b>" + "PP_BankColonist".Translate() + "</b>");
@@ -115,6 +117,13 @@ namespace PrivateProperty
                 Option("PP_BankWithdrawInv".Translate(), outCap, n => BankUtility.WithdrawToInventory(pawn, d, n, map)),
                 Option("PP_BankReturn".Translate(), outCap, n => BankUtility.ReturnToColony(pawn, d, n, map))
             };
+            if (d == ThingDefOf.Silver)
+            {
+                opts.Insert(0, Option("PP_TreasuryToPawn".Translate(), Math.Min(bank.ColonySilver, int.MaxValue - bal),
+                    n => bank.TryTransferColonyToPawn(pawn, n)));
+                opts.Insert(1, Option("PP_PawnToTreasury".Translate(), Math.Min(bal, int.MaxValue - bank.ColonySilver),
+                    n => bank.TryTransferPawnToColony(pawn, n)));
+            }
             foreach (Pawn other in map.mapPawns.FreeColonists)
             {
                 if (other == pawn) continue;
@@ -124,14 +133,24 @@ namespace PrivateProperty
             Find.WindowStack.Add(new FloatMenu(opts));
         }
 
+        private static void AskAmount(int cap, Action<int> action)
+        {
+            if (cap < 1)
+            {
+                Messages.Message("PP_BankUnavailable".Translate(), MessageTypeDefOf.RejectInput, false);
+                return;
+            }
+            if (cap == 1) action(1);
+            else Find.WindowStack.Add(new Dialog_Slider("PP_BankAmount".Translate(), 1, cap, n => action(n)));
+        }
+
         /// <summary>Пункт меню: недоступний, якщо cap &lt; 1; інакше питає кількість повзунком.</summary>
         private static FloatMenuOption Option(string label, int cap, Action<int> act)
         {
             if (cap < 1) return new FloatMenuOption(label + " (0)", null);
             return new FloatMenuOption(label + " (max " + cap + ")", () =>
             {
-                if (cap == 1) act(1);
-                else Find.WindowStack.Add(new Dialog_Slider("PP_BankAmount".Translate(), 1, cap, n => act(n)));
+                AskAmount(cap, act);
             });
         }
     }

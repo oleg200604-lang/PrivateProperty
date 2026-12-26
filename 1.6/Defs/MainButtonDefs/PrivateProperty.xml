@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Defs>
+  <MainButtonDef>
+    <defName>PP_PropertyTab</defName>
+    <label>property</label>
+    <description>Manage property, zones and colony accounts.</description>
+    <tabWindowClass>PrivateProperty.MainTabWindow_Property</tabWindowClass>
+    <order>75</order>
+    <validWithoutMap>false</validWithoutMap>
+  </MainButtonDef>
+</Defs>

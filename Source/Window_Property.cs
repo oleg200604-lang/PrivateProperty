@@ -11,6 +11,7 @@ namespace PrivateProperty
     public class Window_Property : Window
     {
         private readonly PropertyArea p;
+        private Vector2 scroll;
 
         private static readonly Color[] Presets =
         {
@@ -21,7 +22,7 @@ namespace PrivateProperty
 
         public PropertyArea Target => p;
 
-        public override Vector2 InitialSize => new Vector2(440f, 858f);
+        public override Vector2 InitialSize => new Vector2(480f, 660f);
 
         public Window_Property(PropertyArea property)
         {
@@ -46,7 +47,11 @@ namespace PrivateProperty
 
         public override void DoWindowContents(Rect inRect)
         {
-            float w = inRect.width;
+            if (p.map == null || p.map != Find.CurrentMap ||
+                MapComponent_Properties.Of(p.map)?.properties.Contains(p) != true) { Close(); return; }
+            float w = inRect.width - 18f;
+            float contentHeight = 760f + 26f * Math.Max(1, p.Employees.Count);
+            Widgets.BeginScrollView(inRect, ref scroll, new Rect(0f, 0f, w, contentHeight));
             float y = 0f;
 
             Text.Font = GameFont.Medium;
@@ -143,8 +148,10 @@ namespace PrivateProperty
             y += 32f;
 
             // --- домалювати клітинки в цю власність ---
-            if (Widgets.ButtonText(new Rect(0f, y, w, 28f), "PP_PaintInto".Translate()))
-                Find.DesignatorManager.Select(new Designator_PaintProperty(p));
+            if (Widgets.ButtonText(new Rect(0f, y, half, 28f), "PP_PaintInto".Translate()))
+            { Close(); Find.DesignatorManager.Select(new Designator_PaintProperty(p)); }
+            if (Widgets.ButtonText(new Rect(w / 2f + 4f, y, half, 28f), "PP_ShrinkProperty".Translate()))
+            { Close(); Find.DesignatorManager.Select(new Designator_ErasePropertyCells(p)); }
             y += 38f;
 
             // --- видалення ---
@@ -156,6 +163,7 @@ namespace PrivateProperty
                     true));
             }
             if (Widgets.ButtonText(new Rect(w / 2f + 4f, y, half, 28f), "PP_ColorClose".Translate())) Close();
+            Widgets.EndScrollView();
         }
 
         private static float Slider(ref float y, float width, string label, float value, float min, float max)

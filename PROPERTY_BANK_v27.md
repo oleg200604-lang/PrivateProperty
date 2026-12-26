@@ -1,0 +1,14 @@
+# v27 — property administration and banking
+
+- New native main tab Property: searchable list by name, owner and type, create, manage, expand, shrink, transfer individual assets, bank and colony orders shortcuts. The old Architect tools remain available for compatibility. New property creation opens its management dialog automatically. Existing property IDs, type, owners, guest permissions and engine are unchanged.
+- Property overlay defaults to off per map; shows during editing tools, when explicitly enabled in Property, or for the open property dialog. Independent of vanilla stockpile visibility; changing this display has no impact on ownership or access. Scoped shrinking cannot delete neighboring property cells. Property detail dialog scrolls.
+- Colony treasury can now be funded from physical unowned silver outside shops and vaults. Deposit only credits the deposited quantity; incomplete deposits put the remainder back. Transfers from the treasury to a colonist, and from a colonist to treasury, are ledger-only and validate balance and capacity. No silver duplication or new currency.
+- Bank remains a pooled escrow, not a regular stockpile: vanilla autonomous hauling into the vault stays blocked to prevent auto-withdraw/redeposit loops and accidental confiscation. Assign a vanilla stockpile/shelf the Bank role, and use Deposit silver in the Bank dialog. Bank cells must have physical capacity. Private account deposits can still use inventory or unowned colony stock.
+- Deposit uses non-destructive direct placement after detaching a whole stack; withdrawal detaches whole stacks too. Existing physical-trade API and economic logic remain unchanged.
+
+## Runtime verification checklist
+1. New and copied old saves: open Property tab, create and label several adjacent plots; assign different owners; expand/shrink one across the neighbor and confirm existing property remains intact. Close menu and check overlay off; independently toggle vanilla zones and property overlay. Switch maps; verify current map list and no stale highlighting.
+2. Create public stockpile and assign Bank role. Keep 100 silver outside. Deposit 60 into treasury; verify actual 60 physically in vault, treasury 60, outside 40. Wait 250 ticks. Transfer 30 to colonist, verify treasury 30 and pawn 30, unchanged physical silver. Transfer back and withdraw. Try insufficient funds, full vault, partial stack, full stack, shelves, old save, multiple maps. Check all account claims against physical reserves.
+3. Confirm public/private retail trade, external trade, demand history, and production jobs still work. Check Player.log and any Harmony errors. Runtime tests remain necessary even after CI compile.
+
+This change does not add automated treasury funding or new market mechanics. The exact cause of the originally reported failed physical deposit cannot be confirmed without an in-game log/save.
