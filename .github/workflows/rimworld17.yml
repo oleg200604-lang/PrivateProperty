@@ -29,3 +29,32 @@ jobs:
           name: PrivateProperty-RimWorld-1.7-assembly
           path: 1.7/Assemblies/PrivateProperty.dll
           if-no-files-found: error
+      - name: Stage installable 1.7-only mod
+        run: |
+          mkdir -p dist/PrivateProperty
+          cp -r About Languages 1.7 dist/PrivateProperty/
+          cp LoadFolders.xml *.md dist/PrivateProperty/
+          python - <<'PY'
+          from pathlib import Path
+          import xml.etree.ElementTree as ET
+          root = Path('dist/PrivateProperty')
+          p = root / 'About/About.xml'
+          t = ET.parse(p)
+          v = t.find('supportedVersions')
+          for n in list(v):
+              if n.text != '1.7':
+                  v.remove(n)
+          d = t.find('description')
+          d.text = d.text.replace('compatibility source preview', 'compiled compatibility preview').replace('RimWorld 1.6 / 1.7 targets; compile and validate in game before use.', 'RimWorld 1.7; runtime validation pending.')
+          t.write(p, encoding='utf-8', xml_declaration=True)
+          p = root / 'LoadFolders.xml'
+          t = ET.parse(p)
+          t.getroot().remove(t.find('v1.6'))
+          t.write(p, encoding='utf-8', xml_declaration=True)
+          PY
+      - name: Upload installable 1.7 mod
+        uses: actions/upload-artifact@v4
+        with:
+          name: PrivateProperty-v26.2-RimWorld-1.7
+          path: dist/
+          if-no-files-found: error
