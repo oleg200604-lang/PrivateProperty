@@ -24,7 +24,7 @@ namespace PrivateProperty
         {
             if (__result || t == null || pawn == null || t is Pawn || !t.Spawned) return;
             PropertyArea zone = PrivateZoneUtility.GetAt(t.Position, t.Map);
-            if ((zone != null && !PrivateZoneUtility.CanAccess(zone, pawn)) || !AssetOwnership.CanUse(t, pawn) ||
+            if (!ProductionIngredients.Allows(t, pawn) || (zone != null && !PrivateZoneUtility.CanAccess(zone, pawn)) || !AssetOwnership.CanUse(t, pawn) ||
                 ShopUtility.BlockOrdinaryUse(t, pawn))
                 __result = true;
         }
