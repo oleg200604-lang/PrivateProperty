@@ -24,7 +24,7 @@ namespace PrivateProperty
         {
             if (__result || t == null || pawn == null || t is Pawn || !t.Spawned) return;
             PropertyArea zone = PrivateZoneUtility.GetAt(t.Position, t.Map);
-            if (!ProductionIngredients.Allows(t, pawn) || (zone != null && !PrivateZoneUtility.CanAccess(zone, pawn)) || !AssetOwnership.CanUse(t, pawn) ||
+            if (!RawSupply.AllowsNaturalWork(t, pawn) || !ProductionIngredients.Allows(t, pawn) || (zone != null && !PrivateZoneUtility.CanAccess(zone, pawn)) || !AssetOwnership.CanUse(t, pawn) ||
                 ShopUtility.BlockOrdinaryUse(t, pawn))
                 __result = true;
         }
@@ -81,7 +81,7 @@ namespace PrivateProperty
             if (!(__args[0] is IntVec3 c) || !(__args[1] is Map map)) return;
             Pawn carrier = System.Linq.Enumerable.FirstOrDefault(System.Linq.Enumerable.OfType<Pawn>(__args));
             Thing item = System.Linq.Enumerable.FirstOrDefault(System.Linq.Enumerable.OfType<Thing>(__args), t => !(t is Pawn));
-            if (StorageRoles.RoleOf(c.GetSlotGroup(map)?.parent) == StorageRole.Bank) { __result = false; return; }
+            if (StorageRoles.RoleOf(c.GetSlotGroup(map)?.parent) == StorageRole.Bank || !RawSupply.AllowsExportRouting(item, c, map)) { __result = false; return; }
             ShopStore retail = StorageRoles.ShopAt(c, map);
             if (retail != null && retail.IsOpen && item != null && AssetOwnership.OwnerOf(item) != retail.Owner)
             { __result = false; return; }
