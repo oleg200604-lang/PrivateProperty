@@ -57,7 +57,13 @@ namespace PrivateProperty
                     "PP_ShopAllPrice".Translate() + ": " + fixedLabel))
                     EditPrice(counter.FixedShopPrice, n => counter.SetFixedShopPrice(n));
             }
-            else Widgets.Label(new Rect(4f, y, inRect.width - 20f, 28f), "PP_ShopPrivateAuto".Translate());
+            else
+            {
+                Widgets.Label(new Rect(4f, y, inRect.width - 230f, 28f), "PP_ShopPrivateAuto".Translate());
+                StorageEntry entry = StorageRoles.EntryOf(counter.parent, true);
+                if (entry != null) Widgets.CheckboxLabeled(new Rect(inRect.width - 220f, y, 215f, 28f),
+                    "PP_AutoProcure".Translate(), ref entry.autoProcure);
+            }
             y += 36f;
             Widgets.Label(new Rect(4f, y, 260f, 24f), "PP_ShopItem".Translate());
             Widgets.Label(new Rect(270f, y, 76f, 24f), "PP_ShopQty".Translate());

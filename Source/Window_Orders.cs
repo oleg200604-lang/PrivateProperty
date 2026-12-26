@@ -70,7 +70,8 @@ namespace PrivateProperty
                 Rect row = new Rect(0f, i * RowH, viewW, RowH);
                 if (i % 2 == 0) Widgets.DrawAltRect(row);
 
-                string buyer = o.buyerPawn != null ? "PP_OrderShop".Translate(o.buyerPawn.LabelShort).ToString() : "PP_OrderColony".Translate().ToString();
+                string buyer = o.buyerPawn != null ? (o.buyerAreaId >= 0 ? "PP_OrderWorkshop".Translate(o.buyerPawn.LabelShort).ToString() :
+                    "PP_OrderShop".Translate(o.buyerPawn.LabelShort).ToString()) : "PP_OrderColony".Translate().ToString();
                 string progress = o.status == OrderStatus.Accepted
                     ? o.delivered + "/" + o.quantity + (o.ready > 0 ? " (+" + o.ready + ")" : "")
                     : "0/" + o.quantity;
@@ -79,9 +80,10 @@ namespace PrivateProperty
                     ? o.offerPerUnit + " → " + o.maxPerUnit
                     : (o.agreedPerUnit > 0 ? o.agreedPerUnit.ToString() : "-");
                 PropertyArea sup = o.Supplier();
-                string supplier = sup != null ? sup.label : ("PP_OrderStatus" + o.status).Translate().ToString();
+                string supplier = o.sourceStoreKey != null ? "PP_OrderShop".Translate(o.supplierPawn?.LabelShort.ToString() ?? "PP_OrderColony".Translate().ToString()).ToString() :
+                    sup != null ? sup.label : ("PP_OrderStatus" + o.status).Translate().ToString();
 
-                Widgets.Label(new Rect(4f, row.y + 3f, 36f, 24f), o.id.ToString());
+                Widgets.Label(new Rect(4f, row.y + 3f, 36f, 24f), o.id.ToString() + (o.automatic ? "*" : ""));
                 Widgets.Label(new Rect(44f, row.y + 3f, 150f, 24f), buyer.Truncate(150f));
                 Widgets.Label(new Rect(200f, row.y + 3f, 150f, 24f), (o.quantity + " × " + o.def.label).Truncate(150f));
                 Widgets.Label(new Rect(355f, row.y + 3f, 110f, 24f), progress);

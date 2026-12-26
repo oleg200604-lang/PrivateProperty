@@ -17,5 +17,5 @@
   <loadAfter>
     <li>brrainz.harmony</li>
   </loadAfter>
-  <description>Private Property v22 (source preview): local demand, consumption, procurement and market history; retains v21 stores and pricing. RimWorld 1.6; compile and validate in game.</description>
+  <description>Private Property v23 (source preview): autonomous private replenishment, workshop procurement and production orders; retains vanilla filters and public manual stores. RimWorld 1.6; compile and validate in game.</description>
 </ModMetaData>

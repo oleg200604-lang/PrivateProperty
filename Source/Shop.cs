@@ -82,6 +82,14 @@ namespace PrivateProperty
             e.soldToday.TryGetValue(def, out int count);
             e.soldToday[def] = (int)System.Math.Min(int.MaxValue, (long)count + qty);
         }
+        internal void RecordWholesale(int silver, int qty)
+        {
+            StorageEntry e = Entry;
+            if (e == null) return;
+            e.revenue = (int)System.Math.Min(int.MaxValue, (long)e.revenue + silver);
+            e.salesCount = (int)System.Math.Min(int.MaxValue, (long)e.salesCount + qty);
+            // Wholesale is tracked by ObserveWholesale, not consumer sell-through.
+        }
         public void DailyUpdate()
         {
             StorageEntry e = Entry;
@@ -328,7 +336,7 @@ namespace PrivateProperty
             return true;
         }
 
-        private static void Restore(Thing part, Thing original, IntVec3 cell, Map map, Pawn seller)
+        internal static void Restore(Thing part, Thing original, IntVec3 cell, Map map, Pawn seller)
         {
             if (part == null || part.Destroyed) return;
             AssetOwnership.SetOwner(part, seller);

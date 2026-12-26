@@ -179,4 +179,7 @@
   <PP_DemandOrders>Orders</PP_DemandOrders>
   <PP_DemandProcure>Buy</PP_DemandProcure>
   <PP_DemandIndex>Index</PP_DemandIndex>
+  <PP_AutoProcure>Auto restock</PP_AutoProcure>
+  <PP_AutoProduction>Autonomous production and procurement</PP_AutoProduction>
+  <PP_OrderWorkshop>Workshop: {0}</PP_OrderWorkshop>
 </LanguageData>

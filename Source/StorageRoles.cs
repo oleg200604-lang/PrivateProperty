@@ -20,6 +20,7 @@ namespace PrivateProperty
         public Dictionary<ThingDef, float> priceMult = new Dictionary<ThingDef, float>();
         // v19 multiplier retained only for save compatibility; private prices are autonomous.
         public int fixedShopPrice;
+        public bool autoProcure = true;
         public Dictionary<ThingDef, int> fixedPrices = new Dictionary<ThingDef, int>();
         public Dictionary<ThingDef, float> autoPrices = new Dictionary<ThingDef, float>();
         public Dictionary<ThingDef, int> soldToday = new Dictionary<ThingDef, int>();
@@ -36,6 +37,7 @@ namespace PrivateProperty
             Scribe_Values.Look(ref key, "key");
             Scribe_Values.Look(ref role, "role");
             Scribe_Values.Look(ref fixedShopPrice, "fixedShopPrice", 0);
+            Scribe_Values.Look(ref autoProcure, "autoProcure", true);
             Scribe_Collections.Look(ref fixedPrices, "fixedPrices", LookMode.Def, LookMode.Value, ref fixedKeys, ref fixedValues);
             Scribe_Collections.Look(ref autoPrices, "autoPrices", LookMode.Def, LookMode.Value, ref autoKeys, ref autoValues);
             Scribe_Collections.Look(ref soldToday, "soldToday", LookMode.Def, LookMode.Value, ref soldKeys, ref soldValues);
