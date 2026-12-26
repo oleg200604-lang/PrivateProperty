@@ -185,4 +185,14 @@
   <PP_AutoRawSupply>Автономне отримання сировини</PP_AutoRawSupply>
   <PP_DemandInternal>Внутр.</PP_DemandInternal>
   <PP_OrderInternal>Внутрішнє</PP_OrderInternal>
+  <PP_ExternalTitle>Зацікавленість караванів</PP_ExternalTitle>
+  <PP_ExternalSummary>Оборот: {0} срібла/день | Додаткова спроба приходу: до {1}%/день</PP_ExternalSummary>
+  <PP_ExternalHint>Оцінка можливостей, не фактичні ціни. Імпорт — торговці продають тут; експорт — купують тут. Вага відносна, ванільні обмеження діють. Додаткові приходи мають паузу; невідомі правила нейтральні.</PP_ExternalHint>
+  <PP_ExternalShowAll>Показати недоступні / некараванні типи торговців</PP_ExternalShowAll>
+  <PP_ExternalInactive>Ванільний хук недоступний: лише прогноз</PP_ExternalInactive>
+  <PP_ExternalImport>Інтерес до імпорту</PP_ExternalImport>
+  <PP_ExternalExport>Інтерес до експорту</PP_ExternalExport>
+  <PP_ExternalWeight>Вага приходу</PP_ExternalWeight>
+  <PP_ExternalFactions>Потенційні фракції</PP_ExternalFactions>
+  <PP_ExternalTop>Найсильніший сигнал товару: {0}</PP_ExternalTop>
 </LanguageData>
