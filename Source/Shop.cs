@@ -290,7 +290,7 @@ namespace PrivateProperty
                 return "PP_ShopFailGeneric".Translate();
             if (!counter.IsOpen || buyer.Map != counter.Map) return "PP_ShopNoOwner".Translate();
             if (counter.Owner == buyer) return "PP_ShopFailOwner".Translate(buyer.LabelShort);
-            if (qty <= 0 || !counter.Lists(stack) || qty > stack.stackCount)
+            if (qty <= 0 || !counter.Lists(stack) || qty > SupplierCompetition.RetailAvailable(counter, stack))
                 return "PP_ShopFailStock".Translate();
             long cost = (long)UnitPrice(counter, stack) * qty;
             if (cost > int.MaxValue) return "PP_ShopFailGeneric".Translate();

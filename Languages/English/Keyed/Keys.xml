@@ -252,4 +252,6 @@
   <PP_SilverShort>silver</PP_SilverShort>
   <PP_BankAvailableFunds>Available: {0}</PP_BankAvailableFunds>
   <PP_BankFundsHint>Total balance / uncommitted balance</PP_BankFundsHint>
+  <PP_NutritionSummary>Nutrition: need {0} · covered {1} (paid {2}) · missing {3} (affordable {4})</PP_NutritionSummary>
+  <PP_NutritionSummaryTip>Current sampled unmet nutritional need after inventory. Covered by available free or paid food; paid and affordable missing are simulated purchasing capacity, not actual sales. Product rows are physical units.</PP_NutritionSummaryTip>
 </LanguageData>

@@ -3,7 +3,7 @@ from pathlib import Path
 r=Path(__file__).resolve().parents[1]
 read=lambda p:(r/'Source'/p).read_text()
 raw=read('RawSupply.cs'); own=read('RawOwnership.cs'); order=read('Orders.cs'); auto=read('AutoProduction.cs'); market=read('MarketDemand.cs')
-assert 'RawSupply.TryAccept(comp, o, area, maxUnits, wholesale)' in auto
+assert 'RawSupply.TryAccept(comp, o, area, rawCapacity, wholesale)' in auto
 assert 'RawSupply.Tick(this)' in order and 'RawSupply.ClearMarks(order)' in order
 assert 'Scribe_Values.Look(ref autoRawSupply, "autoRawSupply", false)' in read('PropertyArea.cs')
 assert 'Scribe_Collections.Look(ref rawMarks, "rawMarks", LookMode.Deep)' in order

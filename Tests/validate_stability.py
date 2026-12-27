@@ -19,7 +19,7 @@ assert 'VaultStacks(map).Sum(t => (long)t.stackCount)' in settle
 assert settle.index('if (remaining != 0) return false;') < settle.index('bank.Debit(buyer, ThingDefOf.Silver')
 assert 'payments.Add((payment, vault, cell))' in settle
 assert 'FoodUnitsNeeded(pawn, t)' in read('ShopConsumer.cs')
-assert 'FoodUnitsNeeded(pawn, paid.thing)' in read('MarketDemand.cs')
+assert 'FoodUnitsNeeded(pawn, o.thing, remaining)' in read('MarketDemand.cs')
 assert 'MoteMaker.ThrowText' in visual and 'transactionNumbers' in visual and 'Scribe_Values.Look' in visual
 assert 'TransactionFeedback.Emit(buyer, seller, amount)' in bank
 assert 'TransactionFeedback.Emit(buyer, traderPawn, paid)' in settle

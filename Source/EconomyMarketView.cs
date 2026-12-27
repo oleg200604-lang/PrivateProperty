@@ -321,7 +321,20 @@ namespace PrivateProperty
                 { expanded.Clear(); query = ""; scroll = Vector2.zero; }
             var rows = new List<Row>();
             Flatten(root, "", 0, false, rows);
-            const float headerY = 80, headerH = 40, rowH = 32;
+            float headerY = 80;
+            const float headerH = 40, rowH = 32;
+            var day = scope == "" ? GameComponent_Market.Instance.DemandHistory(map)
+                .FirstOrDefault(d => d.day == Find.TickManager.TicksGame / GenDate.TicksPerDay - dayOffset) : null;
+            if (day?.hasFoodSample == true)
+            {
+                Rect summary = new Rect(rect.x, rect.y + headerY, rect.width, 30f);
+                Widgets.Label(summary, "PP_NutritionSummary".Translate(day.foodNutritionNeeded.ToString("F1"),
+                    day.foodNutritionCovered.ToString("F1"), day.foodNutritionPaid.ToString("F1"),
+                    Math.Max(0, day.foodNutritionNeeded - day.foodNutritionCovered).ToString("F1"),
+                    day.foodNutritionSolventUnmet.ToString("F1")));
+                TooltipHandler.TipRegion(summary, "PP_NutritionSummaryTip".Translate());
+                headerY += 32;
+            }
             float w = rect.width - 18, nameW = w * .32f, cellW = (w-nameW)/7f;
             string[] headings = {"PP_DemandNeeded","PP_DemandUnmet","PP_DemandSolvent","PP_DemandSupply",
                 dayOffset == 0 && !scope.StartsWith("W:") ? "PP_EconomyListedNow" : "PP_EconomyListedSample","PP_EconomyAskAverage","PP_EconomySoldAverage"};

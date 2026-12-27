@@ -125,7 +125,7 @@ namespace PrivateProperty
             // Mining under a roof can cause collapse; a player's existing mine designation is intentional.
             return !(target is Mineable) || !target.Position.Roofed(target.Map) || Existing(target, DesignationDefOf.Mine) != null;
         }
-        internal static bool TryAccept(GameComponent_Orders comp, ProductionOrder o, PropertyArea area, int maxUnits, int quote)
+        internal static bool TryAccept(GameComponent_Orders comp, ProductionOrder o, PropertyArea area, int maxUnits, int quote, Action<int> preview = null)
         {
             if (!Enabled(area) || (!o.internalTransfer && quote > o.maxPerUnit) ||
                 comp.Orders.Any(x => AutoProduction.Active(x) && x.status == OrderStatus.Accepted && !x.stockOnly && x.Supplier() == area)) return false;
@@ -171,6 +171,7 @@ namespace PrivateProperty
             }
             if (planned <= 0) return false;
             int units = (int)Math.Min(planned, maxUnits);
+            if (preview != null) { preview(units); return true; }
             // Record the source before side effects so failed acceptance can clean up its specific marks.
             AutoProduction.Accept(o, area.map, area, area.Owner, units, o.internalTransfer ? 0 : quote, false);
             o.rawProduction = true;

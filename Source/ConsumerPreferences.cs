@@ -104,19 +104,21 @@ namespace PrivateProperty
             if (t is Apparel a) return Mathf.Max(0f, ShopConsumer.ApparelGain(pawn, a));
             return ShopConsumer.FoodValue(pawn, t);
         }
-        internal static float Score(Pawn pawn, Thing t, int price, int budget, ShopStore shop = null)
+        internal static float Score(Pawn pawn, Thing t, int price, int budget, ShopStore shop = null, int units = 1, float missing = -1f)
         {
             float value;
-            using (RetailCheck.Enter(pawn, shop, t)) value = Value(pawn, t);
+            using (RetailCheck.Enter(pawn, shop, t)) value = t != null && t.def.IsNutritionGivingIngestible && !t.def.IsDrug
+                ? ShopConsumer.FoodValue(pawn, t, units, missing) : Value(pawn, t);
             if (value <= 0f) return 0f;
             float service = shop?.Attractiveness(pawn) ?? 1f;
             float distance = shop == null || !t.Spawned ? 1f :
                 1f / (1f + .003f * (Math.Abs(pawn.Position.x - t.Position.x) + Math.Abs(pawn.Position.z - t.Position.z)));
-            float denominator = 1f + 2f * Mathf.Max(0, price) / Mathf.Max(1f, budget);
+            float totalPrice = (float)((long)Math.Max(0, price) * Math.Max(1, units));
+            float denominator = 1f + 2f * totalPrice / Mathf.Max(1f, budget);
             if (!(t is Apparel) && !t.def.IsDrug)
             {
                 float hunger = pawn.needs?.food?.CurLevelPercentage ?? .65f;
-                denominator += Mathf.Max(0, price) / Mathf.Lerp(100f, 40f, Mathf.Clamp01(hunger / .65f));
+                denominator += totalPrice / Mathf.Lerp(100f, 40f, Mathf.Clamp01(hunger / .65f));
             }
             return value * service * distance / denominator;
         }

@@ -39,6 +39,9 @@ namespace PrivateProperty
         public List<IntVec3> rawGrowCells = new List<IntVec3>();
         public int buyerMapId = -1, buyerAreaId = -1, parentOrderId = -1, lastProgressTick;
         public string sourceStoreKey;
+        public bool quotedVariant;
+        public ThingDef quotedStuff;
+        public int quotedQuality = -1, quotedCondition;
         public Pawn supplierPawn;
         public int payBlockedUntil;     // не вистачило грошей: до цього тіку забирати не пробуємо
         public List<string> billIds = new List<string>();
@@ -81,6 +84,10 @@ namespace PrivateProperty
             Scribe_Values.Look(ref parentOrderId, "parentOrderId", -1);
             Scribe_Values.Look(ref lastProgressTick, "lastProgressTick");
             Scribe_Values.Look(ref sourceStoreKey, "sourceStoreKey");
+            Scribe_Values.Look(ref quotedVariant, "quotedVariantV30");
+            Scribe_Defs.Look(ref quotedStuff, "quotedStuffV30");
+            Scribe_Values.Look(ref quotedQuality, "quotedQualityV30", -1);
+            Scribe_Values.Look(ref quotedCondition, "quotedConditionV30");
             Scribe_References.Look(ref supplierPawn, "supplierPawn");
             Scribe_Values.Look(ref payBlockedUntil, "payBlockedUntil");
             Scribe_Collections.Look(ref billIds, "billIds", LookMode.Value);
@@ -427,9 +434,9 @@ namespace PrivateProperty
         internal static IEnumerable<Thing> SourceThings(ProductionOrder o)
         {
             if (!SourceValid(o)) return Enumerable.Empty<Thing>();
-            if (o.sourceStoreKey == null) return ExportThings(o.Supplier(), o.def);
+            if (o.sourceStoreKey == null) return ExportThings(o.Supplier(), o.def).Where(t => SupplierCompetition.Matches(o, t));
             var shop = new ShopStore(StorageRoles.FindByKey(o.sourceStoreKey));
-            return shop.Stock().Where(t => t.def == o.def && ShopUtility.UnitPrice(shop, t) <= o.agreedPerUnit);
+            return shop.Stock().Where(t => t.def == o.def && SupplierCompetition.Matches(o, t) && ShopUtility.UnitPrice(shop, t) <= o.agreedPerUnit);
         }
         internal static bool AcceptsActual(ProductionOrder o, Thing t)
         {
