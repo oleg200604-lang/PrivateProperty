@@ -120,7 +120,7 @@ namespace PrivateProperty
             bank.Accounts.Sum(a => (long)a.Get(ThingDefOf.Silver));
         private static bool Backed(GameComponent_Bank bank) => bank != null &&
             Claims(bank) <= Find.Maps.Sum(m => VaultStacks(m).Sum(t => (long)t.stackCount));
-        internal static int LiquidSilver(Map map) => VaultStacks(map).Select(t => t.stackCount).DefaultIfEmpty(0).Max();
+        internal static int LiquidSilver(Map map) => (int)Math.Min(int.MaxValue, VaultStacks(map).Sum(t => (long)t.stackCount));
 
         private static void PutBack(Thing part, ThingOwner owner, Pawn fallback, Pawn previous)
         {
@@ -160,7 +160,7 @@ namespace PrivateProperty
         // Import into the negotiator's inventory; the account owner can be an employer.
         // Perform both physical stages before debiting. Never use ITrader.GiveSoldThing... (void, no rollback).
         internal static bool Buy(Pawn actor, Pawn traderPawn, Pawn buyer, Thing goods, int qty, int maximum,
-            out Thing purchased, out int paid)
+            out Thing purchased, out int paid, ProductionOrder order = null, bool emergencyFood = false)
         {
             purchased = null; paid = 0;
             ITrader trader = ExternalTradeAccess.TraderOf(traderPawn);
@@ -170,27 +170,42 @@ namespace PrivateProperty
                 goods.stackCount < qty || !ExternalTradeAccess.Goods(trader).Contains(goods) || !Backed(bank)) return false;
             int price = ExternalQuote.Unit(actor, trader, goods, true);
             long cost = (long)price * qty;
-            if (price <= 0 || price > maximum || cost > int.MaxValue || bank.Balance(buyer, ThingDefOf.Silver) < cost) return false;
-            Thing vault = VaultStacks(actor.Map).FirstOrDefault(t => t.stackCount >= cost);
-            if (vault == null) return false;
-            Map map = actor.Map; IntVec3 cell = vault.Position;
+            if (price <= 0 || price > maximum || cost > int.MaxValue || TransactionBudget.Available(buyer, order, emergencyFood) < cost) return false;
+            var vaults = VaultStacks(actor.Map).ToList();
+            if (vaults.Sum(t => (long)t.stackCount) < cost) return false;
+            Map map = actor.Map;
             ThingOwner source = goods.holdingOwner, target = actor.inventory.innerContainer;
-            Thing part = null, payment = null; bool committed = false;
+            Thing part = null; bool committed = false;
+            var payments = new List<(Thing payment, Thing original, IntVec3 cell)>();
             try
             {
                 part = source.Take(goods, qty);
                 if (part == null || part.stackCount != qty) return false;
                 AssetOwnership.SetOwner(part, buyer);
                 if (AssetOwnership.OwnerOf(part) != buyer || !target.TryAdd(part, false) || !target.Contains(part)) return false;
-                payment = vault.SplitOff((int)cost);
-                if (payment == null || payment.stackCount != cost) return false;
-                AssetOwnership.SetOwner(payment, null);
-                payment.SetForbidden(false, false);
-                if (!source.TryAdd(payment, false) || !source.Contains(payment) || payment.stackCount != cost ||
-                    !ExternalTradeAccess.Goods(trader).Contains(payment)) return false;
+                int remaining = (int)cost;
+                foreach (Thing vault in vaults)
+                {
+                    if (remaining <= 0) break;
+                    int take = Math.Min(remaining, vault.stackCount);
+                    IntVec3 cell = vault.Position;
+                    Thing payment = vault.SplitOff(take);
+                    if (payment == null) return false;
+                    payments.Add((payment, vault, cell));
+                    if (payment.stackCount != take) return false;
+                    if (payment.Spawned) payment.DeSpawn();
+                    AssetOwnership.SetOwner(payment, null);
+                    payment.SetForbidden(false, false);
+                    if (!source.TryAdd(payment, false) || !source.Contains(payment) || payment.stackCount != take ||
+                        !ExternalTradeAccess.Goods(trader).Contains(payment)) return false;
+                    remaining -= take;
+                }
+                if (remaining != 0) return false;
                 if (!bank.Debit(buyer, ThingDefOf.Silver, (int)cost)) return false;
                 committed = true;
                 purchased = part; paid = (int)cost;
+                TransactionFeedback.Emit(buyer, traderPawn, paid);
+                if (emergencyFood) TransactionBudget.ReleaseOpenAfterFood(buyer);
                 return true;
             }
             catch (Exception e) { Log.Warning("[PrivateProperty] v26 import failed: " + e.GetBaseException().Message); return false; }
@@ -198,8 +213,9 @@ namespace PrivateProperty
             {
                 if (!committed)
                 {
-                    try { if (payment != null) RestoreVault(payment, vault, cell, map); }
-                    catch (Exception e) { Log.Error("[PrivateProperty] v26 vault rollback failed: " + e.GetBaseException().Message); }
+                    foreach (var entry in payments)
+                        try { RestoreVault(entry.payment, entry.original, entry.cell, map); }
+                        catch (Exception e) { Log.Error("[PrivateProperty] Vault rollback failed: " + e.GetBaseException().Message); }
                     try { if (part != null) PutBack(part, source, traderPawn, null); }
                     catch (Exception e) { Log.Error("[PrivateProperty] v26 goods rollback failed: " + e.GetBaseException().Message); }
                 }
@@ -279,6 +295,7 @@ namespace PrivateProperty
                 bank.Credit(seller, ThingDefOf.Silver, (int)cost);
                 if (bank.Balance(seller, ThingDefOf.Silver) - before != cost) return false;
                 committed = true; paid = (int)cost;
+                TransactionFeedback.Emit(traderPawn, seller, paid);
                 return true;
             }
             catch (Exception e) { Log.Warning("[PrivateProperty] v26 export failed: " + e.GetBaseException().Message); return false; }

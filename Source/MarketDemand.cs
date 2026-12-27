@@ -380,7 +380,7 @@ namespace PrivateProperty
             AssetOwnership.CanUse(o.thing, pawn) && !ShopUtility.BlockOrdinaryUse(o.thing, pawn);
         private static void SamplePawn(GameComponent_Market market, Map map, DemandDay day, Pawn pawn, List<Offer> offers, List<ShopStore> shops, List<ThingDef> bootstrap)
         {
-            int budget = GameComponent_Bank.Instance?.Balance(pawn, ThingDefOf.Silver) ?? 0;
+            int budget = (int)TransactionBudget.Available(pawn);
             var food = pawn.needs?.food;
             if (food != null && food.CurLevelPercentage <= 0.65f &&
                 !ShopConsumer.HasEnoughCarriedFood(pawn))
@@ -413,15 +413,20 @@ namespace PrivateProperty
             if (free != null && (paid == null || category != "Food" ||
                 ConsumerPreferences.Score(pawn, paid.thing, paid.price, budget, paid.shop) <= ConsumerPreferences.Score(pawn, free.thing, 0, budget) * 1.05f))
             {
-                var row = day.Row("", free.thing.def); row.needed++; row.Prefer(pawn, free.thing);
-                free.left--; return;
+                int units = category == "Food" ? ShopConsumer.FoodUnitsNeeded(pawn, free.thing) : 1;
+                int available = Math.Min(units, free.left);
+                var row = day.Row("", free.thing.def); row.needed += units; row.unmet += units - available;
+                row.Prefer(pawn, free.thing);
+                free.left -= available; return;
             }
             if (paid != null)
             {
                 DemandRow r = day.Row("", paid.thing.def);
-                r.needed++; r.solvent++; r.Prefer(pawn, paid.thing);
-                var shopRow = day.Row("S:" + paid.shop.Key, paid.thing.def); shopRow.solvent++; shopRow.Prefer(pawn, paid.thing);
-                paid.left--; budget -= paid.price;
+                int units = category == "Food" ? ShopConsumer.FoodUnitsNeeded(pawn, paid.thing) : 1;
+                int available = Math.Min(units, Math.Min(paid.left, budget / paid.price));
+                r.needed += units; r.solvent += available; r.unmet += units - available; r.Prefer(pawn, paid.thing);
+                var shopRow = day.Row("S:" + paid.shop.Key, paid.thing.def); shopRow.solvent += available; shopRow.Prefer(pawn, paid.thing);
+                paid.left -= available; budget -= available * paid.price;
                 return;
             }
             // Observe unmet needs even with zero balance or zero stock, without inventing a product.

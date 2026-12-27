@@ -47,18 +47,18 @@ namespace PrivateProperty
         private int colonySilver;
         public int ColonySilver => colonySilver;
 
-        public bool CanPaySale(Pawn buyer, Pawn seller, int amount)
+        public bool CanPaySale(Pawn buyer, Pawn seller, int amount, ProductionOrder order = null, bool emergencyFood = false)
         {
             if (!AssetOwnership.ValidOwner(buyer) || amount <= 0 || buyer == seller ||
-                Balance(buyer, ThingDefOf.Silver) < amount) return false;
+                TransactionBudget.Available(buyer, order, emergencyFood) < amount) return false;
             return seller == null ? colonySilver <= int.MaxValue - amount :
                 AssetOwnership.ValidOwner(seller) && Balance(seller, ThingDefOf.Silver) <= int.MaxValue - amount;
         }
 
         // All changes occur synchronously on the game thread, and the total claims do not change.
-        public bool TryPaySale(Pawn buyer, Pawn seller, int amount)
+        public bool TryPaySale(Pawn buyer, Pawn seller, int amount, ProductionOrder order = null, bool emergencyFood = false)
         {
-            if (!CanPaySale(buyer, seller, amount)) return false;
+            if (!CanPaySale(buyer, seller, amount, order, emergencyFood) || !BankUtility.Backed(ThingDefOf.Silver)) return false;
             BankAccount from = AccountOf(buyer, false);
             BankAccount to = seller == null ? null : AccountOf(seller, true);
             // Capacity and identity were validated before either balance is changed.
@@ -67,6 +67,8 @@ namespace PrivateProperty
             else to.Add(ThingDefOf.Silver, amount);
             LedgerUtility.Invalidate(buyer);
             LedgerUtility.Invalidate(seller);
+            TransactionFeedback.Emit(buyer, seller, amount);
+            if (emergencyFood) TransactionBudget.ReleaseOpenAfterFood(buyer);
             return true;
         }
 
@@ -78,24 +80,26 @@ namespace PrivateProperty
         }
 
         // A transfer changes claims only; no silver is spawned or removed.
-        public bool TryTransferColonyToPawn(Pawn pawn, int amount)
+        public bool TryTransferColonyToPawn(Pawn pawn, int amount, ProductionOrder order = null)
         {
-            if (!AssetOwnership.ValidOwner(pawn) || amount <= 0 || colonySilver < amount ||
+            if (!AssetOwnership.ValidOwner(pawn) || amount <= 0 || TransactionBudget.Available(null, order) < amount || !BankUtility.Backed(ThingDefOf.Silver) ||
                 Balance(pawn, ThingDefOf.Silver) > int.MaxValue - amount) return false;
             BankAccount to = AccountOf(pawn, true);
             colonySilver -= amount;
             to.Add(ThingDefOf.Silver, amount);
             LedgerUtility.Invalidate(pawn);
+            TransactionFeedback.Emit(null, pawn, amount);
             return true;
         }
 
         public bool TryTransferPawnToColony(Pawn pawn, int amount)
         {
             if (!AssetOwnership.ValidOwner(pawn) || amount <= 0 ||
-                Balance(pawn, ThingDefOf.Silver) < amount || colonySilver > int.MaxValue - amount) return false;
+                TransactionBudget.Available(pawn) < amount || !BankUtility.Backed(ThingDefOf.Silver) || colonySilver > int.MaxValue - amount) return false;
             AccountOf(pawn, false).Add(ThingDefOf.Silver, -amount);
             colonySilver += amount;
             LedgerUtility.Invalidate(pawn);
+            TransactionFeedback.Emit(pawn, null, amount);
             return true;
         }
 
@@ -106,10 +110,7 @@ namespace PrivateProperty
             return true;
         }
 
-        internal void ScaleColonySilver(int physical, int claims)
-        {
-            if (claims > 0) colonySilver = (int)((long)colonySilver * physical / claims);
-        }
+        internal void SetColonySilverAfterLoss(int balance) => colonySilver = balance;
 
         public GameComponent_Bank(Game game) { }
 
@@ -135,16 +136,16 @@ namespace PrivateProperty
             return a == null ? 0 : a.Get(def);
         }
 
-        public int TotalClaims(ThingDef def)
+        public long TotalClaims(ThingDef def)
         {
-            int sum = def == ThingDefOf.Silver ? colonySilver : 0;
+            long sum = def == ThingDefOf.Silver ? colonySilver : 0;
             foreach (BankAccount a in accounts) sum += a.Get(def);
             return sum;
         }
 
         public void Credit(Pawn pawn, ThingDef def, int n)
         {
-            if (n > 0 && AssetOwnership.ValidOwner(pawn) && def != null)
+            if (n > 0 && AssetOwnership.ValidOwner(pawn) && def != null && Balance(pawn, def) <= int.MaxValue - n)
             {
                 AccountOf(pawn, true).Add(def, n);
                 LedgerUtility.Invalidate(pawn);
@@ -164,8 +165,9 @@ namespace PrivateProperty
         {
             if (!AssetOwnership.ValidOwner(from) || !AssetOwnership.ValidOwner(to) || from == to || def == null || n <= 0 ||
                 Balance(to, def) > int.MaxValue - n) return false;
-            if (!Debit(from, def, n)) return false;
+            if (!BankUtility.Backed(def) || def == ThingDefOf.Silver && TransactionBudget.Available(from) < n || !Debit(from, def, n)) return false;
             Credit(to, def, n);
+            if (def == ThingDefOf.Silver) TransactionFeedback.Emit(from, to, n);
             return true;
         }
 

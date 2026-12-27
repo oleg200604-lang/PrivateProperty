@@ -219,7 +219,7 @@
   <PP_FoodTraceTitle>Покупки їжі: останнє рішення</PP_FoodTraceTitle>
   <PP_FoodTraceNever>Автоматичний пошук їжі ще не зафіксовано.</PP_FoodTraceNever>
   <PP_FoodTraceInventory>В інвентарі достатньо їжі.</PP_FoodTraceInventory>
-  <PP_FoodTraceMoney>Немає срібла на особистому рахунку.</PP_FoodTraceMoney>
+  <PP_FoodTraceMoney>Немає доступного срібла на рахунку (може бути зарезервоване під замовлення).</PP_FoodTraceMoney>
   <PP_FoodTraceFree>Доступна безкоштовна їжа має перевагу.</PP_FoodTraceFree>
   <PP_FoodTraceOffers>Пропозицій: {0}; придатних: {1}; за бюджетом: {2}; доступних: {3}.</PP_FoodTraceOffers>
   <PP_FoodTraceSelected>Обрано: {0} × {1}.</PP_FoodTraceSelected>
@@ -248,4 +248,8 @@
   <PP_EconomyPriceRange>Діапазон</PP_EconomyPriceRange>
   <PP_EconomyOfferSummary>Середня ціна: {0} срібла за одиницю. Виставлено: {1}.</PP_EconomyOfferSummary>
   <PP_EconomyCategoryTip>Підсумок охоплює всі товари категорії, навіть під час пошуку. Для різних товарів спільна середня ціна не обчислюється.</PP_EconomyCategoryTip>
+  <PP_TransactionNumbers>Показувати суми транзакцій над колоністами</PP_TransactionNumbers>
+  <PP_SilverShort>ср.</PP_SilverShort>
+  <PP_BankAvailableFunds>Доступно: {0}</PP_BankAvailableFunds>
+  <PP_BankFundsHint>Загальний баланс / вільний залишок</PP_BankFundsHint>
 </LanguageData>

@@ -12,10 +12,10 @@ namespace PrivateProperty
     {
         private const int MaxBatch = 60;
         private static readonly string Personal = "PP_ExternalPurchase", Procurement = "PP_ExternalProcure", Export = "PP_ExternalExport";
-        internal static long PersonalBudget(Pawn p)
+        internal static long PersonalBudget(Pawn p, bool emergencyFood = false)
         {
             var comp = GameComponent_Orders.Instance;
-            return comp == null ? 0 : Math.Min(AutoProduction.FreeBudget(comp, p), ExternalSettlement.LiquidSilver(p.Map));
+            return comp == null ? 0 : Math.Min(TransactionBudget.Available(p, emergencyFood: emergencyFood), ExternalSettlement.LiquidSilver(p.Map));
         }
         internal static IEnumerable<(Pawn trader, Thing item, int price)> Offers(Pawn pawn, Func<Thing, bool> match = null)
         {
@@ -238,8 +238,8 @@ namespace PrivateProperty
                     pawn.needs?.food != null && pawn.needs.food.CurLevelPercentage <= .65f &&
                     !ShopConsumer.HasEnoughCarriedFood(pawn) &&
                     ShopConsumer.FoodValue(pawn, t) > 0f);
-                int qty = t == null || maxUnit <= 0 ? 0 : (int)Math.Min(Math.Min(job.count, t.stackCount), ExternalJobs.PersonalBudget(pawn) / maxUnit);
-                if (!wants || qty <= 0 || !ExternalSettlement.Buy(pawn, job.targetA.Thing as Pawn, pawn, t, qty, maxUnit, out Thing purchased, out int paid))
+                int qty = t == null || maxUnit <= 0 ? 0 : (int)Math.Min(Math.Min(job.count, t.stackCount), ExternalJobs.PersonalBudget(pawn, TransactionBudget.EmergencyFood(pawn, t)) / maxUnit);
+                if (!wants || qty <= 0 || !ExternalSettlement.Buy(pawn, job.targetA.Thing as Pawn, pawn, t, qty, maxUnit, out Thing purchased, out int paid, emergencyFood: TransactionBudget.EmergencyFood(pawn, t)))
                 { EndJobWith(JobCondition.Incompletable); return; }
                 GameComponent_Market.Instance?.ObserveExternal(pawn.Map, purchased.def, qty, paid, true);
                 if (apparel) ShopConsumer.WearPurchased(pawn, purchased);
@@ -265,7 +265,7 @@ namespace PrivateProperty
                 int price = item == null || trader == null ? 0 : ExternalQuote.Unit(pawn, trader, item, true);
                 int qty = ExternalJobs.ImportCount(pawn, o, item, price);
                 IntVec3 dest = qty <= 0 ? IntVec3.Invalid : OrderUtility.DestinationCell(o, pawn, item);
-                if (!dest.IsValid || !ExternalSettlement.Buy(pawn, visitor, o.buyerPawn, item, qty, price, out Thing purchased, out int paid))
+                if (!dest.IsValid || !ExternalSettlement.Buy(pawn, visitor, o.buyerPawn, item, qty, price, out Thing purchased, out int paid, order: o))
                 { EndJobWith(JobCondition.Incompletable); return; }
                 // Payment and ownership commit before movement, same semantics as local order delivery.
                 o.delivered += qty; o.lastProgressTick = Find.TickManager.TicksGame; o.ready = 0;

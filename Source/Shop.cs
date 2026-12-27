@@ -294,7 +294,7 @@ namespace PrivateProperty
                 return "PP_ShopFailStock".Translate();
             long cost = (long)UnitPrice(counter, stack) * qty;
             if (cost > int.MaxValue) return "PP_ShopFailGeneric".Translate();
-            if (!bank.CanPaySale(buyer, counter.Owner, (int)cost))
+            if (!bank.CanPaySale(buyer, counter.Owner, (int)cost, emergencyFood: TransactionBudget.EmergencyFood(buyer, stack)))
                 return "PP_ShopFailFunds".Translate(buyer.LabelShort, bank.Balance(buyer, ThingDefOf.Silver), cost);
             return null;
         }
@@ -322,6 +322,7 @@ namespace PrivateProperty
             ThingDef def = stack.def;
             Thing part = stack.SplitOff(qty);
             if (part == null || part.Destroyed) return false;
+            if (part.Spawned) part.DeSpawn();
             AssetOwnership.SetOwner(part, buyer);
             if (AssetOwnership.OwnerOf(part) != buyer)
             {
@@ -333,7 +334,7 @@ namespace PrivateProperty
             bool staged = false;
             try { staged = inventory.TryAdd(part, false); }
             catch (System.Exception e) { Log.Warning("[PrivateProperty] Inventory staging failed: " + e.GetBaseException().Message); }
-            if (!staged || !inventory.Contains(part) || part.stackCount != qty || !bank.TryPaySale(buyer, seller, total))
+            if (!staged || !inventory.Contains(part) || part.stackCount != qty || !bank.TryPaySale(buyer, seller, total, emergencyFood: TransactionBudget.EmergencyFood(buyer, part)))
             {
                 if (inventory.Contains(part)) part = inventory.Take(part, part.stackCount);
                 Restore(part, stack, source, map, seller);

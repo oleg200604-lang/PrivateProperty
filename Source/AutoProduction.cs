@@ -26,14 +26,7 @@ namespace PrivateProperty
             AssetOwnership.ValidOwner(area.Owner) && area.autoProduction;
         internal static long FreeBudget(GameComponent_Orders comp, Pawn pawn, ProductionOrder except = null)
         {
-            if (!AssetOwnership.ValidOwner(pawn)) return 0;
-            long left = GameComponent_Bank.Instance?.Balance(pawn, ThingDefOf.Silver) ?? 0;
-            foreach (ProductionOrder o in comp.Orders.Where(o => o != except && Active(o) && !o.internalTransfer && o.buyerPawn == pawn))
-            {
-                int price = o.status == OrderStatus.Accepted ? o.agreedPerUnit : o.maxPerUnit;
-                left = Math.Max(0, left - (long)Math.Max(0, price) * o.Remaining);
-            }
-            return left;
+            return AssetOwnership.ValidOwner(pawn) ? TransactionBudget.Available(pawn, except) : 0;
         }
         internal static int Price(float expected)
         {

@@ -619,8 +619,8 @@ namespace PrivateProperty
             int total = (int)cost;
             bool ok = o.buyerPawn != null
                 ? BankUtility.PhysicalCount(ThingDefOf.Silver) >= bank.TotalClaims(ThingDefOf.Silver) &&
-                    bank.TryPaySale(o.buyerPawn, seller, total)
-                : seller != null && BankUtility.FundFromColonyExact(seller, ThingDefOf.Silver, total, pawn.Map);
+                    bank.TryPaySale(o.buyerPawn, seller, total, o)
+                : seller != null && bank.TryTransferColonyToPawn(seller, total, o);
 
             if (!ok)
             {
