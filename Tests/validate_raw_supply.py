@@ -13,7 +13,7 @@ assert 'AutoProduction.HasRoom' in raw and 'rawGrowCells.Remove' in raw
 assert 'if (o.internalTransfer)' in order and 'o.agreedPerUnit == 0' in order
 assert 'ObserveInternalTransfer(pawn.Map, o, count)' in order and 'else GameComponent_Market.Instance?.ObserveWholesale' in order
 assert 'Scribe_Values.Look(ref internalMoved, "internalMoved")' in market
-assert 'o != except && Active(o) && !o.internalTransfer' in auto
+assert 'o != except && AutoProduction.Active(o) && !o.internalTransfer' in read('TransactionBudget.cs')
 assert 'AllowsExportRouting(item, c, map)' in read('Patches.cs')
 assert 'RawSupply.Backlog(area)' in read('Employment.cs')
 def plan(wanted, yields, cap=64):

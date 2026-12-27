@@ -6,7 +6,7 @@ consumer=src('ShopConsumer.cs')
 shopping=src('ShopShopping.cs')
 demand=src('MarketDemand.cs')
 assert 'FoodOfferValue(pawn, t, shop)' in consumer
-assert 'HasEnoughCarriedFood(pawn)' in consumer and 'amount >= MissingNutrition(pawn)' in consumer
+assert 'HasEnoughCarriedFood(pawn)' in consumer and 'CarriedNutrition(pawn) >= MissingNutrition(pawn)' in consumer
 assert 'FoodPreferability.MealSimple' not in consumer
 assert 'FoodPreferability.MealSimple' not in demand
 assert 'bool free = IsFreeFood(pawn, vanilla)' in consumer

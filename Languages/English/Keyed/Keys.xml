@@ -219,7 +219,7 @@
   <PP_FoodTraceTitle>Food shopping: last decision</PP_FoodTraceTitle>
   <PP_FoodTraceNever>No automatic food check recorded yet.</PP_FoodTraceNever>
   <PP_FoodTraceInventory>Enough edible food in inventory.</PP_FoodTraceInventory>
-  <PP_FoodTraceMoney>No silver on personal bank account.</PP_FoodTraceMoney>
+  <PP_FoodTraceMoney>No available silver on personal bank account (may be reserved for contracts).</PP_FoodTraceMoney>
   <PP_FoodTraceFree>Usable free food is preferred.</PP_FoodTraceFree>
   <PP_FoodTraceOffers>Offers: {0}; edible: {1}; affordable: {2}; reachable: {3}.</PP_FoodTraceOffers>
   <PP_FoodTraceSelected>Chosen: {0} × {1}.</PP_FoodTraceSelected>
@@ -248,4 +248,8 @@
   <PP_EconomyPriceRange>Price range</PP_EconomyPriceRange>
   <PP_EconomyOfferSummary>Average listed price: {0} silver / unit. Total listed: {1}.</PP_EconomyOfferSummary>
   <PP_EconomyCategoryTip>Totals include every product in this category, even while searching. Mixed products have no average price.</PP_EconomyCategoryTip>
+  <PP_TransactionNumbers>Show transaction amounts above pawns</PP_TransactionNumbers>
+  <PP_SilverShort>silver</PP_SilverShort>
+  <PP_BankAvailableFunds>Available: {0}</PP_BankAvailableFunds>
+  <PP_BankFundsHint>Total balance / uncommitted balance</PP_BankFundsHint>
 </LanguageData>

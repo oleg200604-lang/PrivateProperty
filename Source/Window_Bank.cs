@@ -66,8 +66,8 @@ namespace PrivateProperty
             if (def == ThingDefOf.Silver)
             {
                 Widgets.Label(new Rect(4f, y, inRect.width - 330f, 26f),
-                    "PP_ColonyTreasury".Translate(bank.ColonySilver));
-                int cap = Math.Min(bank.ColonySilver, BankUtility.PhysicalCount(def, map));
+                    "PP_ColonyTreasury".Translate(bank.ColonySilver) + "  " + "PP_BankAvailableFunds".Translate(TransactionBudget.Available(null)));
+                int cap = (int)Math.Min(TransactionBudget.Available(null), BankUtility.PhysicalCount(def, map));
                 int depositCap = Math.Min(BankUtility.ColonyStock(map, def), int.MaxValue - bank.ColonySilver);
                 if (Widgets.ButtonText(new Rect(inRect.width - 320f, y, 155f, 26f), "PP_TreasuryDeposit".Translate()))
                     AskAmount(depositCap, n => BankUtility.DepositColonySilver(map, n));
@@ -93,7 +93,12 @@ namespace PrivateProperty
                 if (i % 2 == 0) Widgets.DrawAltRect(row);
 
                 Widgets.Label(new Rect(4f, row.y + 3f, 196f, 24f), pawn.LabelShortCap);
-                Widgets.Label(new Rect(210f, row.y + 3f, 140f, 24f), bank.Balance(pawn, def).ToString("N0"));
+                int balance = bank.Balance(pawn, def);
+                string balanceLabel = balance.ToString("N0");
+                if (def == ThingDefOf.Silver) balanceLabel += " / " + TransactionBudget.Available(pawn).ToString("N0");
+                Rect balanceRect = new Rect(210f, row.y + 3f, 140f, 24f);
+                Widgets.Label(balanceRect, balanceLabel);
+                if (def == ThingDefOf.Silver) TooltipHandler.TipRegion(balanceRect, "PP_BankFundsHint".Translate());
                 int carried = pawn.inventory != null ? pawn.inventory.innerContainer.TotalStackCountOfDef(def) : 0;
                 Widgets.Label(new Rect(360f, row.y + 3f, 120f, 24f), carried.ToString("N0"));
 
@@ -106,8 +111,9 @@ namespace PrivateProperty
         private void OpenActions(Pawn pawn, GameComponent_Bank bank, Map map)
         {
             int bal = bank.Balance(pawn, def);
+            int available = def == ThingDefOf.Silver ? (int)TransactionBudget.Available(pawn) : bal;
             int inv = pawn.inventory != null ? pawn.inventory.innerContainer.TotalStackCountOfDef(def) : 0;
-            int outCap = Math.Min(bal, BankUtility.PhysicalCount(def, map));
+            int outCap = Math.Min(available, BankUtility.PhysicalCount(def, map));
             ThingDef d = def;
 
             var opts = new List<FloatMenuOption>
@@ -119,16 +125,16 @@ namespace PrivateProperty
             };
             if (d == ThingDefOf.Silver)
             {
-                opts.Insert(0, Option("PP_TreasuryToPawn".Translate(), Math.Min(bank.ColonySilver, int.MaxValue - bal),
+                opts.Insert(0, Option("PP_TreasuryToPawn".Translate(), (int)Math.Min(TransactionBudget.Available(null), int.MaxValue - bal),
                     n => bank.TryTransferColonyToPawn(pawn, n)));
-                opts.Insert(1, Option("PP_PawnToTreasury".Translate(), Math.Min(bal, int.MaxValue - bank.ColonySilver),
+                opts.Insert(1, Option("PP_PawnToTreasury".Translate(), Math.Min(available, int.MaxValue - bank.ColonySilver),
                     n => bank.TryTransferPawnToColony(pawn, n)));
             }
             foreach (Pawn other in map.mapPawns.FreeColonists)
             {
                 if (other == pawn) continue;
                 Pawn o = other;
-                opts.Add(Option("PP_BankTransferTo".Translate(o.LabelShort), bal, n => bank.TryTransfer(pawn, o, d, n)));
+                opts.Add(Option("PP_BankTransferTo".Translate(o.LabelShort), Math.Min(available, int.MaxValue - bank.Balance(o, d)), n => bank.TryTransfer(pawn, o, d, n)));
             }
             Find.WindowStack.Add(new FloatMenu(opts));
         }

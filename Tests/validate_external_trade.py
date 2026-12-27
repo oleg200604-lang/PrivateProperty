@@ -8,10 +8,10 @@ market=read('MarketDemand.cs'); production=read('AutoProduction.cs')
 assert 'Tradeable' in settle and 'GetPriceFor' in settle and 'TradeCurrency.Silver' in settle
 assert 'Trader.SetValue(null, previousTrader)' in settle and 'Negotiator.SetValue(null, previousPawn)' in settle
 assert 'TryExecute(' not in settle and 'ThingMaker.MakeThing' not in settle
-assert 'source.Take(goods, qty)' in settle and 'vault.SplitOff((int)cost)' in settle
+assert 'source.Take(goods, qty)' in settle and 'vault.SplitOff(take)' in settle
 assert settle.index('source.TryAdd(payment, false)') < settle.index('bank.Debit(buyer, ThingDefOf.Silver')
 assert settle.index('receiver.Take(silver, (int)cost)') < settle.index('bank.Credit(seller, ThingDefOf.Silver')
-assert 'RestoreVault(payment, vault, cell, map)' in settle and 'PutBack(part, source, traderPawn, null)' in settle
+assert 'RestoreVault(entry.payment, entry.original, entry.cell, map)' in settle and 'PutBack(part, source, traderPawn, null)' in settle
 assert 'PutBack(part, origin, actor, seller)' in settle and 'slot.merge.SplitOff(slot.merge.stackCount - slot.before)' in settle
 assert 'Claims(bank) <= Find.Maps.Sum' in settle and 'ExternalTradeAccess.Goods(trader).Contains(payment)' in settle
 assert 'o.status != OrderStatus.Open' in jobs and 'o.internalTransfer' in jobs

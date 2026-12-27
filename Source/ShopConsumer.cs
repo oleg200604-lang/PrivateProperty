@@ -90,18 +90,26 @@ namespace PrivateProperty
             Mathf.Max(.05f, (1f - pawn.needs.food.CurLevelPercentage) * pawn.needs.food.MaxLevel);
 
         // A single edible object is not automatically an adequate meal.
-        internal static bool HasEnoughCarriedFood(Pawn pawn)
+        internal static float CarriedNutrition(Pawn pawn)
         {
-            if (pawn?.inventory == null || pawn.needs?.food == null) return false;
+            if (pawn?.inventory == null || pawn.needs?.food == null) return 0f;
             float amount = 0f;
             foreach (Thing t in pawn.inventory.innerContainer)
             {
                 Pawn owner = AssetOwnership.OwnerOf(t);
                 if ((owner == null || owner == pawn) && FoodValue(pawn, t) > 0f)
                     amount += Mathf.Max(0f, t.GetStatValue(StatDefOf.Nutrition)) * t.stackCount;
-                if (amount >= MissingNutrition(pawn)) return true;
             }
-            return false;
+            return amount;
+        }
+        internal static bool HasEnoughCarriedFood(Pawn pawn) => pawn?.needs?.food != null &&
+            CarriedNutrition(pawn) >= MissingNutrition(pawn);
+
+        internal static int FoodUnitsNeeded(Pawn pawn, Thing food)
+        {
+            float missing = Mathf.Max(0f, MissingNutrition(pawn) - CarriedNutrition(pawn));
+            return Mathf.Clamp(Mathf.CeilToInt(missing / Mathf.Max(.001f, food.GetStatValue(StatDefOf.Nutrition))),
+                1, Mathf.Max(1, food.def.stackLimit));
         }
 
         internal static float FoodOfferValue(Pawn pawn, Thing t, ShopStore shop)
@@ -148,9 +156,10 @@ namespace PrivateProperty
             if (!ShopUtility.EligibleBuyer(pawn) || !Hungry(pawn)) return null;
             if (HasEnoughCarriedFood(pawn))
                 return NoFoodJob(pawn, "PP_FoodTraceInventory".Translate());
-            var bank = GameComponent_Bank.Instance;
-            int budget = bank?.Balance(pawn, ThingDefOf.Silver) ?? 0;
+            bool emergencyFood = pawn.needs.food.CurLevelPercentage <= .30f;
+            int budget = (int)TransactionBudget.Available(pawn, emergencyFood: emergencyFood);
             if (budget <= 0) return NoFoodJob(pawn, "PP_FoodTraceMoney".Translate());
+            if (!BankUtility.Backed(ThingDefOf.Silver)) return NoFoodJob(pawn, "PP_ShopUnbacked".Translate());
             // Only a genuinely usable free ingest target competes against a paid offer.
             // A vanilla desperate attempt to eat listed stock, or a search/hunt fallback, is NOT free food.
             Thing vanilla = original?.def == JobDefOf.Ingest ? original.targetA.Thing : null;
@@ -169,8 +178,7 @@ namespace PrivateProperty
                     edible++;
                     int price = ShopUtility.UnitPrice(shop, t);
                     if (price > budget) continue;
-                    int needed = Mathf.Clamp(Mathf.CeilToInt(MissingNutrition(pawn) /
-                        Mathf.Max(.05f, t.GetStatValue(StatDefOf.Nutrition))), 1, 3);
+                    int needed = FoodUnitsNeeded(pawn, t);
                     int units = Mathf.Min(needed, t.stackCount, budget / price);
                     if (units < 1 || ShopUtility.PurchaseProblem(pawn, shop, t, units) != null) continue;
                     affordable++;
@@ -182,7 +190,7 @@ namespace PrivateProperty
                 }
             }
             // Same need scoring for visiting offers. Food policy and real external budget still constrain buys.
-            long externalBudget = ExternalJobs.PersonalBudget(pawn);
+            long externalBudget = ExternalJobs.PersonalBudget(pawn, emergencyFood);
             Pawn visitor = null;
             foreach (var offer in externalBudget > 0 ? ExternalJobs.Offers(pawn, t => t.def.IsNutritionGivingIngestible && !t.def.IsDrug) : Enumerable.Empty<(Pawn trader, Thing item, int price)>())
             {
@@ -190,7 +198,7 @@ namespace PrivateProperty
                 if (FoodValue(pawn, t) <= 0f || offer.price > externalBudget) continue;
                 float utility = ConsumerPreferences.Score(pawn, t, offer.price, budget);
                 if (utility <= best) continue;
-                int needed = Mathf.Clamp(Mathf.CeilToInt(MissingNutrition(pawn) / Mathf.Max(.05f, t.GetStatValue(StatDefOf.Nutrition))), 1, 3);
+                int needed = FoodUnitsNeeded(pawn, t);
                 int units = (int)Math.Min(Math.Min(needed, t.stackCount), externalBudget / offer.price);
                 if (units <= 0) continue;
                 best = utility; selected = t; visitor = offer.trader; count = units;
@@ -254,7 +262,7 @@ namespace PrivateProperty
         public static Job ApparelJob(Pawn pawn)
         {
             if (!ShopUtility.EligibleBuyer(pawn)) return null;
-            int budget = GameComponent_Bank.Instance?.Balance(pawn, ThingDefOf.Silver) ?? 0;
+            int budget = (int)TransactionBudget.Available(pawn);
             if (budget <= 0) return null;
             // Do not repeatedly buy clothing that is already in the buyer's inventory.
             if (pawn.inventory.innerContainer.OfType<Apparel>().Any(t => ApparelGain(pawn, t) > 0.05f)) return null;
@@ -310,7 +318,7 @@ namespace PrivateProperty
         public static Job DrugJob(Pawn pawn)
         {
             if (!ShopUtility.EligibleBuyer(pawn) || !ConsumerPreferences.DrugOpportunity(pawn)) return null;
-            int budget = GameComponent_Bank.Instance?.Balance(pawn, ThingDefOf.Silver) ?? 0;
+            int budget = (int)TransactionBudget.Available(pawn);
             if (budget <= 0) return null;
             float best = 0f; Thing selected = null; Pawn visitor = null;
             foreach (var offer in Available(pawn, budget))

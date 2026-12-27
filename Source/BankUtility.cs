@@ -30,7 +30,7 @@ namespace PrivateProperty
 
         private static int CountIn(ISlotGroupParent v, ThingDef def)
         {
-            int n = 0;
+            long n = 0;
             Map map = StorageRoles.MapOf(v);
             SlotGroup g = v.GetSlotGroup();
             if (map == null || g == null) return 0;
@@ -40,15 +40,21 @@ namespace PrivateProperty
                 for (int i = 0; i < things.Count; i++)
                     if (things[i].def == def && AssetOwnership.OwnerOf(things[i]) == null) n += things[i].stackCount;
             }
-            return n;
+            return (int)Math.Min(int.MaxValue, n);
         }
 
         /// <summary>Скільки def лежить у банківських складах (на карті або в усіх).</summary>
         public static int PhysicalCount(ThingDef def, Map map = null)
         {
-            int n = 0;
+            long n = 0;
             foreach (ISlotGroupParent v in (map != null ? VaultsOn(map) : AllVaults()).Distinct()) n += CountIn(v, def);
-            return n;
+            return (int)Math.Min(int.MaxValue, n);
+        }
+
+        internal static bool Backed(ThingDef def)
+        {
+            var bank = GameComponent_Bank.Instance;
+            return bank != null && AllVaults().Count > 0 && PhysicalCount(def) >= bank.TotalClaims(def);
         }
 
         /// <summary>Чи можна зняти роль «Банк» зі складу: решта банківських складів має покрити всі рахунки.</summary>
@@ -126,9 +132,9 @@ namespace PrivateProperty
         }
 
         /// <summary>Забрати до n предметів з банківських складів карти; повертає відокремлені (незаспавнені) частини.</summary>
-        private static List<Thing> TakeFromVaults(Map map, ThingDef def, int n)
+        private static List<Thing> TakeFromVaults(Map map, ThingDef def, int n, List<Thing> result = null)
         {
-            var result = new List<Thing>();
+            result = result ?? new List<Thing>();
             int need = n;
             foreach (ISlotGroupParent vault in VaultsOn(map))
             {
@@ -140,8 +146,8 @@ namespace PrivateProperty
                         if (t.def != def || !t.Spawned || AssetOwnership.OwnerOf(t) != null) continue;
                         int take = Math.Min(need, t.stackCount);
                         Thing part = t.SplitOff(take);
-                        if (part.Spawned) part.DeSpawn();
                         result.Add(part);
+                        if (part.Spawned) part.DeSpawn();
                         need -= take;
                         if (need <= 0) return result;
                     }
@@ -231,29 +237,75 @@ namespace PrivateProperty
             return placed > 0 && bank.CreditColony(placed);
         }
 
-        public static bool FundFromColonyExact(Pawn pawn, ThingDef def, int n, Map map)
+        // A withdrawal stages exact pieces before changing the ledger. Ground delivery uses
+        // empty non-bank/non-shop cells only; no destructive emergency spawn.
+        private static bool WithdrawExact(Map map, ThingDef def, int n, Pawn receiver, Func<bool> debit)
         {
-            var bank = GameComponent_Bank.Instance;
-            if (bank == null) return false;
-            int before = bank.Balance(pawn, def);
-            if (!FundFromColony(pawn, def, n, map)) return false;
-            int credited = bank.Balance(pawn, def) - before;
-            if (credited == n) return true;
-            if (credited > 0) ReturnToColony(pawn, def, credited, map);
-            return false;
+            if (!Backed(def) || PhysicalCount(def, map) < n) return false;
+            var parts = new List<Thing>();
+            bool committed = false;
+            try
+            {
+                TakeFromVaults(map, def, n, parts);
+                if (parts.Sum(t => (long)t.stackCount) != n) return false;
+                foreach (Thing part in parts)
+                {
+                    if (receiver != null)
+                    {
+                        AssetOwnership.SetOwner(part, receiver);
+                        part.SetForbidden(false, false);
+                        if (AssetOwnership.OwnerOf(part) != receiver ||
+                            !receiver.inventory.innerContainer.TryAdd(part, false) ||
+                            !receiver.inventory.innerContainer.Contains(part)) return false;
+                    }
+                    else
+                    {
+                        part.SetForbidden(false, false);
+                        IntVec3 near = VaultsOn(map).SelectMany(v => v.GetSlotGroup()?.CellsList ?? new List<IntVec3>()).FirstOrDefault();
+                        var cell = GenRadial.RadialCellsAround(near, 16f, true).Where(c =>
+                            c.InBounds(map) && c.Standable(map) && c.GetMaxItemsAllowedInCell(map) > 0 &&
+                            PrivateZoneUtility.GetAt(c, map)?.Owner == null &&
+                            StorageRoles.RoleOf(c.GetSlotGroup(map)?.parent) == StorageRole.None &&
+                            !map.thingGrid.ThingsListAt(c).Any(t => t.def.category == ThingCategory.Item)).DefaultIfEmpty(IntVec3.Invalid).First();
+                        if (!cell.IsValid || !cell.InBounds(map) || !cell.Standable(map) ||
+                            !GenPlace.TryPlaceThing(part, cell, map, ThingPlaceMode.Direct) ||
+                            !part.Spawned || part.Position != cell) return false;
+                    }
+                }
+                committed = debit();
+                return committed;
+            }
+            catch (Exception e) { Log.Warning("[PrivateProperty] Withdrawal staging failed: " + e.GetBaseException().Message); return false; }
+            finally
+            {
+                if (!committed)
+                    foreach (Thing staged in parts)
+                    {
+                        try
+                        {
+                            Thing part = staged;
+                            if (part.Destroyed) { Log.Error("[PrivateProperty] A staged withdrawal piece was destroyed by another system."); continue; }
+                            if (part.holdingOwner != null) part = part.holdingOwner.Take(part, part.stackCount);
+                            if (part == null || part.Destroyed) continue;
+                            if (part.Spawned) part.DeSpawn();
+                            AssetOwnership.SetOwner(part, null);
+                            if (PlaceInVault(map, part) > 0)
+                            {
+                                Log.Error("[PrivateProperty] Withdrawal rollback could not restore all silver/resources to the vault.");
+                                DropNearVault(map, part);
+                            }
+                        }
+                        catch (Exception e) { Log.Error("[PrivateProperty] Withdrawal rollback failed: " + e.GetBaseException().Message); }
+                    }
+            }
         }
 
-        /// <summary>Повернути ресурс з рахунку на склад колонії (предмети виходять з банку).</summary>
         public static bool ReturnToColony(Pawn pawn, ThingDef def, int n, Map map)
         {
-            GameComponent_Bank bank = GameComponent_Bank.Instance;
-            if (bank == null || !AssetOwnership.ValidOwner(pawn) || map == null || n <= 0) return false;
-            int avail = Math.Min(bank.Balance(pawn, def), PhysicalCount(def, map));
-            if (avail < n) { Reject("PP_BankNotEnough".Translate(def.label, avail)); return false; }
-
-            bank.Debit(pawn, def, n);
-            foreach (Thing part in TakeFromVaults(map, def, n)) DropNearVault(map, part);
-            return true;
+            var bank = GameComponent_Bank.Instance;
+            if (bank == null || !AssetOwnership.ValidOwner(pawn) || map == null || n <= 0 ||
+                bank.Balance(pawn, def) < n || def == ThingDefOf.Silver && TransactionBudget.Available(pawn) < n) return false;
+            return WithdrawExact(map, def, n, null, () => bank.Debit(pawn, def, n));
         }
 
         /// <summary>Внести з інвентаря пішака (предмети лягають у банк, рахунок зростає).</summary>
@@ -291,29 +343,18 @@ namespace PrivateProperty
         /// <summary>Зняти з рахунку в інвентар пішака.</summary>
         public static bool WithdrawToInventory(Pawn pawn, ThingDef def, int n, Map map)
         {
-            GameComponent_Bank bank = GameComponent_Bank.Instance;
-            if (bank == null || !AssetOwnership.ValidOwner(pawn) || map == null || n <= 0 || pawn.inventory == null) return false;
-            int avail = Math.Min(bank.Balance(pawn, def), PhysicalCount(def, map));
-            if (avail < n) { Reject("PP_BankNotEnough".Translate(def.label, avail)); return false; }
-
-            bank.Debit(pawn, def, n);
-            foreach (Thing part in TakeFromVaults(map, def, n))
-            {
-                AssetOwnership.SetOwner(part, pawn);
-                part.SetForbidden(false, false);
-                if (!pawn.inventory.innerContainer.TryAdd(part, true)) DropNearVault(map, part);
-            }
-            return true;
+            var bank = GameComponent_Bank.Instance;
+            if (bank == null || !AssetOwnership.ValidOwner(pawn) || map == null || pawn.Map != map ||
+                n <= 0 || pawn.inventory == null || bank.Balance(pawn, def) < n ||
+                def == ThingDefOf.Silver && TransactionBudget.Available(pawn) < n) return false;
+            return WithdrawExact(map, def, n, pawn, () => bank.Debit(pawn, def, n));
         }
 
         public static bool WithdrawColonySilver(Map map, int amount)
         {
             var bank = GameComponent_Bank.Instance;
-            if (bank == null || map == null || amount <= 0 || bank.ColonySilver < amount ||
-                PhysicalCount(ThingDefOf.Silver, map) < amount) return false;
-            if (!bank.DebitColony(amount)) return false;
-            foreach (Thing part in TakeFromVaults(map, ThingDefOf.Silver, amount)) DropNearVault(map, part);
-            return true;
+            if (bank == null || map == null || amount <= 0 || TransactionBudget.Available(null) < amount) return false;
+            return WithdrawExact(map, ThingDefOf.Silver, amount, null, () => bank.DebitColony(amount));
         }
 
         // ---------- Звірка реєстру зі складами ----------
@@ -349,7 +390,7 @@ namespace PrivateProperty
                             continue;
                         }
                         physical.TryGetValue(t.def, out int cur);
-                        physical[t.def] = cur + t.stackCount;
+                        physical[t.def] = (int)Math.Min(int.MaxValue, (long)cur + t.stackCount);
                         AssetOwnership.SetOwner(t, null);
                         if (!t.IsForbidden(Faction.OfPlayer)) t.SetForbidden(true, false);
                     }
@@ -358,22 +399,32 @@ namespace PrivateProperty
             foreach (ThingDef def in physical.Keys.Union(bank.DefsWithClaims()).ToList())
             {
                 physical.TryGetValue(def, out int p);
-                int claims = bank.TotalClaims(def);
+                long claims = bank.TotalClaims(def);
 
                 if (p < claims)
                 {
-                    if (def == ThingDefOf.Silver) bank.ScaleColonySilver(p, claims);
-                    foreach (BankAccount a in bank.Accounts.ToList())
+                    // Largest remainder: distribute exactly p units; deterministic ties, no
+                    // accidental "extra" funds released on the next reconciliation.
+                    var shares = bank.Accounts.Where(a => a.Get(def) > 0)
+                        .Select(a => (account: a, old: a.Get(def))).ToList();
+                    if (def == ThingDefOf.Silver && bank.ColonySilver > 0)
+                        shares.Add((null, bank.ColonySilver));
+                    var allocation = shares.Select(x => (x.account, x.old,
+                        units: (int)((long)x.old * p / claims), remainder: (long)x.old * p % claims))
+                        .OrderByDescending(x => x.remainder).ThenBy(x => x.account?.owner?.thingIDNumber ?? -1).ToList();
+                    long extra = p - allocation.Sum(x => (long)x.units);
+                    foreach (var x in allocation)
                     {
-                        int bal = a.Get(def);
-                        if (bal > 0) a.Add(def, -(bal - (int)((long)bal * p / claims)));
+                        int next = x.units + (extra-- > 0 ? 1 : 0);
+                        if (x.account == null) bank.SetColonySilverAfterLoss(next);
+                        else { x.account.Add(def, next - x.old); LedgerUtility.Invalidate(x.account.owner); }
                     }
                     Messages.Message("PP_BankShortfall".Translate(def.label, claims - p),
                         MessageTypeDefOf.NegativeEvent, false);
                 }
                 else if (p > claims)
                 {
-                    int extra = p - claims;
+                    int extra = (int)(p - claims);
                     foreach (ISlotGroupParent v in vaults)
                     {
                         if (extra <= 0) break;
