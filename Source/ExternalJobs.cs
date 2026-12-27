@@ -147,7 +147,8 @@ namespace PrivateProperty
             {
                 if (Find.TickManager.TicksGame - o.createdTick < GenDate.TicksPerHour) continue;
                 if (pawn.Map.mapPawns.FreeColonistsSpawned.Any(p => p != pawn && p.CurJob?.def.defName == Procurement && p.CurJob.count == o.id)) continue;
-                Pawn bestTrader = null; Thing best = null; int cheapest = int.MaxValue;
+                Pawn bestTrader = null; Thing best = null; float bestScore = 0f;
+                var demand = SupplierCompetition.Preference(o, pawn.Map);
                 foreach (Pawn visitor in visitors)
                 {
                     var trader = ExternalTradeAccess.TraderOf(visitor);
@@ -155,8 +156,12 @@ namespace PrivateProperty
                     foreach (Thing t in ExternalTradeAccess.Goods(trader).Where(t => t.def == o.def && ExternalTradeAccess.OrdinaryItem(t)))
                     {
                         int price = ExternalQuote.Unit(pawn, trader, t, true);
-                        if (price >= cheapest || ImportCount(pawn, o, t, price) == 0) continue;
-                        bestTrader = visitor; best = t; cheapest = price;
+                        int units = ImportCount(pawn, o, t, price);
+                        if (units <= 0) continue;
+                        float score = SupplierCompetition.Score(o, units, price, SupplierCompetition.ActualFit(demand, t),
+                            SupplierCompetition.Distance(o, visitor.Position), .15f);
+                        if (score <= bestScore) continue;
+                        bestTrader = visitor; best = t; bestScore = score;
                     }
                 }
                 if (best != null)

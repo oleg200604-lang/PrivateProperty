@@ -184,70 +184,109 @@ namespace PrivateProperty
             if (map == null || comp == null) return false;
             if (!o.internalTransfer && (GameComponent_Bank.Instance == null ||
                 BankUtility.PhysicalCount(ThingDefOf.Silver) < GameComponent_Bank.Instance.TotalClaims(ThingDefOf.Silver))) return false;
-            int maxUnits = o.internalTransfer ? o.Remaining : (int)Math.Min(o.Remaining, FreeBudget(comp, o.buyerPawn, o) / Math.Max(1, o.maxPerUnit));
-            if (maxUnits <= 0) return false;
+            long budget = o.internalTransfer ? long.MaxValue : FreeBudget(comp, o.buyerPawn, o);
+            if (budget <= 0 || o.Remaining <= 0) return false;
+            int Capacity(int price) => o.internalTransfer ? o.Remaining :
+                (int)Math.Min(o.Remaining, budget / Math.Max(1, price));
             var areas = OrderUtility.Enterprises().Where(a => a.map == map && (o.internalTransfer ? a.Owner == o.buyerPawn && a != OrderUtility.BuyerShopArea(o) : a.Owner != o.buyerPawn) && Enabled(a)).OrderBy(a => a.id).ToList();
-            // Existing offered stock is preferred to new production. No access to ordinary public/private stock.
-            int wholesale = o.internalTransfer ? 0 : Price(Value(o.def) * 0.80f);
-            if (wholesale <= o.maxPerUnit)
-                foreach (PropertyArea area in areas)
-                {
-                    int units = Math.Min(maxUnits, AvailableExport(comp, area, o));
-                    if (units > 0) { Accept(o, map, area, area.Owner, units, wholesale, true); return true; }
-                }
-            // Only workshops may buy inputs from retail stores; no endless retailer-to-retailer resale.
-            if (!o.internalTransfer && o.buyerAreaId >= 0)
-                foreach (var shop in StorageRoles.ShopStores(map).Where(s => s.IsOpen && s.Owner != o.buyerPawn).OrderBy(s => s.Key))
-                {
-                    long committed = comp.Orders.Where(x => Active(x) && x.status == OrderStatus.Accepted && x.sourceStoreKey == shop.Key &&
-                        x.def == o.def).Sum(x => (long)x.Remaining);
-                    var group = shop.Stock().Where(t => OrderUtility.AcceptsActual(o, t) && ShopUtility.UnitPrice(shop, t) <= o.maxPerUnit)
-                        .GroupBy(t => ShopUtility.UnitPrice(shop, t)).OrderBy(g => g.Key).FirstOrDefault();
-                    if (group == null) continue;
-                    int units = (int)Math.Min(maxUnits, Math.Max(0, group.Sum(t => (long)t.stackCount) - committed));
-                    if (units > 0) { Accept(o, map, shop.Shop, shop.Owner, units, group.Key, true, shop.Key); return true; }
-                }
-            // Natural extraction uses the same contract and physical export queue.
-            foreach (PropertyArea area in areas)
-                if (RawSupply.TryAccept(comp, o, area, maxUnits, wholesale)) return true;
-            // One managed production contract per workshop; never modify a player's bills.
-            if (!ProductionIngredients.Available) return false;
-            foreach (PropertyArea area in areas)
+            var demand = SupplierCompetition.Preference(o, map);
+            var quotes = new List<SupplierCompetition.Quote>();
+            var uncommitted = SupplierCompetition.Uncommitted(comp, map, o.def);
+            int wholesale = o.internalTransfer ? 0 : Price(Value(o.def) * .80f);
+
+            void AddStock(IEnumerable<Thing> stock, PropertyArea area, ShopStore shop)
             {
-                if (comp.Orders.Any(x => Active(x) && x.status == OrderStatus.Accepted && !x.stockOnly && x.Supplier() == area)) continue;
-                var export = OrderUtility.StoresIn(area, StorageRole.Export).FirstOrDefault(p => HasRoom(p, o.def));
-                if (export == null) continue; // explicit export opt-in; never convert input storage
-                foreach (Building_WorkTable bench in OrderUtility.BenchesIn(area).OrderBy(b => b.thingIDNumber))
+                foreach (var group in stock.Where(t => OrderUtility.AcceptsActual(o, t))
+                    .GroupBy(t => new { t.Stuff, quality = SupplierCompetition.Quality(t), condition = SupplierCompetition.Condition(t),
+                        price = o.internalTransfer ? 0 : shop == null ? SupplierCompetition.ExportPrice(t) : ShopUtility.UnitPrice(shop, t) }))
                 {
-                    if (bench.BillStack == null || bench.BillStack.AnyShouldDoNow) continue;
-                    foreach (RecipeDef recipe in (bench.def.AllRecipes ?? new List<RecipeDef>()).Where(r => r.AvailableNow &&
-                        r.products != null && r.products.Count == 1 && r.products[0].thingDef == o.def && r.products[0].count > 0)
-                        .OrderBy(r => r.workAmount).ThenBy(r => r.defName))
-                    {
-                        int per = recipe.products[0].count;
-                        int runs = Math.Min(MaxRuns, Mathf.CeilToInt(maxUnits / (float)per));
-                        var bill = recipe.MakeNewBill() as Bill_Production;
-                        if (bill == null || !PlanInputs(comp, o, area, recipe, bill, runs, out float cost)) continue;
-                        int units = Math.Min(maxUnits, runs * per);
-                        // Price protects both buyer's maximum and producer's cost including labor and surplus batch.
-                        int ask = Price(cost * OrderUtility.AcceptMargin / Math.Max(1, units));
-                        if (!o.internalTransfer && ask > o.maxPerUnit) continue;
-                        bill.repeatMode = BillRepeatModeDefOf.RepeatCount;
-                        bill.repeatCount = runs;
-                        bill.SetStoreMode(BillStoreModeDefOf.SpecificStockpile, export.GetSlotGroup());
-                        bill.ingredientSearchRadius = OrderUtility.IngredientRadius;
-                        export.GetStoreSettings()?.filter.SetAllow(o.def, true);
-                        o.supplierMapId = map.uniqueID;
-                        o.supplierAreaId = area.id;
-                        o.supplierPawn = area.Owner;
-                        o.billIds.Add(bill.GetUniqueLoadID());
-                        o.benchIds.Add(bench.thingIDNumber);
-                        bench.BillStack.AddBill(bill);
-                        Accept(o, map, area, area.Owner, units, o.internalTransfer ? 0 : Math.Max(ask, Math.Min(wholesale, o.maxPerUnit)), false);
-                        return true;
-                    }
+                    int price = group.Key.price;
+                    if (price > o.maxPerUnit) continue;
+                    var available = group.Where(t => !uncommitted.TryGetValue(t, out int left) || left > 0).ToList();
+                    if (available.Count == 0) continue;
+                    int units = (int)Math.Min(Capacity(price), available.Sum(t => (long)(uncommitted.TryGetValue(t, out int left) ? left : t.stackCount)));
+                    if (units <= 0) continue;
+                    Thing example = available.OrderBy(t => SupplierCompetition.Distance(o, t.Position)).ThenBy(t => t.thingIDNumber).First();
+                    quotes.Add(new SupplierCompetition.Quote {
+                        units = units, price = price, key = (shop?.Key ?? "W:" + area.id) + ":" + example.thingIDNumber,
+                        score = SupplierCompetition.Score(o, units, price, SupplierCompetition.ActualFit(demand, example), SupplierCompetition.Distance(o, example.Position), 0f),
+                        commit = () => { Accept(o, map, area, shop == null ? area.Owner : shop.Owner, units, price, true, shop?.Key);
+                            SupplierCompetition.Bind(o, example); return true; }
+                    });
                 }
             }
+
+            foreach (PropertyArea area in areas) AddStock(OrderUtility.ExportThings(area, o.def), area, null);
+            // Only workshops can buy retail inputs; no shop-to-shop resale loop.
+            if (!o.internalTransfer && o.buyerAreaId >= 0)
+                foreach (var shop in StorageRoles.ShopStores(map).Where(s => s.IsOpen && s.Owner != o.buyerPawn))
+                    AddStock(shop.Stock().Where(t => t.def == o.def), shop.Shop, shop);
+
+            int rawCapacity = Capacity(wholesale);
+            if (rawCapacity > 0 && wholesale <= o.maxPerUnit)
+                foreach (PropertyArea area in areas)
+                {
+                    int units = 0;
+                    if (!RawSupply.TryAccept(comp, o, area, rawCapacity, wholesale, count => units = count)) continue;
+                    float distance = SupplierCompetition.Distance(o, area.cells.First());
+                    quotes.Add(new SupplierCompetition.Quote {
+                        units = units, price = wholesale, key = "R:" + area.id,
+                        score = SupplierCompetition.Score(o, units, wholesale, 1f, distance, .65f),
+                        commit = () => RawSupply.TryAccept(comp, o, area, rawCapacity, wholesale)
+                    });
+                }
+
+            // Compare all feasible recipe quotes; the temporary bill is never installed until its quote wins.
+            if (ProductionIngredients.Available)
+                foreach (PropertyArea area in areas)
+                {
+                    if (comp.Orders.Any(x => Active(x) && x.status == OrderStatus.Accepted && !x.stockOnly && x.Supplier() == area)) continue;
+                    var export = OrderUtility.StoresIn(area, StorageRole.Export).FirstOrDefault(p => HasRoom(p, o.def));
+                    if (export == null) continue;
+                    foreach (Building_WorkTable bench in OrderUtility.BenchesIn(area).OrderBy(b => b.thingIDNumber))
+                    {
+                        if (bench.BillStack == null || bench.BillStack.AnyShouldDoNow) continue;
+                        foreach (RecipeDef recipe in (bench.def.AllRecipes ?? new List<RecipeDef>()).Where(r => r.AvailableNow &&
+                            r.products != null && r.products.Count == 1 && r.products[0].thingDef == o.def && r.products[0].count > 0))
+                        {
+                            int per = recipe.products[0].count;
+                            int runs = Math.Min(MaxRuns, Mathf.CeilToInt(o.Remaining / (float)per));
+                            // Try a bounded batch reduction if the full batch cannot be financed.
+                            for (; runs > 0; runs = runs == 1 ? 0 : Math.Max(1, runs / 2))
+                            {
+                                int units = Math.Min(o.Remaining, runs * per);
+                                var bill = recipe.MakeNewBill() as Bill_Production;
+                                if (bill == null || !PlanInputs(comp, o, area, recipe, bill, runs, out float cost)) continue;
+                                int ask = Price(cost * OrderUtility.AcceptMargin / Math.Max(1, units));
+                                int price = o.internalTransfer ? 0 : Math.Max(ask, Math.Min(wholesale, o.maxPerUnit));
+                                if (!o.internalTransfer && (price > o.maxPerUnit || Capacity(price) < units)) continue;
+                                float material = bill.ingredientFilter?.AllowedThingDefs
+                                    .Select(d => ConsumerPreferences.MaterialPreference(demand, o.def, d)).DefaultIfEmpty(1f).Max() ?? 1f;
+                                int chosenRuns = runs;
+                                quotes.Add(new SupplierCompetition.Quote {
+                                    units = units, price = price, key = "P:" + area.id + ":" + bench.thingIDNumber + ":" + recipe.defName,
+                                    score = SupplierCompetition.Score(o, units, price, material, SupplierCompetition.Distance(o, bench.Position),
+                                        .35f + Mathf.Min(2f, recipe.workAmount * chosenRuns / (float)GenDate.TicksPerDay)),
+                                    commit = () => {
+                                        bill.repeatMode = BillRepeatModeDefOf.RepeatCount;
+                                        bill.repeatCount = chosenRuns;
+                                        bill.SetStoreMode(BillStoreModeDefOf.SpecificStockpile, export.GetSlotGroup());
+                                        bill.ingredientSearchRadius = OrderUtility.IngredientRadius;
+                                        export.GetStoreSettings()?.filter.SetAllow(o.def, true);
+                                        Accept(o, map, area, area.Owner, units, price, false);
+                                        o.billIds.Add(bill.GetUniqueLoadID());
+                                        o.benchIds.Add(bench.thingIDNumber);
+                                        bench.BillStack.AddBill(bill);
+                                        return true;
+                                    }
+                                });
+                                break;
+                            }
+                        }
+                    }
+                }
+            foreach (var quote in quotes.OrderByDescending(q => q.score).ThenByDescending(q => q.units).ThenBy(q => q.price).ThenBy(q => q.key, StringComparer.Ordinal))
+                if (quote.commit()) return true;
             return false;
         }
         // Fail closed on an unknown vanilla conversion: estimates alone must not create production bills.

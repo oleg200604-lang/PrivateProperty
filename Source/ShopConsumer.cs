@@ -58,13 +58,13 @@ namespace PrivateProperty
             }
         }
 
-        internal static float FoodValue(Pawn pawn, Thing thing)
+        internal static float FoodValue(Pawn pawn, Thing thing, int units = 1, float missing = -1f)
         {
             if (pawn?.needs?.food == null || thing == null || !thing.def.IsNutritionGivingIngestible || thing.def.IsDrug ||
                 thing.def.ingestible == null || !FoodUtility.WillEat(pawn, thing)) return 0f;
-            float nutrition = Mathf.Max(0.01f, thing.GetStatValue(StatDefOf.Nutrition));
-            float need = (1f - pawn.needs.food.CurLevelPercentage) * pawn.needs.food.MaxLevel;
-            float satisfaction = Mathf.Clamp01(nutrition / Mathf.Max(0.05f, need));
+            float nutrition = Mathf.Max(0f, thing.GetStatValue(StatDefOf.Nutrition));
+            float need = missing >= 0f ? missing : MissingNutrition(pawn);
+            float satisfaction = Mathf.Clamp01(nutrition * Math.Max(0, units) / Mathf.Max(0.001f, need));
             float preference = Mathf.Clamp(1f + FoodMood(pawn, thing) * .05f, 0.05f, 2.5f);
             if (thing.def.ingestible.preferability >= FoodPreferability.MealFine) preference *= 1.15f;
             return satisfaction * preference;
@@ -77,7 +77,7 @@ namespace PrivateProperty
                 if (!shop.IsOpen || shop.Owner == pawn) continue;
                 foreach (Thing t in shop.Stock())
                 {
-                    if (ShopUtility.UnitPrice(shop, t) > budget) continue;
+                    if (ShopUtility.UnitPrice(shop, t) > budget || SupplierCompetition.RetailAvailable(shop, t) <= 0) continue;
                     yield return new KeyValuePair<ShopStore, Thing>(shop, t);
                 }
             }
@@ -105,9 +105,9 @@ namespace PrivateProperty
         internal static bool HasEnoughCarriedFood(Pawn pawn) => pawn?.needs?.food != null &&
             CarriedNutrition(pawn) >= MissingNutrition(pawn);
 
-        internal static int FoodUnitsNeeded(Pawn pawn, Thing food)
+        internal static int FoodUnitsNeeded(Pawn pawn, Thing food, float remaining = -1f)
         {
-            float missing = Mathf.Max(0f, MissingNutrition(pawn) - CarriedNutrition(pawn));
+            float missing = remaining >= 0f ? remaining : Mathf.Max(0f, MissingNutrition(pawn) - CarriedNutrition(pawn));
             return Mathf.Clamp(Mathf.CeilToInt(missing / Mathf.Max(.001f, food.GetStatValue(StatDefOf.Nutrition))),
                 1, Mathf.Max(1, food.def.stackLimit));
         }
@@ -164,7 +164,9 @@ namespace PrivateProperty
             // A vanilla desperate attempt to eat listed stock, or a search/hunt fallback, is NOT free food.
             Thing vanilla = original?.def == JobDefOf.Ingest ? original.targetA.Thing : null;
             bool free = IsFreeFood(pawn, vanilla);
-            float best = free ? ConsumerPreferences.Score(pawn, vanilla, 0, budget) * 1.05f : 0f;
+            float missing = Mathf.Max(.001f, MissingNutrition(pawn) - CarriedNutrition(pawn));
+            float best = free ? ConsumerPreferences.Score(pawn, vanilla, 0, budget, units: Math.Min(vanilla.stackCount,
+                FoodUnitsNeeded(pawn, vanilla, missing)), missing: missing) * 1.05f : 0f;
             Thing selected = null;
             int count = 0, listed = 0, edible = 0, affordable = 0, reachable = 0;
             foreach (ShopStore shop in StorageRoles.ShopStores(pawn.Map))
@@ -179,12 +181,12 @@ namespace PrivateProperty
                     int price = ShopUtility.UnitPrice(shop, t);
                     if (price > budget) continue;
                     int needed = FoodUnitsNeeded(pawn, t);
-                    int units = Mathf.Min(needed, t.stackCount, budget / price);
+                    int units = Mathf.Min(needed, SupplierCompetition.RetailAvailable(shop, t), budget / price);
                     if (units < 1 || ShopUtility.PurchaseProblem(pawn, shop, t, units) != null) continue;
                     affordable++;
                     if (!ShopUtility.CanVisitOffer(pawn, shop, t, units)) continue;
                     reachable++;
-                    float utility = ConsumerPreferences.Score(pawn, t, price, budget, shop);
+                    float utility = ConsumerPreferences.Score(pawn, t, price, budget, shop, units, missing);
                     if (utility <= best) continue;
                     best = utility; selected = t; count = units;
                 }
@@ -196,11 +198,11 @@ namespace PrivateProperty
             {
                 Thing t = offer.item;
                 if (FoodValue(pawn, t) <= 0f || offer.price > externalBudget) continue;
-                float utility = ConsumerPreferences.Score(pawn, t, offer.price, budget);
-                if (utility <= best) continue;
                 int needed = FoodUnitsNeeded(pawn, t);
                 int units = (int)Math.Min(Math.Min(needed, t.stackCount), externalBudget / offer.price);
                 if (units <= 0) continue;
+                float utility = ConsumerPreferences.Score(pawn, t, offer.price, budget, units: units, missing: missing);
+                if (utility <= best) continue;
                 best = utility; selected = t; visitor = offer.trader; count = units;
             }
             if (selected == null)

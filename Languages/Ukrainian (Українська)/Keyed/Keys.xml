@@ -252,4 +252,6 @@
   <PP_SilverShort>ср.</PP_SilverShort>
   <PP_BankAvailableFunds>Доступно: {0}</PP_BankAvailableFunds>
   <PP_BankFundsHint>Загальний баланс / вільний залишок</PP_BankFundsHint>
+  <PP_NutritionSummary>Поживність: потреба {0} · покрито {1} (за плату {2}) · дефіцит {3} (платоспроможний {4})</PP_NutritionSummary>
+  <PP_NutritionSummaryTip>Поточна потреба після їжі в інвентарі. Покриття наявною безкоштовною або платною їжею; платне покриття та платоспроможний дефіцит — оцінка, а не фактичні продажі. Рядки товарів у фізичних одиницях.</PP_NutritionSummaryTip>
 </LanguageData>
