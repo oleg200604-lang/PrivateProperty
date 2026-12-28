@@ -83,7 +83,7 @@ namespace PrivateProperty
         public float AutoMultiplier(ThingDef def)
         {
             return Entry != null && Entry.autoPrices.TryGetValue(def, out float value)
-                ? Mathf.Clamp(value, 0.65f, 1.60f) : 1.15f;
+                ? Mathf.Clamp(value, 0.65f, 1.60f) : Mathf.Clamp(1.15f * EconomicBehavior.Factor(Owner, EconomicFactor.SellPrice), 0.65f, 1.60f);
         }
         public void RecordSale(ThingDef def, int silver, int qty)
         {
@@ -116,7 +116,7 @@ namespace PrivateProperty
                     float value = AutoMultiplier(def);
                     if (sold > 0) value *= 1f + 0.08f * sold / Mathf.Max(1f, (float)sold + have);
                     else if (have > 0) value *= 0.94f;
-                    else value = Mathf.Lerp(value, 1.15f, 0.10f);
+                    else value = Mathf.Lerp(value, Mathf.Clamp(1.15f * EconomicBehavior.Factor(Owner, EconomicFactor.SellPrice), 0.65f, 1.60f), 0.10f);
                     value = Mathf.Clamp(value, 0.65f, 1.60f);
                     if (have == 0 && sold == 0 && Mathf.Abs(value - 1.15f) < 0.01f) e.autoPrices.Remove(def);
                     else e.autoPrices[def] = value;
