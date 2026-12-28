@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using RimWorld;
+using UnityEngine;
 using Verse;
 
 namespace PrivateProperty
@@ -208,4 +209,43 @@ namespace PrivateProperty
             AssetOwnership.SetOwner(t, owner);
         }
     }
+    // Architect command opens the existing list directly, without selecting a random map cell.
+    public sealed class Designator_PropertyList : Designator_PropertyBase
+    {
+        public Designator_PropertyList()
+        {
+            defaultLabel = "PP_PropertyListCommand".Translate();
+            defaultDesc = "PP_PropertyListCommandDesc".Translate();
+        }
+        public override void ProcessInput(Event ev)
+        {
+            Find.DesignatorManager.Deselect();
+            if (Find.CurrentMap != null && !Find.WindowStack.IsOpen<Window_PropertyList>())
+                Find.WindowStack.Add(new Window_PropertyList());
+        }
+        public override AcceptanceReport CanDesignateCell(IntVec3 c) => false;
+        public override void DesignateSingleCell(IntVec3 c) { }
+    }
+
+    // Use existing storage role checks and shop/bank windows; no new storage definitions.
+    public sealed class Designator_StorageSettings : Designator_PropertyBase
+    {
+        public Designator_StorageSettings()
+        {
+            defaultLabel = "PP_StorageSettings".Translate();
+            defaultDesc = "PP_StorageSettingsDesc".Translate();
+        }
+        private static ISlotGroupParent StoreAt(IntVec3 c)
+        {
+            Map map = Find.CurrentMap;
+            return map != null && c.InBounds(map) ? c.GetSlotGroup(map)?.parent : null;
+        }
+        public override AcceptanceReport CanDesignateCell(IntVec3 c) => StorageRoles.IsAlive(StoreAt(c));
+        public override void DesignateSingleCell(IntVec3 c)
+        {
+            var store = StoreAt(c);
+            if (StorageRoles.IsAlive(store)) StorageRoles.OpenSettings(store);
+        }
+    }
+
 }

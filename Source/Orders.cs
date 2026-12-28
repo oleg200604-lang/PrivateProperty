@@ -628,6 +628,7 @@ namespace PrivateProperty
                 ? BankUtility.PhysicalCount(ThingDefOf.Silver) >= bank.TotalClaims(ThingDefOf.Silver) &&
                     bank.TryPaySale(o.buyerPawn, seller, total, o)
                 : seller != null && bank.TryTransferColonyToPawn(seller, total, o);
+            if (ok) GameComponent_Market.Instance?.ObserveWholesaleCash(pawn.Map, o, total);
 
             if (!ok)
             {

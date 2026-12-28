@@ -204,6 +204,7 @@ namespace PrivateProperty
                 if (!OnDuty(c.pawn)) continue;
                 if (bank.TryTransfer(owner, c.pawn, ThingDefOf.Silver, c.wagePerHour))
                 {
+                    GameComponent_Market.Instance?.ObservePrivateWage(area, c.wagePerHour);
                     c.unpaidHours = 0;
                     continue;
                 }
@@ -260,7 +261,7 @@ namespace PrivateProperty
             if (bank == null || labor == null) return false;
 
             int offer = labor.OfferFor(area);
-            if (bank.Balance(owner, ThingDefOf.Silver) < offer * 16) return false; // не потягне навіть пару змін
+            if (TransactionBudget.Available(owner) < offer * 16) return false; // не потягне навіть пару змін
 
             List<Pawn> candidates = area.map.mapPawns.FreeColonistsSpawned.Where(p => IsCandidate(p, area)).ToList();
             if (candidates.Count == 0) return false;

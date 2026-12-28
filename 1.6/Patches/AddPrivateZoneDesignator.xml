@@ -1,13 +1,3 @@
 <?xml version="1.0" encoding="utf-8"?>
-<Patch>
-  <Operation Class="PatchOperationAdd">
-    <xpath>/Defs/DesignationCategoryDef[defName="Zone"]/specialDesignatorClasses</xpath>
-    <value>
-      <li>PrivateProperty.Designator_PaintProperty</li>
-      <li>PrivateProperty.Designator_ErasePropertyCells</li>
-      <li>PrivateProperty.Designator_ManageProperty</li>
-      <li>PrivateProperty.Designator_ManageAsset</li>
-      <li>PrivateProperty.Designator_ColonyOrders</li>
-    </value>
-  </Operation>
-</Patch>
+<!-- v31: moved to PP_Property category. Overwrite old Zone patch. -->
+<Patch/>

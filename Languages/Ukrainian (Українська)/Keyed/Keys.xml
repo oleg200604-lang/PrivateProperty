@@ -254,4 +254,25 @@
   <PP_BankFundsHint>Загальний баланс / вільний залишок</PP_BankFundsHint>
   <PP_NutritionSummary>Поживність: потреба {0} · покрито {1} (за плату {2}) · дефіцит {3} (платоспроможний {4})</PP_NutritionSummary>
   <PP_NutritionSummaryTip>Поточна потреба після їжі в інвентарі. Покриття наявною безкоштовною або платною їжею; платне покриття та платоспроможний дефіцит — оцінка, а не фактичні продажі. Рядки товарів у фізичних одиницях.</PP_NutritionSummaryTip>
+  <PP_StorageSettings>Ролі складів</PP_StorageSettings>
+  <PP_StorageSettingsDesc>Виберіть склад чи полицю для зміни ролі або налаштувань магазину чи банку.</PP_StorageSettingsDesc>
+  <PP_PropertyListCommand>Список власності</PP_PropertyListCommand>
+  <PP_PropertyListCommandDesc>Відкрити список усієї власності, пошук, редагування меж і підсвітку.</PP_PropertyListCommandDesc>
+  <PP_FinanceTitle>Фінанси</PP_FinanceTitle>
+  <PP_FinancePeriod>{0} днів</PP_FinancePeriod>
+  <PP_FinancePeriodActive>Період: {0} днів (включно із сьогодні)</PP_FinancePeriodActive>
+  <PP_FinanceBank>Банк (усі карти): скарбниця {0} / вільно {1} · приватні рахунки {2} · резерв {3}</PP_FinanceBank>
+  <PP_FinanceTrade>Оборот на карті: роздріб {0} · опт {1} · імпорт {2} · експорт {3}</PP_FinanceTrade>
+  <PP_FinanceWages>Виплачено зарплати: приватні {0} · громадські {1} · неоплачені громадські години {2}</PP_FinanceWages>
+  <PP_PublicPayroll>Оплата громадської праці (усі колонії)</PP_PublicPayroll>
+  <PP_PublicWageRate>За годину: {0}</PP_PublicWageRate>
+  <PP_PublicReserve>Резерв скарбниці: {0}</PP_PublicReserve>
+  <PP_PublicPayrollTip>Добровільно. Оплата спостережуваної громадської роботи з вільних коштів скарбниці зі збереженням резерву. Не оплачує приватних працівників чи невідомі роботи. Неоплачені години не стають боргом.</PP_PublicPayrollTip>
+  <PP_FinanceHint>Фактичний грошовий потік, не бухгалтерський прибуток; днів із записами: {0}. Закупівлі та зарплати — витрати; вартість непроданих запасів і передачі майна не враховано.</PP_FinanceHint>
+  <PP_FinanceRevenue>Виручка</PP_FinanceRevenue>
+  <PP_FinancePurchases>Закупівлі</PP_FinancePurchases>
+  <PP_FinanceWageCost>Зарплати</PP_FinanceWageCost>
+  <PP_FinanceNet>Чистий потік</PP_FinanceNet>
+  <PP_FinanceDetails>Роздріб {0}, опт {1}, експорт {2}; місцеві закупівлі {3}, імпорт {4}.</PP_FinanceDetails>
+  <PP_FinanceEmpty>На цій карті немає підприємств чи записаної активності.</PP_FinanceEmpty>
 </LanguageData>
