@@ -50,7 +50,7 @@ namespace PrivateProperty
             if (p.map == null || p.map != Find.CurrentMap ||
                 MapComponent_Properties.Of(p.map)?.properties.Contains(p) != true) { Close(); return; }
             float w = inRect.width - 18f;
-            float contentHeight = 760f + 26f * Math.Max(1, p.Employees.Count);
+            float contentHeight = 850f + 48f * Math.Max(1, p.Employees.Count);
             Widgets.BeginScrollView(inRect, ref scroll, new Rect(0f, 0f, w, contentHeight));
             float y = 0f;
 
@@ -108,6 +108,15 @@ namespace PrivateProperty
             // --- працівники (роботодавець сам вирішує, скільки платити за годину й скільки людей тримати) ---
             Widgets.Label(new Rect(0f, y, w, 24f), "<b>" + "PP_Employees".Translate() + "</b>");
             y += 24f;
+            Widgets.Label(new Rect(0f, y, w, 24f), "PP_EmployerRating".Translate(EmploymentRelations.EmployerRating(p).ToString("0")));
+            y += 26f;
+            var shops = StorageRoles.StoresWithRole(p.map, StorageRole.Shop).Select(s => new ShopStore(s)).Where(s => s.Shop == p).ToList();
+            if (shops.Count > 0)
+            {
+                float rating = shops.Average(s => GameComponent_Reputation.Instance?.CustomerRating(s) ?? 50f);
+                Widgets.Label(new Rect(0f, y, w, 24f), "PP_CustomerRating".Translate(rating.ToString("0")));
+                y += 26f;
+            }
             if (p.Employees.Count == 0)
             {
                 Widgets.Label(new Rect(0f, y, w, 24f), "PP_NoEmployees".Translate());
@@ -119,7 +128,9 @@ namespace PrivateProperty
                     (contract.pawn.LabelShortCap + " — " + "PP_WagePerHour".Translate(contract.wagePerHour).ToString()).Truncate(w - 110f));
                 if (Widgets.ButtonText(new Rect(w - 105f, y, 105f, 24f), "PP_Fire".Translate()))
                     EmploymentUtility.Fire(p, contract, "PP_EmployeeFiredIdle");
-                y += 26f;
+                y += 24f;
+                Widgets.Label(new Rect(0f, y, w, 22f), "PP_EmployeeLoyalty".Translate(contract.loyalty.ToString("+0;-0;0")));
+                y += 24f;
             }
             Widgets.CheckboxLabeled(new Rect(0f, y, w, 24f), "PP_AutoHire".Translate(), ref p.autoHire);
             y += 26f;
