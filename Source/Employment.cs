@@ -61,7 +61,7 @@ namespace PrivateProperty
             GameComponent_Bank bank = GameComponent_Bank.Instance;
             int balance = bank != null && area.Owner != null ? bank.Balance(area.Owner, ThingDefOf.Silver) : 0;
             float factor = 1f + Mathf.Min(0.4f, balance / 10000f);
-            return Mathf.Max(1, Mathf.RoundToInt(marketWage * factor));
+            return Mathf.Max(1, Mathf.RoundToInt(marketWage * factor * Mathf.Clamp(EconomicBehavior.Factor(area.Owner, EconomicFactor.Wage), .5f, 2f)));
         }
 
         public override void ExposeData()
@@ -261,7 +261,7 @@ namespace PrivateProperty
             if (bank == null || labor == null) return false;
 
             int offer = labor.OfferFor(area);
-            if (TransactionBudget.Available(owner) < offer * 16) return false; // не потягне навіть пару змін
+            if (TransactionBudget.Available(owner) < offer * 16L * Mathf.Clamp(EconomicBehavior.Factor(owner, EconomicFactor.Reserve), .5f, 3f)) return false; // не потягне навіть пару змін
 
             List<Pawn> candidates = area.map.mapPawns.FreeColonistsSpawned.Where(p => IsCandidate(p, area)).ToList();
             if (candidates.Count == 0) return false;
