@@ -4,7 +4,7 @@ using Verse;
 
 namespace PrivateProperty
 {
-    public enum EconomicFactor { SellPrice, Wage, PriceSensitivity, ShopAppeal, Distance, DrugDemand, Quality, Luxury, Reserve, Investment, Risk, Social, Clothing, Implant, FoodQuality }
+    public enum EconomicFactor { SellPrice, Wage, PriceSensitivity, ShopAppeal, Distance, DrugDemand, Quality, Luxury, Reserve, Investment, Risk, Social, Clothing, Implant, FoodQuality, WageSensitivity, EmployerLoyalty, CustomerLoyalty, ReputationImportance, WorkplaceBeauty, WorkplaceComfort, SocialSensitivity, JobChangeDesire, Generosity, Forgiveness }
     public class EconomicBehaviorDef : Def
     {
         public string traitName;
