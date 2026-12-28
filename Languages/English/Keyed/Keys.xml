@@ -275,4 +275,18 @@
   <PP_FinanceNet>Net flow</PP_FinanceNet>
   <PP_FinanceDetails>Retail {0}, wholesale {1}, exports {2}; local purchases {3}, imports {4}.</PP_FinanceDetails>
   <PP_FinanceEmpty>No businesses or recorded activity on this map.</PP_FinanceEmpty>
+  <PP_DiagnosticsTitle>Diagnostics</PP_DiagnosticsTitle>
+  <PP_DiagnosticsScope>Map {0}; game tick {1}</PP_DiagnosticsScope>
+  <PP_DiagnosticsBank>Global bank: {0} vaults; {1} physical silver / {2} claims; {3}.</PP_DiagnosticsBank>
+  <PP_DiagnosticsOK>OK</PP_DiagnosticsOK>
+  <PP_DiagnosticsCheck>CHECK</PP_DiagnosticsCheck>
+  <PP_DiagnosticsCounts>Map: {0} colonists, {1} properties, {2} shops; {3} active orders globally.</PP_DiagnosticsCounts>
+  <PP_DiagnosticsNoSample>No hourly demand sample since loading.</PP_DiagnosticsNoSample>
+  <PP_DiagnosticsSample>Last map demand sample: tick {0}, {1} ms; {2}.</PP_DiagnosticsSample>
+  <PP_DiagnosticsProcurement>Procurement error: {0}</PP_DiagnosticsProcurement>
+  <PP_DiagnosticsHooks>Registered Harmony hooks (not a runtime guarantee):</PP_DiagnosticsHooks>
+  <PP_DiagnosticsInspectionFailed>Cannot inspect hooks: {0}</PP_DiagnosticsInspectionFailed>
+  <PP_DiagnosticsHint>Read-only status. CHECK means investigate; registered patches can still conflict with other mods.</PP_DiagnosticsHint>
+  <PP_DiagnosticsRefresh>Refresh</PP_DiagnosticsRefresh>
+  <PP_DiagnosticsCopy>Copy report</PP_DiagnosticsCopy>
 </LanguageData>

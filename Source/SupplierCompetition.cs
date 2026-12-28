@@ -84,6 +84,35 @@ namespace PrivateProperty
             return Uncommitted(comp, shop.Map, item.def).TryGetValue(item, out int left) ? left : item.stackCount;
         }
 
+        // A short-lived read-only snapshot for an uninterrupted analysis pass.
+        // Never pass this to a checkout, delivery, reservation or payment.
+        internal sealed class RetailSample
+        {
+            private readonly Map map;
+            private readonly GameComponent_Orders comp;
+            private readonly HashSet<(string key, ThingDef def)> committed;
+            private readonly Dictionary<ThingDef, Dictionary<Thing, int>> byDef =
+                new Dictionary<ThingDef, Dictionary<Thing, int>>();
+            internal RetailSample(Map map)
+            {
+                this.map = map;
+                comp = GameComponent_Orders.Instance;
+                committed = new HashSet<(string, ThingDef)>();
+                if (comp != null)
+                    foreach (var o in comp.Orders)
+                        if (AutoProduction.Active(o) && o.status == OrderStatus.Accepted &&
+                            o.sourceStoreKey != null && o.supplierMapId == map.uniqueID && o.def != null)
+                            committed.Add((o.sourceStoreKey, o.def));
+            }
+            internal int Available(ShopStore shop, Thing item)
+            {
+                if (!committed.Contains((shop.Key, item.def))) return item.stackCount;
+                if (!byDef.TryGetValue(item.def, out var left))
+                    byDef[item.def] = left = Uncommitted(comp, map, item.def);
+                return left.TryGetValue(item, out int n) ? n : item.stackCount;
+            }
+        }
+
         // Mirror the same FIFO allocation as OrderUtility.Reallocate; no second reservation system.
         internal static Dictionary<Thing, int> Uncommitted(GameComponent_Orders comp, Map map, ThingDef def)
         {

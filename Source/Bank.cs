@@ -51,9 +51,13 @@ namespace PrivateProperty
         {
             if (!AssetOwnership.ValidOwner(buyer) || amount <= 0 || buyer == seller ||
                 TransactionBudget.Available(buyer, order, emergencyFood) < amount) return false;
-            return seller == null ? colonySilver <= int.MaxValue - amount :
-                AssetOwnership.ValidOwner(seller) && Balance(seller, ThingDefOf.Silver) <= int.MaxValue - amount;
+            return CanReceiveSale(seller, amount);
         }
+
+        // Shared recipient check; forecasting supplies its own already-decremented hypothetical budget.
+        internal bool CanReceiveSale(Pawn seller, int amount) => amount > 0 &&
+            (seller == null ? colonySilver <= int.MaxValue - amount :
+                AssetOwnership.ValidOwner(seller) && Balance(seller, ThingDefOf.Silver) <= int.MaxValue - amount);
 
         // All changes occur synchronously on the game thread, and the total claims do not change.
         public bool TryPaySale(Pawn buyer, Pawn seller, int amount, ProductionOrder order = null, bool emergencyFood = false)
