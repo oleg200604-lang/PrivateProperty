@@ -34,13 +34,29 @@ namespace PrivateProperty
             return c.wagePerHour / Mathf.Max(.1f, market * Mathf.Clamp(EconomicBehavior.Factor(c.pawn, EconomicFactor.WageSensitivity), .5f, 2f));
         }
 
-        public static void Observe(Contract c, bool paid)
+        public static void Observe(PropertyArea area, Contract c, bool paid)
         {
             float target = paid ? Mathf.Clamp((WageRatio(c) - 1f) * 100f, -100f, 100f) : -100f;
+            if (paid) target = Mathf.Clamp(target + WorkplaceExperience(area, c.pawn), -100f, 100f);
             float factor = Mathf.Clamp(EconomicBehavior.Factor(c.pawn, EconomicFactor.EmployerLoyalty), .25f, 2f);
             float speed = paid ? .04f * (target >= c.loyalty ? factor : 1f / factor) : .12f;
             c.loyalty = Mathf.Clamp(Mathf.Lerp(c.loyalty, target, speed), -100f, 100f);
             c.observedHours++;
+        }
+
+        private static float WorkplaceExperience(PropertyArea area, Pawn pawn)
+        {
+            if (area?.map == null || pawn?.Map != area.map || !area.cells.Contains(pawn.Position)) return 0f;
+            Room room = pawn.Position.GetRoom(area.map);
+            if (room == null || !room.ProperRoom || room.PsychologicallyOutdoors) return 0f;
+            var beauty = DefDatabase<RoomStatDef>.GetNamedSilentFail("Beauty");
+            var clean = DefDatabase<RoomStatDef>.GetNamedSilentFail("Cleanliness");
+            float b = beauty == null ? 0f : room.GetStat(beauty);
+            float c = clean == null ? 0f : room.GetStat(clean);
+            if (float.IsNaN(b) || float.IsInfinity(b)) b = 0f;
+            if (float.IsNaN(c) || float.IsInfinity(c)) c = 0f;
+            return Mathf.Clamp(b * 2f * EconomicBehavior.Factor(pawn, EconomicFactor.WorkplaceBeauty), -15f, 15f) +
+                Mathf.Clamp(c * 10f * EconomicBehavior.Factor(pawn, EconomicFactor.WorkplaceComfort), -15f, 5f);
         }
 
         public static bool WantsQuit(Contract c)
