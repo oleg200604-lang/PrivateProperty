@@ -210,12 +210,12 @@ namespace PrivateProperty
                 {
                     GameComponent_Market.Instance?.ObservePrivateWage(area, c.wagePerHour);
                     c.unpaidHours = 0;
-                    EmploymentRelations.Observe(c, true);
+                    EmploymentRelations.Observe(area, c, true);
                     if (EmploymentRelations.WantsQuit(c)) { Fire(area, c, "PP_EmployeeQuitLowWage"); changed = true; }
                     continue;
                 }
                 c.unpaidHours++;
-                EmploymentRelations.Observe(c, false);
+                EmploymentRelations.Observe(area, c, false);
                 if (c.unpaidHours >= QuitAfterUnpaidHours)
                 {
                     Fire(area, c, "PP_EmployeeFiredUnpaid");
