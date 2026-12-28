@@ -329,6 +329,7 @@ namespace PrivateProperty
             IntVec3 source = stack.Position;
             Map map = stack.Map;
             ThingDef def = stack.def;
+            float referencePrice = Mathf.Max(1f, stack.MarketValue * (GameComponent_Market.Instance?.IndexOf(def) ?? 1f));
             Thing part = stack.SplitOff(qty);
             if (part == null || part.Destroyed) return false;
             if (part.Spawned) part.DeSpawn();
@@ -352,6 +353,7 @@ namespace PrivateProperty
             }
             purchased = part;
             counter.RecordSale(def, total, qty);
+            GameComponent_Reputation.Instance?.Observe(buyer, counter, unit / referencePrice);
             GameComponent_Market.Instance?.RecordSale(def, qty);
             GameComponent_Market.Instance?.ObserveRetail(map, counter.Key, def, qty, total);
             if (announce)
