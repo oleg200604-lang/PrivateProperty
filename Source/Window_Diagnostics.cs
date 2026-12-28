@@ -1,0 +1,102 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using HarmonyLib;
+using RimWorld;
+using UnityEngine;
+using Verse;
+
+namespace PrivateProperty
+{
+    public partial class GameComponent_Market
+    {
+        internal sealed class SampleStatus
+        {
+            public int tick;
+            public double milliseconds;
+            public string error;
+        }
+        // Per-game, nonpersistent observation. Never used by market decisions.
+        private readonly Dictionary<int, SampleStatus> sampleStatus = new Dictionary<int, SampleStatus>();
+        internal string ProcurementError { get; private set; }
+        internal SampleStatus StatusFor(Map map) =>
+            map != null && sampleStatus.TryGetValue(map.uniqueID, out var status) ? status : null;
+        private void RecordSample(Map map, int tick, double milliseconds, string error)
+        {
+            sampleStatus[map.uniqueID] = new SampleStatus { tick = tick, milliseconds = milliseconds, error = error };
+        }
+    }
+
+    // Read-only snapshot for test reports. A registered hook is not proof of correct runtime behavior.
+    internal sealed class Window_Diagnostics : Window
+    {
+        private readonly Map map;
+        private Vector2 scroll;
+        private string report;
+        public Window_Diagnostics(Map map)
+        {
+            this.map = map;
+            doCloseX = true; draggable = true;
+            Refresh();
+        }
+        public override Vector2 InitialSize => new Vector2(700f, 550f);
+        private void Refresh()
+        {
+            var lines = new List<string>();
+            var bank = GameComponent_Bank.Instance;
+            var market = GameComponent_Market.Instance;
+            var sample = market?.StatusFor(map);
+            lines.Add("PP_DiagnosticsScope".Translate(map?.uniqueID ?? -1, Find.TickManager.TicksGame));
+            lines.Add("PP_DiagnosticsBank".Translate(BankUtility.AllVaults().Count,
+                BankUtility.PhysicalCount(ThingDefOf.Silver), bank?.TotalClaims(ThingDefOf.Silver) ?? 0L,
+                (BankUtility.Backed(ThingDefOf.Silver) ? "PP_DiagnosticsOK" : "PP_DiagnosticsCheck").Translate()));
+            lines.Add("PP_DiagnosticsCounts".Translate(map == null ? 0 : map.mapPawns.FreeColonists.Count(),
+                MapComponent_Properties.Of(map)?.properties.Count ?? 0,
+                StorageRoles.ShopStores(map).Count, GameComponent_Orders.Instance?.Orders.Count(AutoProduction.Active) ?? 0));
+            lines.Add(sample == null ? "PP_DiagnosticsNoSample".Translate().ToString() :
+                "PP_DiagnosticsSample".Translate(sample.tick, sample.milliseconds.ToString("0.0"),
+                    sample.error ?? "PP_DiagnosticsOK".Translate().ToString()).ToString());
+            if (market?.ProcurementError != null) lines.Add("PP_DiagnosticsProcurement".Translate(market.ProcurementError));
+            lines.Add("");
+            lines.Add("PP_DiagnosticsHooks".Translate());
+            Type[] expected = {
+                typeof(Patch_IsForbidden_Thing), typeof(Patch_InAllowedArea), typeof(Patch_IsGoodStoreCell),
+                typeof(Patch_DoorPawnCanOpen), typeof(Patch_AssetSplit), typeof(Patch_AssetCanStack),
+                typeof(Patch_AssetAbsorb), typeof(Patch_AssetSpawn), typeof(Patch_AssetDespawn), typeof(Patch_AssetRecipe),
+                typeof(Patch_GetFood_PreferShop), typeof(Patch_OptimizeApparel_Shopping), typeof(Patch_JobGiver_Work_PreferEmployer),
+                typeof(Patch_Demand_Ingested), typeof(Patch_Demand_RecipeConsumption), typeof(Patch_Demand_Construction)
+            };
+            try
+            {
+                var installed = new HashSet<Type>();
+                foreach (var original in Harmony.GetAllPatchedMethods())
+                {
+                    var patches = Harmony.GetPatchInfo(original);
+                    if (patches == null) continue;
+                    foreach (var patch in patches.Prefixes.Concat(patches.Postfixes).Concat(patches.Transpilers))
+                        if (patch.owner == "you.privateproperty" && patch.PatchMethod?.DeclaringType != null)
+                            installed.Add(patch.PatchMethod.DeclaringType);
+                }
+                foreach (Type t in expected)
+                    lines.Add((installed.Contains(t) ? "PP_DiagnosticsOK" : "PP_DiagnosticsCheck").Translate() + "  " + t.Name);
+            }
+            catch (Exception e) { lines.Add("PP_DiagnosticsInspectionFailed".Translate(e.GetBaseException().Message)); }
+            report = string.Join("\n", lines);
+        }
+        public override void DoWindowContents(Rect r)
+        {
+            Text.Font = GameFont.Medium;
+            Widgets.Label(new Rect(0,0,r.width-40,34), "PP_DiagnosticsTitle".Translate());
+            Text.Font = GameFont.Small;
+            Widgets.Label(new Rect(0,40,r.width,44), "PP_DiagnosticsHint".Translate());
+            if (Widgets.ButtonText(new Rect(0,88,150,30), "PP_DiagnosticsRefresh".Translate())) Refresh();
+            if (Widgets.ButtonText(new Rect(158,88,170,30), "PP_DiagnosticsCopy".Translate())) GUIUtility.systemCopyBuffer = report;
+            Rect outer = new Rect(0,126,r.width,r.height-126);
+            float width = outer.width - 22;
+            float height = Mathf.Max(outer.height, Text.CalcHeight(report, width) + 10);
+            Widgets.BeginScrollView(outer, ref scroll, new Rect(0,0,width,height));
+            Widgets.Label(new Rect(0,0,width,height), report);
+            Widgets.EndScrollView();
+        }
+    }
+}

@@ -42,7 +42,8 @@ namespace PrivateProperty
                 ("PP_OrdersTitle", () => Find.WindowStack.Add(new Window_Orders(null))),
                 ("PP_ExternalTitle", () => Find.WindowStack.Add(new Window_ExternalMarket(map))),
                 ("PP_BankOpen", () => OpenBank(map)),
-                ("PP_FinanceTitle", () => { if (!Find.WindowStack.IsOpen<Window_Finances>()) Find.WindowStack.Add(new Window_Finances(map)); })
+                ("PP_FinanceTitle", () => { if (!Find.WindowStack.IsOpen<Window_Finances>()) Find.WindowStack.Add(new Window_Finances(map)); }),
+                ("PP_DiagnosticsTitle", () => { if (!Find.WindowStack.IsOpen<Window_Diagnostics>()) Find.WindowStack.Add(new Window_Diagnostics(map)); })
             };
             float buttonW = (rect.width-4*(buttons.Length-1))/buttons.Length;
             for(int i=0;i<buttons.Length;i++)

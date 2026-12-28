@@ -138,11 +138,20 @@ namespace PrivateProperty
         {
             var result = new List<Thing>();
             if (!IsOpen) return result;
+            // One synchronous scan: validate the whole plot once, then inspect the items.
+            // Lists() remains the live authority for every transaction.
             Map map = Map;
+            Pawn owner = Owner;
+            StorageSettings settings = parent.GetStoreSettings();
+            var seen = new HashSet<Thing>();
             foreach (IntVec3 c in parent.GetSlotGroup().CellsList)
                 foreach (Thing t in map.thingGrid.ThingsListAt(c))
-                    if (Lists(t)) result.Add(t);
-            return result.Distinct().ToList();
+                    if (t.Spawned && t.Map == map && t.def.category == ThingCategory.Item &&
+                        !t.IsForbidden(Faction.OfPlayer) && AssetOwnership.OwnerOf(t) == owner &&
+                        t.Position.GetSlotGroup(map)?.parent == parent &&
+                        (settings == null || settings.AllowedToAccept(t)) && seen.Add(t))
+                        result.Add(t);
+            return result;
         }
     }
 

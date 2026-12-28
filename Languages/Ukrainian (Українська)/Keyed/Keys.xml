@@ -275,4 +275,18 @@
   <PP_FinanceNet>Чистий потік</PP_FinanceNet>
   <PP_FinanceDetails>Роздріб {0}, опт {1}, експорт {2}; місцеві закупівлі {3}, імпорт {4}.</PP_FinanceDetails>
   <PP_FinanceEmpty>На цій карті немає підприємств чи записаної активності.</PP_FinanceEmpty>
+  <PP_DiagnosticsTitle>Діагностика</PP_DiagnosticsTitle>
+  <PP_DiagnosticsScope>Карта {0}; ігровий тік {1}</PP_DiagnosticsScope>
+  <PP_DiagnosticsBank>Банк: {0} сховищ; {1} фізичного срібла / {2} вимог; {3}.</PP_DiagnosticsBank>
+  <PP_DiagnosticsOK>ОК</PP_DiagnosticsOK>
+  <PP_DiagnosticsCheck>ПЕРЕВІРИТИ</PP_DiagnosticsCheck>
+  <PP_DiagnosticsCounts>Карта: {0} колоністів, {1} власностей, {2} магазинів; {3} активних замовлень у світі.</PP_DiagnosticsCounts>
+  <PP_DiagnosticsNoSample>Після завантаження ще не було погодинного розрахунку попиту.</PP_DiagnosticsNoSample>
+  <PP_DiagnosticsSample>Останній розрахунок попиту: тік {0}, {1} мс; {2}.</PP_DiagnosticsSample>
+  <PP_DiagnosticsProcurement>Помилка закупівель: {0}</PP_DiagnosticsProcurement>
+  <PP_DiagnosticsHooks>Зареєстровані патчі Harmony (не гарантія роботи):</PP_DiagnosticsHooks>
+  <PP_DiagnosticsInspectionFailed>Не вдалося перевірити патчі: {0}</PP_DiagnosticsInspectionFailed>
+  <PP_DiagnosticsHint>Лише діагностика. «ПЕРЕВІРИТИ» вимагає уваги; навіть активні патчі можуть конфліктувати з модами.</PP_DiagnosticsHint>
+  <PP_DiagnosticsRefresh>Оновити</PP_DiagnosticsRefresh>
+  <PP_DiagnosticsCopy>Копіювати звіт</PP_DiagnosticsCopy>
 </LanguageData>
