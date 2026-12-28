@@ -146,7 +146,8 @@ namespace PrivateProperty
                 HasOwnSupply(comp, map, plot, buyer, row.def);
             bool backed = BankUtility.PhysicalCount(ThingDefOf.Silver) >= GameComponent_Bank.Instance.TotalClaims(ThingDefOf.Silver);
             long capacity = preferInternal ? MaxBatch : backed ? FreeBudget(comp, buyer) / Math.Max(1, ceiling) : 0;
-            int quantity = (int)Math.Min(MaxBatch, Math.Min(Math.Max(0, Math.Ceiling(row.procurement)), capacity));
+            float investment = Mathf.Clamp(EconomicBehavior.Factor(buyer, EconomicFactor.Investment), .25f, 2f);
+            int quantity = (int)Math.Min(MaxBatch, Math.Min(Math.Max(0, Math.Ceiling(row.procurement * investment)), capacity));
             if (quantity <= 0) return;
             var order = comp.Create(row.def, quantity, buyer, key);
             order.automatic = true;
@@ -257,7 +258,7 @@ namespace PrivateProperty
                                 int units = Math.Min(o.Remaining, runs * per);
                                 var bill = recipe.MakeNewBill() as Bill_Production;
                                 if (bill == null || !PlanInputs(comp, o, area, recipe, bill, runs, out float cost)) continue;
-                                int ask = Price(cost * OrderUtility.AcceptMargin / Math.Max(1, units));
+                                int ask = Price(cost * OrderUtility.AcceptMargin * Mathf.Clamp(EconomicBehavior.Factor(area.Owner, EconomicFactor.SellPrice), .8f, 1.4f) / Math.Max(1, units));
                                 int price = o.internalTransfer ? 0 : Math.Max(ask, Math.Min(wholesale, o.maxPerUnit));
                                 if (!o.internalTransfer && (price > o.maxPerUnit || Capacity(price) < units)) continue;
                                 float material = bill.ingredientFilter?.AllowedThingDefs
