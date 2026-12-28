@@ -7,22 +7,26 @@ using Verse;
 namespace PrivateProperty
 {
     // One entry point for the existing property system, not a second zone registry.
-    public sealed class MainTabWindow_Property : MainTabWindow
+    public sealed class Window_PropertyList : Window
     {
         private Vector2 scroll;
         private string query = "";
         private Map previousMap;
-        public override Vector2 RequestedTabSize => new Vector2(900f, 395f);
+        public override Vector2 InitialSize => new Vector2(900f, 430f);
+        public Window_PropertyList()
+        {
+            doCloseX = true; draggable = true; absorbInputAroundWindow = false;
+        }
 
         private void StartTool(Designator designator)
         {
-            Find.MainTabsRoot.SetCurrentTab(null);
+            Close();
             Find.DesignatorManager.Select(designator);
         }
 
         private void OpenProperty(PropertyArea area)
         {
-            Find.MainTabsRoot.SetCurrentTab(null);
+            Close();
             foreach (Window w in Find.WindowStack.Windows)
                 if (w is Window_Property open && open.Target == area) return;
             Find.WindowStack.Add(new Window_Property(area));
@@ -32,7 +36,7 @@ namespace PrivateProperty
         {
             Map map = Find.CurrentMap;
             var comp = MapComponent_Properties.Of(map);
-            if (map == null || comp == null) return;
+            if (map == null || comp == null) { Close(); return; }
             if (map != previousMap) { scroll = Vector2.zero; query = ""; previousMap = map; }
             Text.Font = GameFont.Small;
             var tools = new (string key, System.Action action)[]
@@ -40,22 +44,23 @@ namespace PrivateProperty
                 ("PP_PaintLabel", () => StartTool(new Designator_PaintProperty())),
                 ("PP_ManageLabel", () => StartTool(new Designator_ManageProperty())),
                 ("PP_AssetManage", () => StartTool(new Designator_ManageAsset())),
-                ("PP_BankOpen", () => OpenBank(map)),
-                ("PP_ColonyOrdersLabel", () => { if (!Find.WindowStack.IsOpen<Window_Orders>()) Find.WindowStack.Add(new Window_Orders(null)); })
+                ("PP_EraseLabel", () => StartTool(new Designator_ErasePropertyCells())),
+                ("PP_StorageSettings", () => StartTool(new Designator_StorageSettings()))
             };
+            Widgets.Label(new Rect(0f, 0f, rect.width - 44f, 30f), "PP_PropertyTitle".Translate());
             float buttonW = (rect.width - 4f * (tools.Length - 1)) / tools.Length;
             for (int i = 0; i < tools.Length; i++)
-                if (Widgets.ButtonText(new Rect(i * (buttonW + 4f), 0f, buttonW, 34f), tools[i].key.Translate()))
+                if (Widgets.ButtonText(new Rect(i * (buttonW + 4f), 32f, buttonW, 34f), tools[i].key.Translate()))
                     tools[i].action();
-            Widgets.CheckboxLabeled(new Rect(0f, 41f, rect.width * 0.44f, 28f),
+            Widgets.CheckboxLabeled(new Rect(0f, 73f, rect.width * 0.44f, 28f),
                 "PP_ShowPropertyOverlay".Translate(), ref comp.showPropertyOverlay);
             float searchX = rect.width * 0.48f;
-            Widgets.Label(new Rect(searchX, 41f, 90f, 28f), "PP_PropertySearch".Translate());
-            query = Widgets.TextField(new Rect(searchX + 90f, 41f, rect.width - searchX - 90f, 28f), query);
+            Widgets.Label(new Rect(searchX, 73f, 90f, 28f), "PP_PropertySearch".Translate());
+            query = Widgets.TextField(new Rect(searchX + 90f, 73f, rect.width - searchX - 90f, 28f), query);
             var areas = comp.properties.Where(p => Matches(p.label, query) ||
                 Matches(OwnerLabel(p), query) || Matches(("PP_Type_" + p.type).Translate().ToString(), query))
                 .OrderBy(p => p.label).ThenBy(p => p.id).ToList();
-            float y = 79f;
+            float y = 111f;
             if (areas.Count == 0) Widgets.Label(new Rect(0f, y, rect.width, 30f), "PP_PropertyListEmpty".Translate());
             Rect outRect = new Rect(0f, y, rect.width, rect.height - y);
             float w = outRect.width - 18f;
@@ -81,16 +86,5 @@ namespace PrivateProperty
         private static bool Matches(string value, string filter) => string.IsNullOrEmpty(filter) ||
             (value ?? "").IndexOf(filter, System.StringComparison.CurrentCultureIgnoreCase) >= 0;
         private static string OwnerLabel(PropertyArea p) => p.Owner != null ? p.Owner.LabelShortCap.ToString() : "PP_NoOwner".Translate().ToString();
-        private static void OpenBank(Map map)
-        {
-            var vaults = BankUtility.VaultsOn(map);
-            if (vaults.Count == 0)
-            {
-                Messages.Message("PP_NoVault".Translate(), MessageTypeDefOf.RejectInput, false);
-                return;
-            }
-            if (Find.WindowStack.IsOpen<Window_Bank>()) return;
-            Find.WindowStack.Add(new Window_Bank(vaults[0]));
-        }
     }
 }

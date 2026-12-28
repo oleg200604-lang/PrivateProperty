@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Defs>
+  <DesignationCategoryDef>
+    <defName>PP_Property</defName>
+    <label>property</label>
+    <description>Manage land, private assets and storage roles.</description>
+    <order>75</order>
+    <specialDesignatorClasses>
+      <li>PrivateProperty.Designator_PaintProperty</li>
+      <li>PrivateProperty.Designator_ErasePropertyCells</li>
+      <li>PrivateProperty.Designator_ManageProperty</li>
+      <li>PrivateProperty.Designator_ManageAsset</li>
+      <li>PrivateProperty.Designator_StorageSettings</li>
+      <li>PrivateProperty.Designator_PropertyList</li>
+    </specialDesignatorClasses>
+  </DesignationCategoryDef>
+</Defs>

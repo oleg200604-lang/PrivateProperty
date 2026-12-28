@@ -82,6 +82,7 @@ namespace PrivateProperty
         public float foodNutritionNeeded, foodNutritionCovered, foodNutritionPaid, foodNutritionSolventUnmet;
         public float lowTemperature, highTemperature;
         public List<DemandRow> rows = new List<DemandRow>();
+        public CashFlowDay cashFlow;
         public void ExposeData()
         {
             Scribe_Values.Look(ref mapId, "mapId");
@@ -95,6 +96,7 @@ namespace PrivateProperty
             Scribe_Values.Look(ref lowTemperature, "lowTemperatureV261");
             Scribe_Values.Look(ref highTemperature, "highTemperatureV261");
             Scribe_Collections.Look(ref rows, "rows", LookMode.Deep);
+            Scribe_Deep.Look(ref cashFlow, "cashFlowV31");
             if (Scribe.mode == LoadSaveMode.PostLoadInit)
             {
                 if (rows == null) rows = new List<DemandRow>();
@@ -163,6 +165,7 @@ namespace PrivateProperty
             c.retailSilver += Math.Max(0, silver);
             s.retailSilver += Math.Max(0, silver);
             c.priceIndex = s.priceIndex = IndexOf(def);
+            ObserveRetailCash(map, store, silver);
         }
         public void ObserveWholesale(Map map, ProductionOrder order, int count)
         {
@@ -206,6 +209,7 @@ namespace PrivateProperty
                 if (importing) { row.externalImported = AddUnits(row.externalImported, count); row.externalImportSilver += silver; }
                 else { row.externalExported = AddUnits(row.externalExported, count); row.externalExportSilver += silver; }
             }
+            ObserveExternalCash(map, silver, importing, scope);
         }
         private void SampleDemand(int now)
         {

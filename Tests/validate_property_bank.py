@@ -18,8 +18,10 @@ assert 'target != null && p != target' in zones
 assert 'Scribe_Values.Look(ref showPropertyOverlay' not in zones
 assert 'new Designator_ErasePropertyCells(area)' in tab
 for v in ('1.6','1.7'):
-    x = ET.parse(r/v/'Defs/MainButtonDefs/PrivateProperty.xml')
-    assert x.findtext('MainButtonDef/tabWindowClass') == 'PrivateProperty.MainTabWindow_Property'
+    x = ET.parse(r/v/'Defs/DesignationCategoryDefs/PrivateProperty.xml')
+    assert x.findtext('DesignationCategoryDef/defName') == 'PP_Property'
+    assert 'PrivateProperty.Designator_PropertyList' in [n.text for n in x.findall('DesignationCategoryDef/specialDesignatorClasses/li')]
+    assert ET.parse(r/v/'Defs/MainButtonDefs/PrivateProperty.xml').find('MainButtonDef') is None
 # Independent model: deposit partial capacity, transfer between accounts, withdraw.
 stock, vault, colony, pawn = 100, 50, 20, 30
 total = stock + vault

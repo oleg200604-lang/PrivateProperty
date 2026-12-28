@@ -276,26 +276,36 @@ namespace PrivateProperty
             return true;
         }
 
+        public static void OpenSettings(ISlotGroupParent p)
+        {
+            if (!IsAlive(p)) return;
+            var opts = new List<FloatMenuOption>();
+            StorageRole role = RoleOf(p);
+            foreach (StorageRole r in Enum.GetValues(typeof(StorageRole)))
+            {
+                StorageRole pick = r;
+                opts.Add(new FloatMenuOption(RoleLabel(pick) + (pick == role ? " ✓" : ""), () =>
+                {
+                    if (IsAlive(p)) TrySetRole(p, pick);
+                }));
+            }
+            if (role == StorageRole.Shop)
+                opts.Add(new FloatMenuOption("PP_ShopOpen".Translate(), () =>
+                {
+                    if (IsAlive(p) && RoleOf(p) == StorageRole.Shop) Find.WindowStack.Add(new Window_Shop(new ShopStore(p)));
+                }));
+            if (role == StorageRole.Bank)
+                opts.Add(new FloatMenuOption("PP_BankOpen".Translate(), () =>
+                {
+                    if (IsAlive(p) && RoleOf(p) == StorageRole.Bank) Find.WindowStack.Add(new Window_Bank(p));
+                }));
+            Find.WindowStack.Add(new FloatMenu(opts));
+        }
+
+        // Role editing is in Architect > Property. Bank/shop actions are navigation shortcuts.
         public static IEnumerable<Gizmo> GizmosFor(ISlotGroupParent p)
         {
             StorageRole role = RoleOf(p);
-            yield return new Command_Action
-            {
-                defaultLabel = "PP_RoleLabel".Translate(RoleLabel(role)),
-                defaultDesc = "PP_RoleDesc".Translate(),
-                icon = PPTextures.Type,
-                action = () =>
-                {
-                    var opts = new List<FloatMenuOption>();
-                    foreach (StorageRole r in Enum.GetValues(typeof(StorageRole)))
-                    {
-                        StorageRole pick = r;
-                        opts.Add(new FloatMenuOption(RoleLabel(pick), () => TrySetRole(p, pick)));
-                    }
-                    Find.WindowStack.Add(new FloatMenu(opts));
-                }
-            };
-
             if (role == StorageRole.Bank)
                 yield return new Command_Action
                 {

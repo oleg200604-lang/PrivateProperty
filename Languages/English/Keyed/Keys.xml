@@ -254,4 +254,25 @@
   <PP_BankFundsHint>Total balance / uncommitted balance</PP_BankFundsHint>
   <PP_NutritionSummary>Nutrition: need {0} · covered {1} (paid {2}) · missing {3} (affordable {4})</PP_NutritionSummary>
   <PP_NutritionSummaryTip>Current sampled unmet nutritional need after inventory. Covered by available free or paid food; paid and affordable missing are simulated purchasing capacity, not actual sales. Product rows are physical units.</PP_NutritionSummaryTip>
+  <PP_StorageSettings>Storage roles</PP_StorageSettings>
+  <PP_StorageSettingsDesc>Select a stockpile or shelf to change its role or open its shop/bank settings.</PP_StorageSettingsDesc>
+  <PP_PropertyListCommand>Property list</PP_PropertyListCommand>
+  <PP_PropertyListCommandDesc>Open all properties on this map, search, edit boundaries and toggle the overlay.</PP_PropertyListCommandDesc>
+  <PP_FinanceTitle>Finances</PP_FinanceTitle>
+  <PP_FinancePeriod>{0} days</PP_FinancePeriod>
+  <PP_FinancePeriodActive>Observed period: {0} days (including today)</PP_FinancePeriodActive>
+  <PP_FinanceBank>Global bank: treasury {0} / free {1} · private claims {2} · physical silver {3}</PP_FinanceBank>
+  <PP_FinanceTrade>Local turnover: retail {0} · wholesale {1} · external imports {2} · exports {3}</PP_FinanceTrade>
+  <PP_FinanceWages>Wages paid: private {0} · public {1} · unpaid public hours {2}</PP_FinanceWages>
+  <PP_PublicPayroll>Enable public work wages (all colonies)</PP_PublicPayroll>
+  <PP_PublicWageRate>Per hour: {0}</PP_PublicWageRate>
+  <PP_PublicReserve>Treasury reserve: {0}</PP_PublicReserve>
+  <PP_PublicPayrollTip>Optional. Pays observed public work from uncommitted treasury silver, preserving the chosen reserve. No wages for private employees or unrecognized jobs. Unaffordable hours are not debt.</PP_PublicPayrollTip>
+  <PP_FinanceHint>Actual cash flow, not accounting profit; days with recorded activity: {0}. Buying inventory and paying wages are expenses; unpaid stock value and asset transfers are excluded.</PP_FinanceHint>
+  <PP_FinanceRevenue>Revenue</PP_FinanceRevenue>
+  <PP_FinancePurchases>Purchases</PP_FinancePurchases>
+  <PP_FinanceWageCost>Wages</PP_FinanceWageCost>
+  <PP_FinanceNet>Net flow</PP_FinanceNet>
+  <PP_FinanceDetails>Retail {0}, wholesale {1}, exports {2}; local purchases {3}, imports {4}.</PP_FinanceDetails>
+  <PP_FinanceEmpty>No businesses or recorded activity on this map.</PP_FinanceEmpty>
 </LanguageData>
