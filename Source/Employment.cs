@@ -17,6 +17,8 @@ namespace PrivateProperty
         public int wagePerHour;
         public int unpaidHours;
         public int hiredTick;
+        public float loyalty;
+        public int observedHours;
 
         public void ExposeData()
         {
@@ -24,6 +26,8 @@ namespace PrivateProperty
             Scribe_Values.Look(ref wagePerHour, "wagePerHour");
             Scribe_Values.Look(ref unpaidHours, "unpaidHours");
             Scribe_Values.Look(ref hiredTick, "hiredTick");
+            Scribe_Values.Look(ref loyalty, "loyalty", 0f);
+            Scribe_Values.Look(ref observedHours, "observedHours", 0);
         }
     }
 
@@ -202,13 +206,16 @@ namespace PrivateProperty
             foreach (Contract c in area.Employees.ToList())
             {
                 if (!OnDuty(c.pawn)) continue;
-                if (bank.TryTransfer(owner, c.pawn, ThingDefOf.Silver, c.wagePerHour))
+                if (TransactionBudget.Available(owner) >= c.wagePerHour && bank.TryTransfer(owner, c.pawn, ThingDefOf.Silver, c.wagePerHour))
                 {
                     GameComponent_Market.Instance?.ObservePrivateWage(area, c.wagePerHour);
                     c.unpaidHours = 0;
+                    EmploymentRelations.Observe(c, true);
+                    if (EmploymentRelations.WantsQuit(c)) { Fire(area, c, "PP_EmployeeQuitLowWage"); changed = true; }
                     continue;
                 }
                 c.unpaidHours++;
+                EmploymentRelations.Observe(c, false);
                 if (c.unpaidHours >= QuitAfterUnpaidHours)
                 {
                     Fire(area, c, "PP_EmployeeFiredUnpaid");
