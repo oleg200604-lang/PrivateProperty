@@ -117,7 +117,8 @@ namespace PrivateProperty
                 float hunger = pawn.needs?.food?.CurLevelPercentage ?? .65f;
                 denominator += totalPrice / Mathf.Lerp(100f, 40f, Mathf.Clamp01(hunger / .65f));
             }
-            return value * service * distance / denominator;
+            float reputation = shop == null ? 1f : GameComponent_Reputation.Instance?.Preference(pawn, shop) ?? 1f;
+            return value * service * distance * reputation / denominator;
         }
         internal static float RoomAppeal(ShopStore shop)
         {
