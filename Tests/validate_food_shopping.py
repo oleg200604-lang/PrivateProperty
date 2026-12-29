@@ -7,7 +7,7 @@ shopping=src('ShopShopping.cs')
 demand=src('MarketDemand.cs')
 assert 'FoodOfferValue(pawn, t, shop)' in consumer
 assert 'HasEnoughCarriedFood(pawn)' in consumer and 'CarriedNutrition(pawn) >= MissingNutrition(pawn)' in consumer
-assert 'FoodPreferability.MealSimple' not in consumer
+assert 'if (pref < FoodPreferability.MealSimple) return .75f' in consumer # soft preference, not exclusion
 assert 'FoodPreferability.MealSimple' not in demand
 assert 'bool free = IsFreeFood(pawn, vanilla)' in consumer
 assert 'original?.def == JobDefOf.Ingest' in consumer

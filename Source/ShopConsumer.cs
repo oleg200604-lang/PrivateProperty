@@ -58,6 +58,23 @@ namespace PrivateProperty
             }
         }
 
+        internal static bool BabyFood(ThingDef def) => def?.defName == "BabyFood";
+        internal static bool RoutineFood(Pawn pawn, ThingDef def) =>
+            !BabyFood(def) || pawn?.DevelopmentalStage == DevelopmentalStage.Baby;
+
+        internal static float FoodPreference(Pawn pawn, ThingDef def)
+        {
+            if (def?.ingestible == null) return 0f;
+            // Real stock can still be eaten in a pinch. A cheap but unpleasant food
+            // should not outrank a comparable normal meal automatically.
+            if (!RoutineFood(pawn, def)) return .15f;
+            var pref = def.ingestible.preferability;
+            if (pref < FoodPreferability.MealSimple) return .75f;
+            if (pref >= FoodPreferability.MealFine)
+                return 1f + .15f * EconomicBehavior.Factor(pawn, EconomicFactor.FoodQuality);
+            return 1f;
+        }
+
         internal static float FoodValue(Pawn pawn, Thing thing, int units = 1, float missing = -1f)
         {
             if (pawn?.needs?.food == null || thing == null || !thing.def.IsNutritionGivingIngestible || thing.def.IsDrug ||
@@ -66,8 +83,7 @@ namespace PrivateProperty
             float need = missing >= 0f ? missing : MissingNutrition(pawn);
             float satisfaction = Mathf.Clamp01(nutrition * Math.Max(0, units) / Mathf.Max(0.001f, need));
             float preference = Mathf.Clamp(1f + FoodMood(pawn, thing) * .05f, 0.05f, 2.5f);
-            if (thing.def.ingestible.preferability >= FoodPreferability.MealFine) preference *= 1f + .15f * EconomicBehavior.Factor(pawn, EconomicFactor.FoodQuality);
-            return satisfaction * preference;
+            return satisfaction * preference * FoodPreference(pawn, thing.def);
         }
 
         private static IEnumerable<KeyValuePair<ShopStore, Thing>> Available(Pawn pawn, int budget)

@@ -74,14 +74,14 @@ namespace PrivateProperty
                     "PP_OrderShop".Translate(o.buyerPawn.LabelShort).ToString()) : "PP_OrderColony".Translate().ToString();
                 string progress = o.status == OrderStatus.Accepted
                     ? o.delivered + "/" + o.quantity + (o.ready > 0 ? " (+" + o.ready + ")" : "")
-                    : "0/" + o.quantity;
+                    : o.delivered + "/" + o.quantity;
                 if (o.status == OrderStatus.Delivered) progress = o.quantity + "/" + o.quantity;
                 string price = o.internalTransfer ? "PP_OrderInternal".Translate().ToString() : o.status == OrderStatus.Open
                     ? o.offerPerUnit + " → " + o.maxPerUnit
                     : (o.agreedPerUnit > 0 ? o.agreedPerUnit.ToString() : "-");
                 PropertyArea sup = o.Supplier();
                 string supplier = o.sourceStoreKey != null ? "PP_OrderShop".Translate(o.supplierPawn?.LabelShort.ToString() ?? "PP_OrderColony".Translate().ToString()).ToString() :
-                    sup != null ? sup.label : ("PP_OrderStatus" + o.status).Translate().ToString();
+                    sup != null ? (sup.Owner?.LabelShort.ToString() ?? sup.label) : ("PP_OrderStatus" + o.status).Translate().ToString();
 
                 Widgets.Label(new Rect(4f, row.y + 3f, 36f, 24f), o.id.ToString() + (o.rawProduction ? "R" : o.automatic ? "*" : ""));
                 Widgets.Label(new Rect(44f, row.y + 3f, 150f, 24f), buyer.Truncate(150f));
@@ -95,7 +95,13 @@ namespace PrivateProperty
                     Widgets.Label(supplierRect, reason.Truncate(130f));
                     TooltipHandler.TipRegion(supplierRect, reason);
                 }
-                else Widgets.Label(supplierRect, supplier.Truncate(130f));
+                else
+                {
+                    Widgets.Label(supplierRect, supplier.Truncate(130f));
+                    if (o.status == OrderStatus.Accepted)
+                        TooltipHandler.TipRegion(supplierRect, supplier + " — " + (o.planningReason ?? "PP_OrderStatusAccepted").Translate() +
+                            " (" + o.ready + "/" + o.Remaining + ")");
+                }
 
                 if (o.status == OrderStatus.Open || o.status == OrderStatus.Accepted)
                 {

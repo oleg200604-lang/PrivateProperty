@@ -218,6 +218,8 @@ namespace PrivateProperty
                 "PP_DemandImported".Translate() + ": " + rows.Sum(r => (long)r.externalImported) + " / " + rows.Sum(r => (double)r.externalImportSilver),
                 "PP_DemandExported".Translate() + ": " + rows.Sum(r => (long)r.externalExported) + " / " + rows.Sum(r => (double)r.externalExportSilver),
                 "PP_DemandOrders".Translate() + ": " + Qty(rows.Sum(r => (double)r.ordered)),
+                "PP_DemandWholesaleAvailable".Translate() + ": " + Qty(rows.Sum(r => Math.Max(0d, r.exportStock - r.reservedExport))),
+                "PP_DemandPublicStock".Translate() + ": " + Qty(rows.Sum(r => (double)r.publicStock)),
                 "PP_DemandProcure".Translate() + ": " + Qty(rows.Sum(r => (double)r.procurement)) + " / " + Qty(rows.Sum(r => (double)r.procurementSolvent)),
                 "PP_DemandIndex".Translate() + ": " + (rows.Count > 0 && rows[0].priceIndex > 0 ? rows[0].priceIndex.ToString("0.00") : "—")
             };

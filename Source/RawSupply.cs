@@ -35,7 +35,11 @@ namespace PrivateProperty
         // Existing vanilla growing zones are explicit consent to grow crops.
         // Mining, wood cutting and wild harvesting remain behind the separate extraction switch.
         internal static bool Enabled(PropertyArea area) => AutoProduction.Enabled(area) && RawOwnership.Available &&
-            (area.autoRawSupply || OrderUtility.StoresIn(area, StorageRole.Export).Count > 0 && Growing(area).Any());
+            (area.autoRawSupply || CropFarm(area));
+        // A dedicated growing plot is already a production enterprise. Ordinary storage
+        // does not prevent its own harvest from being sold; mixed workshops remain excluded.
+        internal static bool CropFarm(PropertyArea area) => area?.map != null && AutoProduction.Enabled(area) &&
+            Growing(area).Any() && !OrderUtility.BenchesIn(area).Any();
         private static object Member(object instance, string name)
         {
             if (instance == null) return null;
@@ -104,22 +108,23 @@ namespace PrivateProperty
         }
         internal static IEnumerable<ThingDef> PotentialProducts(PropertyArea area)
         {
-            if (!Enabled(area) || OrderUtility.StoresIn(area, StorageRole.Export).Count == 0) return Enumerable.Empty<ThingDef>();
-            return (area.autoRawSupply ? Natural(area).Where(t => SafeUnmarked(t) && (!(t is Plant p) || Ripe(p))).Select(Product) : Enumerable.Empty<ThingDef>())
+            if (!Enabled(area)) return Enumerable.Empty<ThingDef>();
+            bool explicitExport = OrderUtility.StoresIn(area, StorageRole.Export).Count > 0;
+            if (!explicitExport && !CropFarm(area)) return Enumerable.Empty<ThingDef>();
+            return (area.autoRawSupply && explicitExport ? Natural(area).Where(t => SafeUnmarked(t) && (!(t is Plant p) || Ripe(p))).Select(Product) : Enumerable.Empty<ThingDef>())
                 .Concat(Growing(area).Where(g => !area.autoRawSupply || RawSow.Available || area.map.thingGrid.ThingsListAt(g.Key).Any(t => t.def == g.Value))
                     .Select(g => g.Value.plant.harvestedThingDef)).Where(d => d != null && d.BaseMarketValue > 0).Distinct();
         }
         internal static bool FarmStock(Thing item, PropertyArea area)
         {
             if (item == null || !item.Spawned || item.def.category != ThingCategory.Item ||
-                !Enabled(area) || item.Map != area.map || AssetOwnership.OwnerOf(item) != area.Owner ||
+                area == null || !AutoProduction.Enabled(area) || item.Map != area.map || AssetOwnership.OwnerOf(item) != area.Owner ||
                 item.IsForbidden(Faction.OfPlayer) || BankUtility.IsInVault(item) ||
                 StorageRoles.RoleOf(item.Position.GetSlotGroup(area.map)?.parent) != StorageRole.None ||
-                PrivateZoneUtility.GetAt(item.Position, area.map) != area ||
-                OrderUtility.StoresIn(area, StorageRole.Export).Count == 0 ||
-                OrderUtility.BenchesIn(area).Any()) return false;
-            // Never expose manufacturing inputs. Only the crop of an explicit vanilla growing zone.
-            return Growing(area).Any(g => g.Value.plant.harvestedThingDef == item.def);
+                PrivateZoneUtility.GetAt(item.Position, area.map) != area) return false;
+            // Never expose manufacturing inputs. Match the crop first, then check
+            // that the plot is a dedicated farm (not an unrelated workshop).
+            return Growing(area).Any(g => g.Value.plant.harvestedThingDef == item.def) && !OrderUtility.BenchesIn(area).Any();
         }
         internal static bool CanSupply(PropertyArea area, ThingDef def) => PotentialProducts(area).Contains(def);
         private static DesignationDef Mark(Thing target)
@@ -145,15 +150,17 @@ namespace PrivateProperty
             if (!Enabled(area) || (!o.internalTransfer && quote > (ceiling >= 0 ? ceiling : o.maxPerUnit)) ||
                 comp.Orders.Any(x => AutoProduction.Active(x) && x.status == OrderStatus.Accepted && !x.stockOnly && x.Supplier() == area)) return false;
             var export = OrderUtility.StoresIn(area, StorageRole.Export).FirstOrDefault(p => AutoProduction.HasRoom(p, o.def));
-            if (export == null) return false;
             var growing = Growing(area).Where(g => g.Value.plant.harvestedThingDef == o.def)
                 .GroupBy(g => g.Key).ToDictionary(g => g.Key, g => g.First().Value);
+            // No export role is required for a dedicated farm's grown crop; it may
+            // be collected directly from its ordinary stores or freshly harvested field.
+            if (export == null && (growing.Count == 0 || !CropFarm(area))) return false;
             // Plan once, based on forecast yield. Actual physical export is the only deliverable stock.
             var marks = new List<KeyValuePair<Thing, DesignationDef>>();
             var grow = new List<IntVec3>();
             var targets = new HashSet<int>();
             long planned = 0;
-            foreach (Thing t in Natural(area).Where(t => area.autoRawSupply && Product(t) == o.def &&
+            foreach (Thing t in Natural(area).Where(t => area.autoRawSupply && export != null && Product(t) == o.def &&
                 (!(t is Plant p) || Ripe(p)) && SafeUnmarked(t) && !growing.ContainsKey(t.Position)).OrderBy(t => t.thingIDNumber))
             {
                 if (planned >= maxUnits || targets.Count + grow.Count >= TargetLimit) break;
@@ -192,7 +199,7 @@ namespace PrivateProperty
             o.rawProduction = true;
             o.rawTargets.AddRange(targets);
             o.rawGrowCells.AddRange(grow);
-            export.GetStoreSettings()?.filter.SetAllow(o.def, true);
+            export?.GetStoreSettings()?.filter.SetAllow(o.def, true);
             foreach (var m in marks)
             {
                 if (!m.Key.Spawned || Existing(m.Key, m.Value) != null) continue;
@@ -231,6 +238,7 @@ namespace PrivateProperty
                 PropertyArea area = o.Supplier();
                 if (!Enabled(area)) { OrderUtility.Cancel(o); continue; }
                 if (o.ready >= o.Remaining) { ClearMarks(o); continue; }
+                if (o.ready == 0 && AutoProduction.TryReplaceStalledRaw(comp, o)) continue;
                 var grow = Growing(area).Where(g => g.Value.plant.harvestedThingDef == o.def).GroupBy(g => g.Key).ToDictionary(g => g.Key, g => g.First().Value);
                 // Once the planned cell is planted, its permission is consumed. Never refill a whole plot cyclically.
                 o.rawGrowCells.RemoveAll(c => !grow.ContainsKey(c) || area.map.thingGrid.ThingsListAt(c).OfType<Plant>().Any());
@@ -263,12 +271,19 @@ namespace PrivateProperty
             PropertyArea area = PrivateZoneUtility.GetAt(item.Position, map);
             if (!Enabled(area) || area.Owner != AssetOwnership.OwnerOf(item)) return true;
             var orders = GameComponent_Orders.Instance?.Orders;
-            if (orders == null || !orders.Any(o => o.rawProduction && o.status == OrderStatus.Accepted &&
-                AutoProduction.Active(o) && o.Supplier() == area && o.def == item.def && o.ready < o.Remaining)) return true;
+            bool crop = FarmStock(item, area);
+            bool pending = orders?.Any(o => o.rawProduction && o.status == OrderStatus.Accepted &&
+                AutoProduction.Active(o) && o.Supplier() == area && o.def == item.def && o.ready < o.Remaining) == true;
+            if (!crop && !pending) return true;
             var exports = OrderUtility.StoresIn(area, StorageRole.Export).Where(p =>
                 p.GetStoreSettings()?.AllowedToAccept(item) == true && AutoProduction.HasRoom(p, item.def)).ToList();
-            // Fall back to vanilla if output storage is full or filtered; no destruction or confiscation.
-            return exports.Count == 0 || exports.Contains(destination.GetSlotGroup(map)?.parent);
+            if (exports.Count > 0) return exports.Contains(destination.GetSlotGroup(map)?.parent);
+            // Normal dedicated farm storage is a valid alternative; never commandeer a
+            // workshop input store, public goods, or change the player's ordinary filters.
+            var normal = crop ? OrderUtility.StoresIn(area, StorageRole.None).Where(p =>
+                p.GetStoreSettings()?.AllowedToAccept(item) == true && AutoProduction.HasRoom(p, item.def)).ToList() :
+                new List<ISlotGroupParent>();
+            return normal.Count == 0 || normal.Contains(destination.GetSlotGroup(map)?.parent);
         }
         internal static float Backlog(PropertyArea area)
         {

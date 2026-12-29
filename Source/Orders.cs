@@ -404,6 +404,19 @@ namespace PrivateProperty
             return (int)Math.Min(int.MaxValue, n);
         }
 
+        internal static bool ExportEligible(Thing t, PropertyArea area)
+        {
+            if (t == null || !t.Spawned || area?.map == null || t.Map != area.map ||
+                area.type != PrivateZoneType.Workshop || !AssetOwnership.ValidOwner(area.Owner) ||
+                AssetOwnership.OwnerOf(t) != area.Owner || t.def.category != ThingCategory.Item ||
+                t.IsForbidden(Faction.OfPlayer) || BankUtility.IsInVault(t) ||
+                PrivateZoneUtility.GetAt(t.Position, t.Map) != area) return false;
+            var store = t.Position.GetSlotGroup(t.Map)?.parent;
+            return (StorageRoles.RoleOf(store) == StorageRole.Export &&
+                store.GetSlotGroup()?.CellsList.All(c => PrivateZoneUtility.GetAt(c, t.Map) == area) == true &&
+                store.GetStoreSettings()?.AllowedToAccept(t) == true) || RawSupply.FarmStock(t, area);
+        }
+
         internal static IEnumerable<Thing> ExportThings(PropertyArea sup, ThingDef def)
         {
             if (sup?.map == null) yield break;
@@ -411,9 +424,8 @@ namespace PrivateProperty
             foreach (ISlotGroupParent p in StoresIn(sup, StorageRole.Export))
                 foreach (IntVec3 c in p.GetSlotGroup().CellsList)
                     foreach (Thing t in sup.map.thingGrid.ThingsListAt(c))
-                        if (t.Spawned && t.def == def && !t.IsForbidden(Faction.OfPlayer) &&
-                            AssetOwnership.OwnerOf(t) == sup.Owner && p.GetStoreSettings()?.AllowedToAccept(t) == true && seen.Add(t)) yield return t;
-            if (RawSupply.Enabled(sup))
+                        if (t.def == def && ExportEligible(t, sup) && seen.Add(t)) yield return t;
+            if (RawSupply.CropFarm(sup))
                 foreach (Thing t in sup.cells.Where(c => c.InBounds(sup.map)).SelectMany(c => sup.map.thingGrid.ThingsListAt(c)).Distinct())
                     if (t.def == def && !seen.Contains(t) && RawSupply.FarmStock(t, sup) && seen.Add(t)) yield return t;
         }
@@ -475,6 +487,8 @@ namespace PrivateProperty
                     if (remaining <= 0) break;
                 }
                 o.ready = o.Remaining - remaining;
+                o.planningReason = o.ready > 0 ? "PP_OrderReadyStock" : o.rawProduction ? "PP_OrderWaitingCrop" :
+                    o.stockOnly ? "PP_OrderWaitingStock" : "PP_OrderWaitingProduction";
                 if (o.ready > 0) any = true;
             }
             comp.HasReady = any;
@@ -558,13 +572,14 @@ namespace PrivateProperty
         public static Job TryDeliveryJob(Pawn pawn)
         {
             if (pawn?.workSettings == null || !pawn.workSettings.EverWork ||
-                !pawn.workSettings.WorkIsActive(WorkTypeDefOf.Hauling) || pawn.Map == null) return null;
+                !pawn.workSettings.WorkIsActive(WorkTypeDefOf.Hauling) || pawn.Map == null || pawn.carryTracker == null || pawn.carryTracker.CarriedThing != null ||
+                !pawn.health.capacities.CapableOf(PawnCapacityDefOf.Manipulation)) return null;
             var giver = new WorkGiver_DeliverOrders();
             foreach (Thing t in DeliverableStacks(pawn))
             {
                 if (!giver.HasJobOnThing(pawn, t)) continue;
                 Job job = giver.JobOnThing(pawn, t);
-                if (job != null && pawn.CanReach(t, PathEndMode.Touch, Danger.Some)) return job;
+                if (job != null) return job;
             }
             return null;
         }
@@ -615,6 +630,23 @@ namespace PrivateProperty
         }
 
         /// <summary>Оплата за забрану партію в момент забору. false, якщо покупцю нічим платити.</summary>
+        // A paid ingredient delivery is progress on the parent manufacturing contract.
+        // Do not let a long crop cycle immediately time out its kitchen after the rice arrives.
+        internal static void NoteParentProgress(ProductionOrder child)
+        {
+            var comp = GameComponent_Orders.Instance;
+            if (comp == null) return;
+            int parentId = child.parentOrderId;
+            var seen = new HashSet<int>();
+            while (parentId >= 0 && seen.Add(parentId))
+            {
+                var parent = comp.Orders.Find(o => o.id == parentId);
+                if (!AutoProduction.Active(parent)) break;
+                parent.lastProgressTick = Find.TickManager.TicksGame;
+                parentId = parent.parentOrderId;
+            }
+        }
+
         public static bool TryPay(ProductionOrder o, Pawn pawn, int count)
         {
             GameComponent_Bank bank = GameComponent_Bank.Instance;
@@ -657,7 +689,10 @@ namespace PrivateProperty
 
         public override bool HasJobOnThing(Pawn pawn, Thing t, bool forced = false)
         {
-            return OrderUtility.OrderFor(pawn, t) != null && pawn.CanReserve(t);
+            var o = OrderUtility.OrderFor(pawn, t);
+            if (o == null || pawn.carryTracker == null || pawn.carryTracker.CarriedThing != null) return false;
+            using (RetailCheck.EnterOrder(pawn, o, t))
+                return !t.IsForbidden(pawn) && pawn.CanReserve(t);
         }
 
         public override Job JobOnThing(Pawn pawn, Thing t, bool forced = false)
@@ -674,6 +709,8 @@ namespace PrivateProperty
 
             IntVec3 destination = OrderUtility.DestinationCell(o, pawn, t);
             if (!destination.IsValid) return null;
+            using (RetailCheck.EnterOrder(pawn, o, t))
+                if (t.IsForbidden(pawn) || !pawn.CanReserve(t) || !pawn.CanReach(t, PathEndMode.Touch, Danger.Some)) return null;
             Job job = JobMaker.MakeJob(DefDatabase<JobDef>.GetNamed("PP_DeliverOrder"), t, destination);
             job.count = count;
             return job;
@@ -685,7 +722,11 @@ namespace PrivateProperty
     {
         public override bool TryMakePreToilReservations(bool errorOnFailed)
         {
-            return pawn.Reserve(job.targetA, job, 1, job.count, null, errorOnFailed);
+            Thing t = job.targetA.Thing;
+            ProductionOrder o = OrderUtility.OrderFor(pawn, t);
+            if (o == null) return false;
+            using (RetailCheck.EnterOrder(pawn, o, t))
+                return !t.IsForbidden(pawn) && pawn.Reserve(job.targetA, job, 1, job.count, null, errorOnFailed);
         }
 
         protected override IEnumerable<Toil> MakeNewToils()
@@ -726,6 +767,7 @@ namespace PrivateProperty
                 // Payment and ownership commit before movement, so an interrupted carry never repeats the charge.
                 o.delivered += count;
                 o.lastProgressTick = Find.TickManager.TicksGame;
+                OrderUtility.NoteParentProgress(o);
                 o.ready = Mathf.Max(0, o.ready - count);
                 int carried = 0;
                 try { carried = pawn.carryTracker.TryStartCarry(part, part.stackCount); }

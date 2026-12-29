@@ -89,6 +89,20 @@ namespace PrivateProperty
             {
                 string reason = o.planningReason.NullOrEmpty() ? ("PP_OrderStatus" + o.status).Translate().ToString() : o.planningReason.Translate().ToString();
                 lines.Add("#" + o.id + " " + o.def.LabelCap + " " + o.delivered + "/" + o.quantity + " (+" + o.ready + ") — " + reason);
+                if (o.status != OrderStatus.Accepted) continue;
+                string seller = OrderUtility.Seller(o)?.LabelShort.ToString() ?? "PP_OrderColony".Translate().ToString();
+                long stock = OrderUtility.SourceThings(o).Where(t => OrderUtility.AcceptsActual(o, t)).Sum(t => (long)t.stackCount);
+                int carriers = map.mapPawns.FreeColonistsSpawned.Count(p => OrderUtility.IsRepresentative(p, o) &&
+                    p.workSettings?.EverWork == true && p.workSettings.WorkIsActive(WorkTypeDefOf.Hauling));
+                lines.Add("PP_DiagnosticsOrderStock".Translate(seller, stock, o.ready, carriers, TransactionBudget.Available(o.buyerPawn, o)));
+                foreach (var area in OrderUtility.Enterprises().Where(a => a.map == map))
+                {
+                    long offered = OrderUtility.ExportStock(area, o.def);
+                    long owned = AssetOwnership.InArea(area).Where(t => t.def == o.def && AssetOwnership.OwnerOf(t) == area.Owner)
+                        .Sum(t => (long)t.stackCount);
+                    if (owned > 0 || offered > 0)
+                        lines.Add("PP_DiagnosticsSupplierStock".Translate(area.Owner.LabelShort, area.label, owned, offered));
+                }
             }
             report = string.Join("\n", lines);
         }

@@ -1,4 +1,6 @@
-# Private Property v36 — виправлення виробничого циклу
+# Private Property v37 — доставка рису та попит їжі
+
+[Повторний тест: доставка рису та вибір їжі](RICE_DELIVERY_v37.md).
 
 [Виправлення виробничого циклу та повторний тест](PRODUCTION_FIX_v36.md).
 RimWorld 1.6 / 1.7 / Harmony / packageId you.privateproperty. Основа — v19, без v20.
