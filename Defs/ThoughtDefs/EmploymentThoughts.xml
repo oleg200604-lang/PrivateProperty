@@ -27,4 +27,26 @@
       <li><label>excellent wages</label><description>My employer's pay affects how I feel about my job.</description><baseOpinionOffset>20</baseOpinionOffset></li>
     </stages>
   </ThoughtDef>
+  <ThoughtDef>
+    <defName>PP_TraderOpinion</defName>
+    <thoughtClass>Thought_SituationalSocial</thoughtClass>
+    <workerClass>PrivateProperty.ThoughtWorker_TraderOpinion</workerClass>
+    <stages>
+      <li><label>bad trading experiences</label><description>I remember how this person treated me.</description><baseOpinionOffset>-16</baseOpinionOffset></li>
+      <li><label>unpleasant trading experiences</label><description>I remember how this person treated me.</description><baseOpinionOffset>-6</baseOpinionOffset></li>
+      <li><label>pleasant trading experiences</label><description>I remember how this person treated me.</description><baseOpinionOffset>6</baseOpinionOffset></li>
+      <li><label>excellent trading experiences</label><description>I remember how this person treated me.</description><baseOpinionOffset>16</baseOpinionOffset></li>
+    </stages>
+  </ThoughtDef>
+  <ThoughtDef>
+    <defName>PP_FormerEmployerOpinion</defName>
+    <thoughtClass>Thought_SituationalSocial</thoughtClass>
+    <workerClass>PrivateProperty.ThoughtWorker_FormerEmployerOpinion</workerClass>
+    <stages>
+      <li><label>terrible former employer</label><description>I remember how this person treated me.</description><baseOpinionOffset>-16</baseOpinionOffset></li>
+      <li><label>poor former employer</label><description>I remember how this person treated me.</description><baseOpinionOffset>-6</baseOpinionOffset></li>
+      <li><label>good former employer</label><description>I remember how this person treated me.</description><baseOpinionOffset>6</baseOpinionOffset></li>
+      <li><label>excellent former employer</label><description>I remember how this person treated me.</description><baseOpinionOffset>16</baseOpinionOffset></li>
+    </stages>
+  </ThoughtDef>
 </Defs>

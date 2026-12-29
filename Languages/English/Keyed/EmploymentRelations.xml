@@ -1,7 +1,0 @@
-<LanguageData>
-  <PP_EmployeeQuitLowWage>{1} quit working for {0} because of low wages.</PP_EmployeeQuitLowWage>
-  <PP_EmployeeSwitch>{1} left the business of {0} for another employer.</PP_EmployeeSwitch>
-  <PP_EmployerRating>Employer reputation: {0}/100</PP_EmployerRating>
-  <PP_CustomerRating>Customer reputation: {0}/100</PP_CustomerRating>
-  <PP_EmployeeLoyalty>Employee loyalty: {0}</PP_EmployeeLoyalty>
-</LanguageData>

@@ -6,18 +6,16 @@ namespace PrivateProperty
 {
     public static class EmploymentRelations
     {
-        public static float EmployerRating(PropertyArea area)
+        public static float EmployerRating(PropertyArea area) =>
+            GameComponent_Reputation.Instance?.EmployerRating(area?.Owner) ?? 50f;
+
+        public static ThoughtState ExperienceStage(float score)
         {
-            if (area == null) return 50f;
-            float sum = 0f;
-            int count = 0;
-            foreach (var c in area.Employees)
-            {
-                if (c?.pawn == null || c.pawn.Dead || c.observedHours == 0) continue;
-                sum += c.loyalty;
-                count++;
-            }
-            return Mathf.Clamp(50f + sum / (2f * (count + 2)), 0f, 100f);
+            if (score <= -50f) return ThoughtState.ActiveAtStage(0);
+            if (score <= -10f) return ThoughtState.ActiveAtStage(1);
+            if (score >= 50f) return ThoughtState.ActiveAtStage(3);
+            if (score >= 10f) return ThoughtState.ActiveAtStage(2);
+            return ThoughtState.Inactive;
         }
 
         public static float OfferAppeal(Pawn p, PropertyArea area, int wage)
@@ -89,7 +87,7 @@ namespace PrivateProperty
         protected override ThoughtState CurrentSocialStateInternal(Pawn p, Pawn otherPawn)
         {
             var area = EmploymentUtility.EmployerAreaOf(p);
-            if (area == null || otherPawn == null || area.Owner != otherPawn) return ThoughtState.Inactive;
+            if (area == null || otherPawn == null || area.Owner != otherPawn || EconomicBehavior.Factor(p, EconomicFactor.Social) <= 0f) return ThoughtState.Inactive;
             var contract = area?.Employees.Find(c => c.pawn == p);
             if (contract == null || contract.observedHours == 0) return ThoughtState.Inactive;
             return ThoughtState.ActiveAtStage(EmploymentRelations.Stage(contract));

@@ -183,7 +183,7 @@ namespace PrivateProperty
             if (owner == null || owner.Dead || area.map == null) return removed;
             if (area.type == PrivateZoneType.Residence || area.type == PrivateZoneType.Public)
             {
-                if (area.Employees.Count > 0) { area.Employees.Clear(); return true; }
+                if (area.Employees.Count > 0) { EndAll(area); return true; }
                 return removed;
             } // житло працівників не наймає
             if (area.maxEmployees <= 0 && area.Employees.Count == 0) return false;
@@ -205,8 +205,10 @@ namespace PrivateProperty
             bool changed = false;
             foreach (Contract c in area.Employees.ToList())
             {
-                if (!OnDuty(c.pawn)) continue;
-                if (TransactionBudget.Available(owner) >= c.wagePerHour && bank.TryTransfer(owner, c.pawn, ThingDefOf.Silver, c.wagePerHour))
+                // A new contract cannot be paid at the same hour boundary as an old contract.
+                if (c.hiredTick >= Find.TickManager.TicksGame || c.pawn?.Map != area.map ||
+                    !OnDuty(c.pawn) || c.wagePerHour <= 0) continue;
+                if (bank.TryTransfer(owner, c.pawn, ThingDefOf.Silver, c.wagePerHour))
                 {
                     GameComponent_Market.Instance?.ObservePrivateWage(area, c.wagePerHour);
                     c.unpaidHours = 0;
@@ -288,7 +290,9 @@ namespace PrivateProperty
                 if (old == null || !CanSwitch(hire, area, offer)) return false;
                 Fire(previous, old, "PP_EmployeeSwitch");
             }
-            area.Employees.Add(new Contract { pawn = hire, wagePerHour = offer, hiredTick = Find.TickManager.TicksGame });
+            area.Employees.Add(new Contract { pawn = hire, wagePerHour = offer, hiredTick = Find.TickManager.TicksGame,
+                loyalty = GameComponent_Reputation.Instance?.FormerLoyalty(hire, owner) ?? 0f });
+            area.map?.reachability.ClearCache();
             area.busyEma = 0.5f; // новачка не судимо одразу
             Messages.Message("PP_EmployeeHired".Translate(owner.LabelShort, hire.LabelShort, offer),
                 new LookTargets(hire), MessageTypeDefOf.PositiveEvent, false);
@@ -301,7 +305,7 @@ namespace PrivateProperty
             if (previous == null) return true;
             if (previous == target || previous.Owner == target.Owner || previous.map != target.map) return false;
             var old = previous.Employees.Find(c => c.pawn == p);
-            if (old == null || old.unpaidHours > 0 || Find.TickManager.TicksGame - old.hiredTick < 3 * GenDate.TicksPerDay) return false;
+            if (old == null || (old.unpaidHours == 0 && Find.TickManager.TicksGame - old.hiredTick < 3 * GenDate.TicksPerDay)) return false;
             float loyalty = Mathf.Clamp(old.loyalty / 100f, -1f, 1f);
             float desire = Mathf.Clamp(EconomicBehavior.Factor(p, EconomicFactor.JobChangeDesire), .5f, 2f);
             float threshold = Mathf.Clamp(1f + (.2f + .35f * loyalty) / desire, 1.05f, 2f);
@@ -309,9 +313,18 @@ namespace PrivateProperty
                 EmploymentRelations.OfferAppeal(p, previous, old.wagePerHour) * threshold;
         }
 
+        public static void EndAll(PropertyArea area)
+        {
+            foreach (var c in area.Employees)
+                GameComponent_Reputation.Instance?.RecordDeparture(area.Owner, c);
+            area.Employees.Clear();
+            area.map?.reachability.ClearCache();
+        }
+
         public static void Fire(PropertyArea area, Contract c, string reasonKey)
         {
             if (c == null || !area.Employees.Remove(c)) return;
+            GameComponent_Reputation.Instance?.RecordDeparture(area.Owner, c);
             area.map?.reachability.ClearCache();
             Pawn owner = area.Owner;
             if (owner != null && c.pawn != null)

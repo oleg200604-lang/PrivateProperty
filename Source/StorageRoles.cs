@@ -29,6 +29,7 @@ namespace PrivateProperty
         private List<float> autoValues;
         public int revenue;
         public int salesCount;
+        public int pricingOwnerId = -1;
         private List<ThingDef> pmKeys;
         private List<float> pmVals;
 
@@ -43,6 +44,7 @@ namespace PrivateProperty
             Scribe_Collections.Look(ref soldToday, "soldToday", LookMode.Def, LookMode.Value, ref soldKeys, ref soldValues);
             Scribe_Values.Look(ref revenue, "revenue");
             Scribe_Values.Look(ref salesCount, "salesCount");
+            Scribe_Values.Look(ref pricingOwnerId, "pricingOwnerId", -1);
             Scribe_Collections.Look(ref priceMult, "priceMult", LookMode.Def, LookMode.Value, ref pmKeys, ref pmVals);
             if (Scribe.mode == LoadSaveMode.PostLoadInit)
             {

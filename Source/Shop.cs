@@ -80,14 +80,32 @@ namespace PrivateProperty
             if (price > 0) Entry.fixedPrices[def] = price;
             else Entry.fixedPrices.Remove(def);
         }
+        private float PriceAnchor(Pawn owner) =>
+            Mathf.Clamp(1.15f * EconomicBehavior.Factor(owner, EconomicFactor.SellPrice), 0.65f, 1.60f);
+
+        private StorageEntry PricingEntry(Pawn owner)
+        {
+            StorageEntry e = Entry;
+            int id = owner?.thingIDNumber ?? 0;
+            if (e != null && e.pricingOwnerId != id)
+            {
+                e.autoPrices.Clear();
+                e.soldToday.Clear();
+                e.pricingOwnerId = id;
+            }
+            return e;
+        }
+
         public float AutoMultiplier(ThingDef def)
         {
-            return Entry != null && Entry.autoPrices.TryGetValue(def, out float value)
-                ? Mathf.Clamp(value, 0.65f, 1.60f) : Mathf.Clamp(1.15f * EconomicBehavior.Factor(Owner, EconomicFactor.SellPrice), 0.65f, 1.60f);
+            Pawn owner = Owner;
+            StorageEntry e = PricingEntry(owner);
+            return e != null && e.autoPrices.TryGetValue(def, out float value)
+                ? Mathf.Clamp(value, 0.65f, 1.60f) : PriceAnchor(owner);
         }
         public void RecordSale(ThingDef def, int silver, int qty)
         {
-            StorageEntry e = Entry;
+            StorageEntry e = PricingEntry(Owner);
             if (e == null) return;
             e.revenue = (int)System.Math.Min(int.MaxValue, (long)e.revenue + silver);
             e.salesCount = (int)System.Math.Min(int.MaxValue, (long)e.salesCount + qty);
@@ -104,21 +122,24 @@ namespace PrivateProperty
         }
         public void DailyUpdate()
         {
-            StorageEntry e = Entry;
+            Pawn owner = Owner;
+            StorageEntry e = PricingEntry(owner);
             if (e == null) return;
             if (IsOpen && !IsColony)
             {
+                float anchor = PriceAnchor(owner);
+                float pricing = Mathf.Clamp(EconomicBehavior.Factor(owner, EconomicFactor.SellPrice), .75f, 1.4f);
                 var stock = Stock().GroupBy(t => t.def).ToDictionary(g => g.Key, g => g.Sum(t => t.stackCount));
                 foreach (ThingDef def in stock.Keys.Union(e.soldToday.Keys).Union(e.autoPrices.Keys).ToList())
                 {
                     stock.TryGetValue(def, out int have);
                     e.soldToday.TryGetValue(def, out int sold);
                     float value = AutoMultiplier(def);
-                    if (sold > 0) value *= 1f + 0.08f * sold / Mathf.Max(1f, (float)sold + have);
-                    else if (have > 0) value *= 0.94f;
-                    else value = Mathf.Lerp(value, Mathf.Clamp(1.15f * EconomicBehavior.Factor(Owner, EconomicFactor.SellPrice), 0.65f, 1.60f), 0.10f);
+                    if (sold > 0) value *= 1f + 0.08f * pricing * sold / Mathf.Max(1f, (float)sold + have);
+                    else if (have > 0) value *= 1f - .06f / pricing;
+                    else value = Mathf.Lerp(value, anchor, 0.10f);
                     value = Mathf.Clamp(value, 0.65f, 1.60f);
-                    if (have == 0 && sold == 0 && Mathf.Abs(value - 1.15f) < 0.01f) e.autoPrices.Remove(def);
+                    if (have == 0 && sold == 0 && Mathf.Abs(value - anchor) < 0.01f) e.autoPrices.Remove(def);
                     else e.autoPrices[def] = value;
                 }
             }

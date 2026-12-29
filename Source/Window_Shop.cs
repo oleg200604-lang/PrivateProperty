@@ -67,6 +67,9 @@ namespace PrivateProperty
             y += 36f;
             Widgets.Label(new Rect(4f, y, inRect.width, 25f), "PP_ServiceAppeal".Translate((counter.ServiceAppeal * 100f).ToString("0")));
             y += 28f;
+            Widgets.Label(new Rect(4f, y, inRect.width, 25f), "PP_CustomerRating".Translate(
+                (GameComponent_Reputation.Instance?.CustomerRating(counter) ?? 50f).ToString("0")));
+            y += 28f;
             Widgets.Label(new Rect(4f, y, 260f, 24f), "PP_ShopItem".Translate());
             Widgets.Label(new Rect(270f, y, 76f, 24f), "PP_ShopQty".Translate());
             Widgets.Label(new Rect(355f, y, 98f, 24f), "PP_ShopMarket".Translate());

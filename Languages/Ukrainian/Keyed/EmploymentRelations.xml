@@ -1,7 +1,0 @@
-<LanguageData>
-  <PP_EmployeeQuitLowWage>{1} звільняється з підприємства {0} через низьку зарплату.</PP_EmployeeQuitLowWage>
-  <PP_EmployeeSwitch>{1} залишає підприємство {0} заради іншого роботодавця.</PP_EmployeeSwitch>
-  <PP_EmployerRating>Репутація роботодавця: {0}/100</PP_EmployerRating>
-  <PP_CustomerRating>Репутація серед покупців: {0}/100</PP_CustomerRating>
-  <PP_EmployeeLoyalty>Лояльність працівника: {0}</PP_EmployeeLoyalty>
-</LanguageData>

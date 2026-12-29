@@ -119,6 +119,7 @@ namespace PrivateProperty
         {
             if (!properties.Remove(p)) return;
             if (PropertyArea.Highlighted == p) PropertyArea.Highlighted = null;
+            EmploymentUtility.EndAll(p);
             p.Dispose();
             LedgerUtility.Invalidate(p.Owner);
         }

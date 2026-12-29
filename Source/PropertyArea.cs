@@ -110,7 +110,7 @@ namespace PrivateProperty
             OrderUtility.CancelForArea(this);
             AssetOwnership.TransferArea(this, previous, pawn);
             for (int i = residents.Count - 1; i >= 0; i--) RemoveResident(residents[i]);
-            employees.Clear();
+            EmploymentUtility.EndAll(this);
             passes.Clear();
             owner = pawn;
             busyEma = 0.5f;
@@ -126,7 +126,7 @@ namespace PrivateProperty
             if (type == value) return;
             OrderUtility.CancelForArea(this);
             for (int i = residents.Count - 1; i >= 0; i--) RemoveResident(residents[i]);
-            employees.Clear();
+            EmploymentUtility.EndAll(this);
             passes.Clear();
             type = value;
             map?.reachability.ClearCache();

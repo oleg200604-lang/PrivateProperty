@@ -10,7 +10,7 @@
     <defName>PP_Economic_Greedy_Wage_1</defName>
     <traitName>Greedy</traitName>
     <factor>Wage</factor>
-    <multiplier>0.85</multiplier>
+    <multiplier>0.7</multiplier>
   </PrivateProperty.EconomicBehaviorDef>
   <PrivateProperty.EconomicBehaviorDef>
     <defName>PP_Economic_Greedy_PriceSensitivity_2</defName>
@@ -28,7 +28,7 @@
     <defName>PP_Economic_Kind_Wage_4</defName>
     <traitName>Kind</traitName>
     <factor>Wage</factor>
-    <multiplier>1.15</multiplier>
+    <multiplier>1.35</multiplier>
   </PrivateProperty.EconomicBehaviorDef>
   <PrivateProperty.EconomicBehaviorDef>
     <defName>PP_Economic_Ascetic_ShopAppeal_5</defName>
@@ -214,5 +214,17 @@
     <degree>-2</degree>
     <factor>JobChangeDesire</factor>
     <multiplier>0.6</multiplier>
+  </PrivateProperty.EconomicBehaviorDef>
+  <PrivateProperty.EconomicBehaviorDef>
+    <defName>PP_Economic_ChemicalInterest_DrugDemand</defName>
+    <traitName>ChemicalInterest</traitName>
+    <factor>DrugDemand</factor>
+    <multiplier>1.4</multiplier>
+  </PrivateProperty.EconomicBehaviorDef>
+  <PrivateProperty.EconomicBehaviorDef>
+    <defName>PP_Economic_ChemicalFascination_DrugDemand</defName>
+    <traitName>ChemicalFascination</traitName>
+    <factor>DrugDemand</factor>
+    <multiplier>1.8</multiplier>
   </PrivateProperty.EconomicBehaviorDef>
 </Defs>
