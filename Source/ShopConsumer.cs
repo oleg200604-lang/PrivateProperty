@@ -66,7 +66,7 @@ namespace PrivateProperty
             float need = missing >= 0f ? missing : MissingNutrition(pawn);
             float satisfaction = Mathf.Clamp01(nutrition * Math.Max(0, units) / Mathf.Max(0.001f, need));
             float preference = Mathf.Clamp(1f + FoodMood(pawn, thing) * .05f, 0.05f, 2.5f);
-            if (thing.def.ingestible.preferability >= FoodPreferability.MealFine) preference *= 1.15f;
+            if (thing.def.ingestible.preferability >= FoodPreferability.MealFine) preference *= 1f + .15f * EconomicBehavior.Factor(pawn, EconomicFactor.FoodQuality);
             return satisfaction * preference;
         }
 

@@ -1,0 +1,46 @@
+<LanguageData>
+  <PP_EmploymentWage.stages.0.label>невиплачена зарплата</PP_EmploymentWage.stages.0.label>
+  <PP_EmploymentWage.stages.0.description>Оплата роботодавця впливає на моє ставлення до роботи.</PP_EmploymentWage.stages.0.description>
+  <PP_EmploymentWage.stages.1.label>дуже низька зарплата</PP_EmploymentWage.stages.1.label>
+  <PP_EmploymentWage.stages.1.description>Оплата роботодавця впливає на моє ставлення до роботи.</PP_EmploymentWage.stages.1.description>
+  <PP_EmploymentWage.stages.2.label>низька зарплата</PP_EmploymentWage.stages.2.label>
+  <PP_EmploymentWage.stages.2.description>Оплата роботодавця впливає на моє ставлення до роботи.</PP_EmploymentWage.stages.2.description>
+  <PP_EmploymentWage.stages.3.label>справедлива зарплата</PP_EmploymentWage.stages.3.label>
+  <PP_EmploymentWage.stages.3.description>Оплата роботодавця впливає на моє ставлення до роботи.</PP_EmploymentWage.stages.3.description>
+  <PP_EmploymentWage.stages.4.label>гарна зарплата</PP_EmploymentWage.stages.4.label>
+  <PP_EmploymentWage.stages.4.description>Оплата роботодавця впливає на моє ставлення до роботи.</PP_EmploymentWage.stages.4.description>
+  <PP_EmploymentWage.stages.5.label>висока зарплата</PP_EmploymentWage.stages.5.label>
+  <PP_EmploymentWage.stages.5.description>Оплата роботодавця впливає на моє ставлення до роботи.</PP_EmploymentWage.stages.5.description>
+  <PP_EmploymentWage.stages.6.label>відмінна зарплата</PP_EmploymentWage.stages.6.label>
+  <PP_EmploymentWage.stages.6.description>Оплата роботодавця впливає на моє ставлення до роботи.</PP_EmploymentWage.stages.6.description>
+  <PP_EmployerOpinion.stages.0.label>невиплачена зарплата</PP_EmployerOpinion.stages.0.label>
+  <PP_EmployerOpinion.stages.0.description>Оплата роботодавця впливає на моє ставлення до роботи.</PP_EmployerOpinion.stages.0.description>
+  <PP_EmployerOpinion.stages.1.label>дуже низька зарплата</PP_EmployerOpinion.stages.1.label>
+  <PP_EmployerOpinion.stages.1.description>Оплата роботодавця впливає на моє ставлення до роботи.</PP_EmployerOpinion.stages.1.description>
+  <PP_EmployerOpinion.stages.2.label>низька зарплата</PP_EmployerOpinion.stages.2.label>
+  <PP_EmployerOpinion.stages.2.description>Оплата роботодавця впливає на моє ставлення до роботи.</PP_EmployerOpinion.stages.2.description>
+  <PP_EmployerOpinion.stages.3.label>справедлива зарплата</PP_EmployerOpinion.stages.3.label>
+  <PP_EmployerOpinion.stages.3.description>Оплата роботодавця впливає на моє ставлення до роботи.</PP_EmployerOpinion.stages.3.description>
+  <PP_EmployerOpinion.stages.4.label>гарна зарплата</PP_EmployerOpinion.stages.4.label>
+  <PP_EmployerOpinion.stages.4.description>Оплата роботодавця впливає на моє ставлення до роботи.</PP_EmployerOpinion.stages.4.description>
+  <PP_EmployerOpinion.stages.5.label>висока зарплата</PP_EmployerOpinion.stages.5.label>
+  <PP_EmployerOpinion.stages.5.description>Оплата роботодавця впливає на моє ставлення до роботи.</PP_EmployerOpinion.stages.5.description>
+  <PP_EmployerOpinion.stages.6.label>відмінна зарплата</PP_EmployerOpinion.stages.6.label>
+  <PP_EmployerOpinion.stages.6.description>Оплата роботодавця впливає на моє ставлення до роботи.</PP_EmployerOpinion.stages.6.description>
+  <PP_TraderOpinion.stages.0.label>поганий досвід торгівлі</PP_TraderOpinion.stages.0.label>
+  <PP_TraderOpinion.stages.0.description>Я пам’ятаю, як ця людина ставилася до мене.</PP_TraderOpinion.stages.0.description>
+  <PP_TraderOpinion.stages.1.label>неприємний досвід торгівлі</PP_TraderOpinion.stages.1.label>
+  <PP_TraderOpinion.stages.1.description>Я пам’ятаю, як ця людина ставилася до мене.</PP_TraderOpinion.stages.1.description>
+  <PP_TraderOpinion.stages.2.label>приємний досвід торгівлі</PP_TraderOpinion.stages.2.label>
+  <PP_TraderOpinion.stages.2.description>Я пам’ятаю, як ця людина ставилася до мене.</PP_TraderOpinion.stages.2.description>
+  <PP_TraderOpinion.stages.3.label>відмінний досвід торгівлі</PP_TraderOpinion.stages.3.label>
+  <PP_TraderOpinion.stages.3.description>Я пам’ятаю, як ця людина ставилася до мене.</PP_TraderOpinion.stages.3.description>
+  <PP_FormerEmployerOpinion.stages.0.label>жахливий колишній роботодавець</PP_FormerEmployerOpinion.stages.0.label>
+  <PP_FormerEmployerOpinion.stages.0.description>Я пам’ятаю, як ця людина ставилася до мене.</PP_FormerEmployerOpinion.stages.0.description>
+  <PP_FormerEmployerOpinion.stages.1.label>поганий колишній роботодавець</PP_FormerEmployerOpinion.stages.1.label>
+  <PP_FormerEmployerOpinion.stages.1.description>Я пам’ятаю, як ця людина ставилася до мене.</PP_FormerEmployerOpinion.stages.1.description>
+  <PP_FormerEmployerOpinion.stages.2.label>гарний колишній роботодавець</PP_FormerEmployerOpinion.stages.2.label>
+  <PP_FormerEmployerOpinion.stages.2.description>Я пам’ятаю, як ця людина ставилася до мене.</PP_FormerEmployerOpinion.stages.2.description>
+  <PP_FormerEmployerOpinion.stages.3.label>відмінний колишній роботодавець</PP_FormerEmployerOpinion.stages.3.label>
+  <PP_FormerEmployerOpinion.stages.3.description>Я пам’ятаю, як ця людина ставилася до мене.</PP_FormerEmployerOpinion.stages.3.description>
+</LanguageData>

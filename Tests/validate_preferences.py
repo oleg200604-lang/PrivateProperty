@@ -6,7 +6,7 @@ pref=read('ConsumerPreferences.cs'); consumer=read('ShopConsumer.cs'); market=re
 assert 'ThermalGain(pawn, item, replaced)' in consumer
 assert 'Insulation_Cold' in pref and 'ComfyTemperatureMin' in pref and 'Insulation_Heat' in pref
 assert 'ThoughtsFromIngesting' in consumer and 'FoodMood(pawn, thing) * .05f' in consumer
-assert 'AllowedToTakeToInventory' in pref and 'DrugOpportunity' in pref and 'DrugDesire' in pref
+assert 'AllowedToTakeToInventory' in pref and 'DrugOpportunity' in pref and 'EconomicFactor.DrugDemand' in pref and 'DrugDesire' in (r/"Defs/EconomicBehaviorDefs/VanillaTraits.xml").read_text()
 assert 'DrugOpportunity(pawn)' in market and 'DrugOpportunity(pawn)' in consumer
 assert 'ConsumerPreferences.Score' in market and consumer.count('ConsumerPreferences.Score')>=6
 assert 'RoomAppeal(this)' in read('Shop.cs') and 'ServiceAppeal' in read('Window_Shop.cs')

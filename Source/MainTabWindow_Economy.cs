@@ -22,6 +22,7 @@ namespace PrivateProperty
         private sealed class ShopLine
         {
             public ShopStore shop;
+            public float rating;
             public long units;
             public int types;
         }
@@ -74,17 +75,18 @@ namespace PrivateProperty
                 shops=EconomyMarket.Shops(map).Select(shop =>
                 {
                     var items=shop.Stock();
-                    return new ShopLine {shop=shop,units=items.Sum(t=>(long)t.stackCount),types=items.Select(t=>t.def).Distinct().Count()};
+                    return new ShopLine {shop=shop,rating=GameComponent_Reputation.Instance?.CustomerRating(shop) ?? 50f,units=items.Sum(t=>(long)t.stackCount),types=items.Select(t=>t.def).Distinct().Count()};
                 }).OrderBy(x=>EconomyMarket.ShopLabel(x.shop)).ToList();
                 nextRefresh=now+Stopwatch.Frequency;
             }
             var list=shops.Where(x=>Match(EconomyMarket.ShopLabel(x.shop),shopQuery)||Match(EconomyMarket.OwnerLabel(x.shop),shopQuery)).ToList();
-            float w=r.width-18, nameW=w*.35f, ownerW=w*.17f, countW=w*.11f, kindsW=w*.1f;
-            float xOwner=nameW,xCount=xOwner+ownerW,xKinds=xCount+countW,xActions=xKinds+kindsW;
+            float w=r.width-18, nameW=w*.25f, ownerW=w*.17f, countW=w*.11f, kindsW=w*.09f, ratingW=w*.11f;
+            float xOwner=nameW,xCount=xOwner+ownerW,xKinds=xCount+countW,xRating=xKinds+kindsW,xActions=xRating+ratingW;
             Widgets.Label(new Rect(r.x,r.y+40,nameW,32),"PP_ShopTitle".Translate());
             Widgets.Label(new Rect(r.x+xOwner,r.y+40,ownerW,32),"PP_ShopOwner".Translate());
             Widgets.Label(new Rect(r.x+xCount,r.y+40,countW,32),"PP_EconomyListedNow".Translate());
             Widgets.Label(new Rect(r.x+xKinds,r.y+40,kindsW,32),"PP_EconomyProductTypes".Translate());
+            Widgets.Label(new Rect(r.x+xRating,r.y+40,ratingW,32),"PP_RatingShort".Translate());
             Rect outer=new Rect(r.x,r.y+76,r.width,r.height-76);
             if(list.Count==0) { Widgets.Label(outer,"PP_EconomyNoShops".Translate()); return; }
             const float rowH=36;
@@ -99,6 +101,9 @@ namespace PrivateProperty
                 Widgets.Label(new Rect(xOwner,y+3,ownerW,rowH),EconomyMarket.OwnerLabel(a.shop).Truncate(ownerW));
                 Widgets.Label(new Rect(xCount,y+3,countW,rowH),a.units.ToString());
                 Widgets.Label(new Rect(xKinds,y+3,kindsW,rowH),a.types.ToString());
+                Rect ratingRect=new Rect(xRating,y+3,ratingW,rowH);
+                Widgets.Label(ratingRect,a.shop.IsOpen ? a.rating.ToString("0")+"/100" : "—");
+                TooltipHandler.TipRegion(ratingRect,"PP_CustomerRating".Translate(a.rating.ToString("0")));
                 float b=(w-xActions-4)/2;
                 if(Widgets.ButtonText(new Rect(xActions,y+2,b,rowH-4),"PP_EconomyOpenShop".Translate()))
                     Find.WindowStack.Add(new Window_Shop(a.shop));

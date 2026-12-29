@@ -61,10 +61,7 @@ namespace PrivateProperty
         }
         internal static float ChemicalInterest(Pawn pawn)
         {
-            var def = DefDatabase<TraitDef>.GetNamedSilentFail("DrugDesire");
-            int degree = def == null || pawn?.story?.traits == null ? 0 : pawn.story.traits.GetTrait(def)?.Degree ?? 0;
-            return degree >= 2 || Trait(pawn, "ChemicalFascination") ? 1.8f :
-                degree == 1 || Trait(pawn, "ChemicalInterest") ? 1.4f : 1f;
+            return EconomicBehavior.Factor(pawn, EconomicFactor.DrugDemand);
         }
         // Stable six-hour opportunity; chemical-interest pawns check more frequently,
         // without changing vanilla consumption rules or drawing RNG on each think-tree call.
@@ -112,15 +109,16 @@ namespace PrivateProperty
             if (value <= 0f) return 0f;
             float service = shop?.Attractiveness(pawn) ?? 1f;
             float distance = shop == null || !t.Spawned ? 1f :
-                1f / (1f + .003f * (Math.Abs(pawn.Position.x - t.Position.x) + Math.Abs(pawn.Position.z - t.Position.z)));
+                1f / (1f + .003f * EconomicBehavior.Factor(pawn, EconomicFactor.Distance) * (Math.Abs(pawn.Position.x - t.Position.x) + Math.Abs(pawn.Position.z - t.Position.z)));
             float totalPrice = (float)((long)Math.Max(0, price) * Math.Max(1, units));
-            float denominator = 1f + 2f * totalPrice / Mathf.Max(1f, budget);
+            float denominator = 1f + 2f * Mathf.Max(.1f, EconomicBehavior.Factor(pawn, EconomicFactor.PriceSensitivity)) * totalPrice / Mathf.Max(1f, budget);
             if (!(t is Apparel) && !t.def.IsDrug)
             {
                 float hunger = pawn.needs?.food?.CurLevelPercentage ?? .65f;
                 denominator += totalPrice / Mathf.Lerp(100f, 40f, Mathf.Clamp01(hunger / .65f));
             }
-            return value * service * distance / denominator;
+            float reputation = shop == null ? 1f : GameComponent_Reputation.Instance?.Preference(pawn, shop) ?? 1f;
+            return value * service * distance * reputation / denominator;
         }
         internal static float RoomAppeal(ShopStore shop)
         {
@@ -149,7 +147,7 @@ namespace PrivateProperty
         }
         internal static float PersonalAppeal(Pawn pawn, float room)
         {
-            float weight = Trait(pawn, "Ascetic") ? .25f : Trait(pawn, "Greedy") || Trait(pawn, "Jealous") ? 1.25f : 1f;
+            float weight = EconomicBehavior.Factor(pawn, EconomicFactor.ShopAppeal);
             return Mathf.Clamp(1f + (room - 1f) * weight, .6f, 1.6f);
         }
         // Soft signal only: actual recipe compatibility, own stock, cost and affordability remain hard constraints.
