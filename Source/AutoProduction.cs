@@ -18,7 +18,7 @@ namespace PrivateProperty
         private const int Interval = GenDate.TicksPerHour * 6;
         private const int Timeout = GenDate.TicksPerDay * 3;
         private const int RetryDelay = GenDate.TicksPerHour * 6;
-        internal static bool Active(ProductionOrder o) => o != null && o.Remaining > 0 &&
+        internal static bool Active(ProductionOrder o) => o != null && (o.Remaining > 0 || o.InTransit) &&
             (o.status == OrderStatus.Open || o.status == OrderStatus.Accepted);
         internal static bool Enabled(ShopStore shop) => shop != null && shop.IsOpen && !shop.IsColony &&
             StorageRoles.EntryOf(shop.parent, false)?.autoProcure == true;
@@ -70,8 +70,14 @@ namespace PrivateProperty
             foreach (ProductionOrder o in comp.Orders.Where(o => o.automatic && Active(o)).OrderBy(o => o.id).ToList())
             {
                 ProductionOrder parent = o.parentOrderId < 0 ? null : comp.Orders.Find(x => x.id == o.parentOrderId);
+                if (o.InTransit)
+                {
+                    if (!OrderUtility.BuyerStoreValid(o)) OrderUtility.Cancel(o);
+                    // Paid goods must not be purchased again or cancelled just because a supplier stops.
+                    continue;
+                }
                 if (!BuyerEnabled(o) || ObsoleteBabyFoodForecast(o) || (o.parentOrderId >= 0 && !Active(parent)) ||
-                    (o.status == OrderStatus.Accepted && o.sourceStoreKey == null && !Enabled(o.Supplier())) ||
+                    (o.status == OrderStatus.Accepted && o.sourceStoreKey == null && !o.stockOnly && !Enabled(o.Supplier())) ||
                     (o.rawProduction && !RawSupply.Enabled(o.Supplier())) ||
                     now - Math.Max(o.createdTick, o.lastProgressTick) >= (WaitingForRaw(comp, o) ? RawSupply.Timeout : Timeout))
                     OrderUtility.Cancel(o);
@@ -232,7 +238,9 @@ namespace PrivateProperty
             }
             int Capacity(int price) => o.internalTransfer ? o.Remaining :
                 (int)Math.Min(o.Remaining, budget / Math.Max(1, price));
-            var areas = OrderUtility.Enterprises().Where(a => a.map == map && (o.internalTransfer ? a.Owner == o.buyerPawn && a != OrderUtility.BuyerShopArea(o) : a.Owner != o.buyerPawn) && Enabled(a)).OrderBy(a => a.id).ToList();
+            var stockAreas = OrderUtility.Enterprises().Where(a => a.map == map &&
+                (o.internalTransfer ? a.Owner == o.buyerPawn && a != OrderUtility.BuyerShopArea(o) : a.Owner != o.buyerPawn)).OrderBy(a => a.id).ToList();
+            var areas = stockAreas.Where(Enabled).ToList();
             var demand = SupplierCompetition.Preference(o, map);
             var quotes = new List<SupplierCompetition.Quote>();
             var uncommitted = SupplierCompetition.Uncommitted(comp, map, o.def);
@@ -252,7 +260,7 @@ namespace PrivateProperty
                     if (units <= 0) continue;
                     Thing example = available.OrderBy(t => SupplierCompetition.Distance(o, t.Position)).ThenBy(t => t.thingIDNumber).First();
                     quotes.Add(new SupplierCompetition.Quote {
-                        units = units, price = price, key = (shop?.Key ?? "W:" + area.id) + ":" + example.thingIDNumber,
+                        physical = true, units = units, price = price, key = (shop?.Key ?? "W:" + area.id) + ":" + example.thingIDNumber,
                         score = SupplierCompetition.Score(o, units, price, SupplierCompetition.ActualFit(demand, example), SupplierCompetition.Distance(o, example.Position), 0f),
                         commit = () => { CommitPrice(price); Accept(o, map, area, shop == null ? area.Owner : shop.Owner, units, price, true, shop?.Key);
                             SupplierCompetition.Bind(o, example); return true; }
@@ -260,7 +268,7 @@ namespace PrivateProperty
                 }
             }
 
-            foreach (PropertyArea area in areas) AddStock(OrderUtility.ExportThings(area, o.def), area, null);
+            foreach (PropertyArea area in stockAreas) AddStock(OrderUtility.ExportThings(area, o.def), area, null);
             // Only workshops can buy retail inputs; no shop-to-shop resale loop.
             if (!o.internalTransfer && o.buyerAreaId >= 0)
                 foreach (var shop in StorageRoles.ShopStores(map).Where(s => s.IsOpen && s.Owner != o.buyerPawn))
@@ -344,7 +352,7 @@ namespace PrivateProperty
                         }
                     }
                 }
-            foreach (var quote in quotes.OrderByDescending(q => q.score).ThenByDescending(q => q.units).ThenBy(q => q.price).ThenBy(q => q.key, StringComparer.Ordinal))
+            foreach (var quote in quotes.OrderByDescending(q => o.buyerAreaId >= 0 && q.physical).ThenByDescending(q => q.score).ThenByDescending(q => q.units).ThenBy(q => q.price).ThenBy(q => q.key, StringComparer.Ordinal))
                 if (quote.commit()) return true;
             return false;
         }
@@ -433,7 +441,7 @@ namespace PrivateProperty
         {
             var comp = GameComponent_Orders.Instance;
             var uncommitted = SupplierCompetition.Uncommitted(comp, buyer.map, def);
-            var areas = OrderUtility.Enterprises().Where(a => a.map == buyer.map && a != buyer && Enabled(a)).ToList();
+            var areas = OrderUtility.Enterprises().Where(a => a.map == buyer.map && a != buyer).ToList();
             var prices = areas.Where(a => a.Owner != buyer.Owner).SelectMany(a => OrderUtility.ExportThings(a, def))
                 .Where(t => !uncommitted.TryGetValue(t, out int left) || left > 0)
                 .Select(SupplierCompetition.ExportPrice)
@@ -441,6 +449,8 @@ namespace PrivateProperty
                     .SelectMany(shop => shop.Stock().Where(t => t.def == def &&
                         (!uncommitted.TryGetValue(t, out int left) || left > 0)).Select(t => ShopUtility.UnitPrice(shop, t))))
                 .ToList();
+            // Do not lock an actual purchase to a cheaper imaginary harvest.
+            if (prices.Count > 0) return prices.Min();
             if (areas.Any(a => a.Owner != buyer.Owner && RawSupply.CanSupply(a, def)))
                 prices.Add(Price(Value(def) * .8f));
             // An import candidate is still subject to the existing external settlement and storage checks.
@@ -458,7 +468,7 @@ namespace PrivateProperty
         internal static bool TryReplaceStalledRaw(GameComponent_Orders comp, ProductionOrder o)
         {
             if (o == null || !o.automatic || !o.rawProduction || o.status != OrderStatus.Accepted ||
-                o.ready != 0 || o.Remaining <= 0 || !BuyerEnabled(o) ||
+                o.InTransit || o.ready != 0 || o.Remaining <= 0 || !BuyerEnabled(o) ||
                 Find.TickManager.TicksGame - Math.Max(o.createdTick, o.lastProgressTick) < GenDate.TicksPerHour * 2)
                 return false;
             var current = o.Supplier();
@@ -473,14 +483,15 @@ namespace PrivateProperty
             var free = SupplierCompetition.Uncommitted(comp, map, o.def);
             var alternatives = new List<(PropertyArea area, Thing item, int units, int price, float score)>();
             foreach (var area in OrderUtility.Enterprises().Where(a => a.map == map && a != current &&
-                a != OrderUtility.BuyerShopArea(o) && Enabled(a) &&
+                a != OrderUtility.BuyerShopArea(o) &&
                 (o.internalTransfer ? a.Owner == o.buyerPawn : a.Owner != o.buyerPawn)))
                 foreach (var group in OrderUtility.ExportThings(area, o.def).Where(t => OrderUtility.AcceptsActual(o, t))
                     .GroupBy(t => new { t.Stuff, quality = SupplierCompetition.Quality(t),
                         condition = SupplierCompetition.Condition(t), price = o.internalTransfer ? 0 : SupplierCompetition.ExportPrice(t) }))
                 {
                     int price = group.Key.price;
-                    if (price > o.agreedPerUnit) continue;
+                    if (price > o.agreedPerUnit &&
+                        (o.buyerAreaId < 0 || price > Price(Value(o.def) * 1.25f))) continue;
                     var candidates = group.Where(t => !free.TryGetValue(t, out int left) || left > 0).ToList();
                     if (candidates.Count == 0) continue;
                     long stock = candidates.Sum(t => (long)(free.TryGetValue(t, out int left) ? left : t.stackCount));
@@ -496,9 +507,9 @@ namespace PrivateProperty
             var best = alternatives.OrderByDescending(x => x.score).ThenByDescending(x => x.units).ThenBy(x => x.price)
                 .ThenBy(x => x.area.id).ThenBy(x => x.item.thingIDNumber).First();
             ProductionOrder replacement = o;
-            if (o.delivered > 0)
+            if (o.delivered > 0 || best.price > o.agreedPerUnit)
             {
-                // Keep the paid portion and its historical seller on the original contract.
+                // Keep the paid portion and historical seller/price; a higher quote is a NEW agreement.
                 replacement = comp.Create(o.def, o.Remaining, o.buyerPawn, o.destKey);
                 replacement.automatic = true;
                 replacement.internalTransfer = o.internalTransfer;

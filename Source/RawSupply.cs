@@ -235,6 +235,7 @@ namespace PrivateProperty
             {
                 try
                 {
+                if (o.InTransit) continue;
                 PropertyArea area = o.Supplier();
                 if (!Enabled(area)) { OrderUtility.Cancel(o); continue; }
                 if (o.ready >= o.Remaining) { ClearMarks(o); continue; }

@@ -48,6 +48,20 @@
   </JobDef>
 
   <JobDef>
+    <defName>PP_ResumeDelivery</defName>
+    <driverClass>PrivateProperty.JobDriver_ResumeDelivery</driverClass>
+    <reportString>delivering already purchased goods.</reportString>
+    <allowOpportunisticPrefix>false</allowOpportunisticPrefix>
+  </JobDef>
+
+  <JobDef>
+    <defName>PP_ResumeCarriedDelivery</defName>
+    <driverClass>PrivateProperty.JobDriver_ResumeDelivery</driverClass>
+    <reportString>delivering already purchased goods.</reportString>
+    <allowOpportunisticPrefix>false</allowOpportunisticPrefix>
+  </JobDef>
+
+  <JobDef>
     <defName>PP_ExternalPurchase</defName>
     <driverClass>PrivateProperty.JobDriver_ExternalPurchase</driverClass>
     <reportString>shopping at a visiting trader.</reportString>

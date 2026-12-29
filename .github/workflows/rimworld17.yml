@@ -1,7 +1,7 @@
 name: RimWorld 1.7 compile and static checks
 on:
   push:
-    branches: [v37-rice-delivery]
+    branches: [v38-execution]
   workflow_dispatch:
 permissions:
   contents: read
@@ -18,6 +18,7 @@ jobs:
           python-version: '3.12'
       - run: pip install pygments
       - run: for test in Tests/validate_*.py; do python "$test" || exit 1; done
+      - run: dotnet run --project Tests/DeliveryAccounting/DeliveryAccounting.csproj -c Release
       - run: dotnet build Source/PrivateProperty.csproj -c Release -p:RimWorldVersion=1.7
       - name: Verify mod assembly
         run: |
@@ -55,6 +56,6 @@ jobs:
       - name: Upload installable 1.7 mod
         uses: actions/upload-artifact@v4
         with:
-          name: PrivateProperty-v37-RimWorld-1.7
+          name: PrivateProperty-v38-RimWorld-1.7
           path: dist/
           if-no-files-found: error

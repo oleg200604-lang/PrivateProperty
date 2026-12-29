@@ -315,4 +315,23 @@
   <PP_DiagnosticsSupplierStock>  {0} ({1}): owned on plot {2}, eligible for sale {3}</PP_DiagnosticsSupplierStock>
   <PP_DemandWholesaleAvailable>Unreserved wholesale stock</PP_DemandWholesaleAvailable>
   <PP_DemandPublicStock>Public stock</PP_DemandPublicStock>
+  <PP_DeliveryProgress>Arrived: {0}; collected/paid: {1}; ordered: {2}</PP_DeliveryProgress>
+  <PP_DeliveryNoCarrier>No authorized hauler with hauling enabled</PP_DeliveryNoCarrier>
+  <PP_DeliveryTrackingLost>Paid batch identity changed/lost; intervention needed</PP_DeliveryTrackingLost>
+  <PP_DeliveryArrived>Batch arrived at destination</PP_DeliveryArrived>
+  <PP_DeliveryRecoveryBlocked>Paid goods cannot be reached/reserved</PP_DeliveryRecoveryBlocked>
+  <PP_DeliveryNoDestination>Destination full, reserved or unreachable</PP_DeliveryNoDestination>
+  <PP_DeliveryRecovering>Resuming delivery of paid goods</PP_DeliveryRecovering>
+  <PP_DeliveryNoCarrySpace>No carrying capacity</PP_DeliveryNoCarrySpace>
+  <PP_DeliveryForbidden>Source forbidden by allowed area or manual restriction</PP_DeliveryForbidden>
+  <PP_DeliveryReserved>Source reserved by another job</PP_DeliveryReserved>
+  <PP_DeliveryNoRoute>No reachable path to source</PP_DeliveryNoRoute>
+  <PP_DeliveryJobIssued>Delivery job offered</PP_DeliveryJobIssued>
+  <PP_DeliveryReservedJob>Source reserved for delivery</PP_DeliveryReservedJob>
+  <PP_DeliveryPickupChanged>Source, quantity or destination changed before pickup</PP_DeliveryPickupChanged>
+  <PP_DeliveryCarryFailed>Could not stage exact batch; no payment</PP_DeliveryCarryFailed>
+  <PP_DeliveryPaymentFailed>Payment rejected; goods returned to seller</PP_DeliveryPaymentFailed>
+  <PP_DeliveryPaid>Batch paid/collected; awaiting arrival</PP_DeliveryPaid>
+  <PP_DeliveryDropFailed>Could not place paid goods at destination</PP_DeliveryDropFailed>
+  <PP_DeliveryCancelledPaid>Cancelled after pickup; purchased goods remain buyer property</PP_DeliveryCancelledPaid>
 </LanguageData>

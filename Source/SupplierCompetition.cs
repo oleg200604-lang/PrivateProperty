@@ -13,6 +13,7 @@ namespace PrivateProperty
         internal sealed class Quote
         {
             public float score;
+            public bool physical;
             public int units, price;
             public string key;
             public Func<bool> commit;

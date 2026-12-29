@@ -273,6 +273,7 @@ namespace PrivateProperty
                 if (!dest.IsValid || !ExternalSettlement.Buy(pawn, visitor, o.buyerPawn, item, qty, price, out Thing purchased, out int paid, order: o))
                 { EndJobWith(JobCondition.Incompletable); return; }
                 // Payment and ownership commit before movement, same semantics as local order delivery.
+                o.arrived = o.Arrived + qty;
                 o.delivered += qty; o.lastProgressTick = Find.TickManager.TicksGame; o.ready = 0;
                 if (o.Remaining <= 0) o.status = OrderStatus.Delivered;
                 GameComponent_Market.Instance?.ObserveExternal(pawn.Map, purchased.def, qty, paid, true,
