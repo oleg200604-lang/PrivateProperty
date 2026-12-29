@@ -88,8 +88,10 @@ namespace PrivateProperty
                 if (Widgets.ButtonText(new Rect(818, 154, 46, 26), "+25")) payroll.treasuryReserve = Math.Min(1000000, payroll.treasuryReserve + 25);
                 TooltipHandler.TipRegion(new Rect(0, 154, r.width, 30), "PP_PublicPayrollTip".Translate());
             }
-            Widgets.Label(new Rect(0, 187, r.width, 42), "PP_FinanceHint".Translate(history.Count));
-            float top = 233, width = r.width - 18, nameW = width * .27f, ownerW = width * .17f;
+            Widgets.Label(new Rect(0, 187, r.width, 24), "PP_WageMarketRate".Translate(
+                (GameComponent_Labor.Instance?.marketWage ?? GameComponent_Labor.BaseWage).ToString("0.0")));
+            Widgets.Label(new Rect(0, 213, r.width, 42), "PP_FinanceHint".Translate(history.Count));
+            float top = 259, width = r.width - 18, nameW = width * .27f, ownerW = width * .17f;
             float cellW = (width - nameW - ownerW) / 4f;
             var headings = new[] { "PP_FinanceRevenue", "PP_FinancePurchases", "PP_FinanceWageCost", "PP_FinanceNet" };
             Widgets.Label(new Rect(0, top, nameW, 34), "PP_PropertyTitle".Translate());

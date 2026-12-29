@@ -227,4 +227,22 @@
     <factor>DrugDemand</factor>
     <multiplier>1.8</multiplier>
   </PrivateProperty.EconomicBehaviorDef>
+  <PrivateProperty.EconomicBehaviorDef>
+    <defName>PP_Economic_Greedy_Generosity</defName>
+    <traitName>Greedy</traitName>
+    <factor>Generosity</factor>
+    <multiplier>0.5</multiplier>
+  </PrivateProperty.EconomicBehaviorDef>
+  <PrivateProperty.EconomicBehaviorDef>
+    <defName>PP_Economic_Kind_Generosity</defName>
+    <traitName>Kind</traitName>
+    <factor>Generosity</factor>
+    <multiplier>1.4</multiplier>
+  </PrivateProperty.EconomicBehaviorDef>
+  <PrivateProperty.EconomicBehaviorDef>
+    <defName>PP_Economic_Psychopath_Generosity</defName>
+    <traitName>Psychopath</traitName>
+    <factor>Generosity</factor>
+    <multiplier>0.7</multiplier>
+  </PrivateProperty.EconomicBehaviorDef>
 </Defs>

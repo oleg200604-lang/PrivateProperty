@@ -33,7 +33,7 @@ namespace PrivateProperty
                         if (area.PruneExpired()) changed = true;
                         if (ResidentUtility.Tick(area)) changed = true;
                         if (hourly && FriendInviteUtility.Tick(area)) changed = true;
-                        if (EmploymentUtility.Tick(area, hourly, daily)) changed = true;
+                        if (EmploymentUtility.Tick(area, hourly)) changed = true;
                     }
                 }
 
@@ -46,7 +46,11 @@ namespace PrivateProperty
                 }
             }
 
-            if (daily) GameComponent_Labor.Instance?.DailyUpdate();
+            if (daily)
+            {
+                EmploymentUtility.RunDaily();
+                GameComponent_Labor.Instance?.DailyUpdate();
+            }
         }
     }
 }
