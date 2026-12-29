@@ -300,4 +300,11 @@
   <PP_WagePolicyBudgetTip>Forecast across all businesses of this owner, using available backed silver after order commitments. This is a forecast, not an actual wage reserve.</PP_WagePolicyBudgetTip>
   <PP_WageRecentChange>wage {0}/h</PP_WageRecentChange>
   <PP_WageMarketRate>Private labour market: {0} silver/hour</PP_WageMarketRate>
+  <PP_OrderBlockedSupplier>No eligible supplier</PP_OrderBlockedSupplier>
+  <PP_OrderBlockedPrice>Price exceeds buying limit</PP_OrderBlockedPrice>
+  <PP_OrderBlockedBudget>Insufficient backed budget</PP_OrderBlockedBudget>
+  <PP_OrderBlockedAdapter>Ingredient adapter unavailable</PP_OrderBlockedAdapter>
+  <PP_OrderBlockedExport>No export storage or no room</PP_OrderBlockedExport>
+  <PP_OrderBlockedBill>Existing bill occupies workbench</PP_OrderBlockedBill>
+  <PP_OrderBlockedInputs>No feasible ingredients, input storage or supplier</PP_OrderBlockedInputs>
 </LanguageData>

@@ -43,6 +43,7 @@ namespace PrivateProperty
         public ThingDef quotedStuff;
         public int quotedQuality = -1, quotedCondition;
         public Pawn supplierPawn;
+        public string planningReason; // last automatic planning blocker (transient; recomputed hourly)
         public int payBlockedUntil;     // не вистачило грошей: до цього тіку забирати не пробуємо
         public List<string> billIds = new List<string>();
         public List<int> benchIds = new List<int>();
@@ -412,6 +413,9 @@ namespace PrivateProperty
                     foreach (Thing t in sup.map.thingGrid.ThingsListAt(c))
                         if (t.Spawned && t.def == def && !t.IsForbidden(Faction.OfPlayer) &&
                             AssetOwnership.OwnerOf(t) == sup.Owner && p.GetStoreSettings()?.AllowedToAccept(t) == true && seen.Add(t)) yield return t;
+            if (RawSupply.Enabled(sup))
+                foreach (Thing t in sup.cells.Where(c => c.InBounds(sup.map)).SelectMany(c => sup.map.thingGrid.ThingsListAt(c)).Distinct())
+                    if (t.def == def && !seen.Contains(t) && RawSupply.FarmStock(t, sup) && seen.Add(t)) yield return t;
         }
         internal static Pawn Seller(ProductionOrder o) => o.automatic ? o.supplierPawn : o.Supplier()?.Owner;
         internal static bool SourceValid(ProductionOrder o)

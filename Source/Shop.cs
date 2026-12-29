@@ -103,6 +103,20 @@ namespace PrivateProperty
             return e != null && e.autoPrices.TryGetValue(def, out float value)
                 ? Mathf.Clamp(value, 0.65f, 1.60f) : PriceAnchor(owner);
         }
+        internal bool CanRaiseForProcurement(ThingDef def, int unit)
+        {
+            float index = GameComponent_Market.Instance?.IndexOf(def) ?? 1f;
+            return AutoProduction.Enabled(this) && def.BaseMarketValue > 0 &&
+                unit <= AutoProduction.Price(def.BaseMarketValue * Mathf.Clamp(index * 1.6f, .5f, 2.5f) * .85f);
+        }
+        internal void RaiseForProcurement(ThingDef def, int unit)
+        {
+            if (!CanRaiseForProcurement(def, unit)) return;
+            float index = GameComponent_Market.Instance?.IndexOf(def) ?? 1f;
+            var entry = PricingEntry(Owner);
+            if (entry != null)
+                entry.autoPrices[def] = Mathf.Clamp(Mathf.Max(AutoMultiplier(def), unit / (.85f * def.BaseMarketValue * index)), .65f, 1.6f);
+        }
         public void RecordSale(ThingDef def, int silver, int qty)
         {
             StorageEntry e = PricingEntry(Owner);
@@ -137,7 +151,9 @@ namespace PrivateProperty
                     float value = AutoMultiplier(def);
                     if (sold > 0) value *= 1f + 0.08f * pricing * sold / Mathf.Max(1f, (float)sold + have);
                     else if (have > 0) value *= 1f - .06f / pricing;
-                    else value = Mathf.Lerp(value, anchor, 0.10f);
+                    else if (GameComponent_Orders.Instance?.Orders.Any(o => AutoProduction.Active(o) && o.automatic &&
+                        o.destKey == Key && o.def == def && o.status == OrderStatus.Accepted) != true)
+                        value = Mathf.Lerp(value, anchor, 0.10f);
                     value = Mathf.Clamp(value, 0.65f, 1.60f);
                     if (have == 0 && sold == 0 && Mathf.Abs(value - anchor) < 0.01f) e.autoPrices.Remove(def);
                     else e.autoPrices[def] = value;
@@ -230,13 +246,19 @@ namespace PrivateProperty
                     }
                 }
 
-            foreach (ThingDef def in index.Keys.Union(pressure.Keys).Union(stock.Keys).ToList())
+            var shortage = Find.Maps.Where(m => m.IsPlayerHome).SelectMany(CurrentDemand)
+                .Where(r => r.scope == "" && r.def != null && r.solventUnmet > 0)
+                .GroupBy(r => r.def).ToDictionary(g => g.Key, g => g.Sum(r => r.solventUnmet));
+            foreach (ThingDef def in index.Keys.Union(pressure.Keys).Union(stock.Keys).Union(shortage.Keys).ToList())
             {
                 float p = IndexOf(def);
                 pressure.TryGetValue(def, out int demand);
                 stock.TryGetValue(def, out int have);
 
-                if (demand > 0) p *= 1f + 0.15f * demand / ((float)demand + have); // дефіцит дорожчає
+                shortage.TryGetValue(def, out float unmet);
+                // Sales are a flow and unmet demand a snapshot: use the stronger signal, never sum them.
+                float signal = Mathf.Max(demand, unmet);
+                if (signal > 0) p *= 1f + .15f * signal / (signal + have); // дефіцит дорожчає
                 else if (have > 0) p *= 0.97f;                                      // непродане дешевшає
                 p += (1f - p) * 0.05f;                                              // дрейф до базової ціни
                 p = Mathf.Clamp(p, MinIndex, MaxIndex);
