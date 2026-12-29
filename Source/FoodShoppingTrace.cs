@@ -65,6 +65,10 @@ namespace PrivateProperty
         }
         internal static RetailCheck Enter(Pawn p, ShopStore s, Thing t) =>
             new RetailCheck(s != null && p != null && s.Owner != p && s.Lists(t) ? p : null, t);
+        // Only a representative with a real, allocated contract may evaluate/reserve this exact stack.
+        // This is a scoped visibility exception, not permission to use foreign goods normally.
+        internal static RetailCheck EnterOrder(Pawn p, ProductionOrder order, Thing t) =>
+            new RetailCheck(order != null && OrderUtility.OrderFor(p, t) == order ? p : null, t);
         internal static bool Matches(Pawn p, Thing t) => buyer != null && buyer == p && item == t;
         public void Dispose() { buyer = oldBuyer; item = oldItem; }
     }

@@ -314,7 +314,7 @@ namespace PrivateProperty
                 PropertyArea area = PrivateZoneUtility.GetAt(t.Position, map);
                 if (StorageRoles.RoleOf(t.Position.GetSlotGroup(map)?.parent) == StorageRole.Export || RawSupply.FarmStock(t, area))
                 {
-                    if (area != null && area.type == PrivateZoneType.Workshop && AssetOwnership.ValidOwner(area.Owner) && AssetOwnership.OwnerOf(t) == area.Owner)
+                    if (OrderUtility.ExportEligible(t, area))
                     {
                         day.Row("", t.def).exportStock += t.stackCount;
                         day.Row("W:" + area.id, t.def).exportStock += t.stackCount;
@@ -514,7 +514,7 @@ namespace PrivateProperty
             int funds = budget;
             void Add(ThingDef def, ShopStore shop, float nutrition, int price, Thing actual = null)
             {
-                if (shop == null || shop.Owner == pawn || nutrition <= 0f || price <= 0 ||
+                if (shop == null || shop.Owner == pawn || !ShopConsumer.RoutineFood(pawn, def) || nutrition <= 0f || price <= 0 ||
                     float.IsNaN(nutrition) || float.IsInfinity(nutrition)) return;
                 int units = Mathf.Clamp(Mathf.CeilToInt(remaining / nutrition), 1, Mathf.Max(1, def.stackLimit));
                 int affordable = Math.Min(units, funds / price);
@@ -522,7 +522,7 @@ namespace PrivateProperty
                     affordable = 0;
                 int rated = affordable > 0 ? affordable : units;
                 float score = actual == null
-                    ? Mathf.Clamp01(rated * nutrition / remaining) * shop.Attractiveness(pawn) /
+                    ? Mathf.Clamp01(rated * nutrition / remaining) * shop.Attractiveness(pawn) * ShopConsumer.FoodPreference(pawn, def) /
                         (1f + (float)((long)price * rated) / Math.Max(1, funds) * 2f)
                     : ConsumerPreferences.Score(pawn, actual, price, funds, shop, rated, remaining);
                 if (score > 0f) estimates.Add(new FoodEstimate { def = def, shop = shop, nutrition = nutrition,
@@ -667,7 +667,7 @@ namespace PrivateProperty
                 m.GetParameters().Skip(2).All(p => p.IsOptional));
         private static bool CanEatDef(Pawn pawn, ThingDef def)
         {
-            if (WillEatDef == null) return false;
+            if (WillEatDef == null || !ShopConsumer.RoutineFood(pawn, def)) return false;
             try
             {
                 object[] args = WillEatDef.GetParameters().Select((p, i) => i == 0 ? (object)pawn : i == 1 ? def : p.DefaultValue).ToArray();

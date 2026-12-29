@@ -11,7 +11,7 @@ assert 'CanRetailReprice(retailBuyer, o.def, price)' in a
 assert 'o.maxPerUnit = o.offerPerUnit = price;' in a
 assert 'o.automatic && o.status == OrderStatus.Cancelled' in a
 assert 'RawSupply.FarmStock(t, sup)' in o and 'RawSupply.FarmStock(t, area)' in m
-assert 'area.autoRawSupply && Product(t) == o.def' in r
+assert 'area.autoRawSupply && export != null && Product(t) == o.def' in r
 assert '!area.autoRawSupply || !RawSow.Available || forced' in r
 assert 'Mathf.Max(demand, unmet)' in s and 'solventUnmetV36' in m
 assert 'AutoProduction.Units(ing, def, recipe, bill)' in m

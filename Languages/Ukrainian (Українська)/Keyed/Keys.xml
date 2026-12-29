@@ -235,8 +235,8 @@
   <PP_EconomyHintToday>Попит і запас: останній годинний знімок. Продаж і ціни: зараз. Клік по товару — пропозиції, наведення — деталі.</PP_EconomyHintToday>
   <PP_EconomyHintHistory>Історичний знімок попиту й запасів та фактичні продажі за день. Ціни пропозицій за минулі дні невідомі.</PP_EconomyHintHistory>
   <PP_EconomyCollapse>Згорнути все</PP_EconomyCollapse>
-  <PP_EconomyListedNow>На продажу</PP_EconomyListedNow>
-  <PP_EconomyListedSample>Виставлено</PP_EconomyListedSample>
+  <PP_EconomyListedNow>У роздробі</PP_EconomyListedNow>
+  <PP_EconomyListedSample>Роздріб (зріз)</PP_EconomyListedSample>
   <PP_EconomyAskAverage>Сер. ціна</PP_EconomyAskAverage>
   <PP_EconomySoldAverage>Сер. продаж</PP_EconomySoldAverage>
   <PP_EconomyAskTip>Поточна ціна за одиницю, зважена за кількістю виставлених предметів. Для змішаних категорій не обчислюється.</PP_EconomyAskTip>
@@ -307,4 +307,12 @@
   <PP_OrderBlockedExport>Немає експортного складу або місця</PP_OrderBlockedExport>
   <PP_OrderBlockedBill>Верстат зайнятий іншим завданням</PP_OrderBlockedBill>
   <PP_OrderBlockedInputs>Немає доступної сировини, вхідного складу або постачальника</PP_OrderBlockedInputs>
+  <PP_OrderReadyStock>Товар виділено для доставки</PP_OrderReadyStock>
+  <PP_OrderWaitingCrop>Очікується врожай постачальника</PP_OrderWaitingCrop>
+  <PP_OrderWaitingStock>Очікується фізичний товар</PP_OrderWaitingStock>
+  <PP_OrderWaitingProduction>Очікується результат виробництва</PP_OrderWaitingProduction>
+  <PP_DiagnosticsOrderStock>Продавець: {0}; доступний товар {1}; виділено {2}; представників з перенесенням {3}; доступне срібло покупця {4}</PP_DiagnosticsOrderStock>
+  <PP_DiagnosticsSupplierStock>  {0} ({1}): у власності на території {2}, доступно для продажу {3}</PP_DiagnosticsSupplierStock>
+  <PP_DemandWholesaleAvailable>Вільна гуртова пропозиція</PP_DemandWholesaleAvailable>
+  <PP_DemandPublicStock>Громадські запаси</PP_DemandPublicStock>
 </LanguageData>

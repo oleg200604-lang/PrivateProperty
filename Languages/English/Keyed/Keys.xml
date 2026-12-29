@@ -235,8 +235,8 @@
   <PP_EconomyHintToday>Need and supply: latest hourly sample. Listed and asking prices: live. Click a product for offers; hover for details.</PP_EconomyHintToday>
   <PP_EconomyHintHistory>Historical hourly snapshot and actual daily sales. No historical asking prices.</PP_EconomyHintHistory>
   <PP_EconomyCollapse>Collapse all</PP_EconomyCollapse>
-  <PP_EconomyListedNow>Listed now</PP_EconomyListedNow>
-  <PP_EconomyListedSample>Listed (sample)</PP_EconomyListedSample>
+  <PP_EconomyListedNow>Retail listed</PP_EconomyListedNow>
+  <PP_EconomyListedSample>Retail (sample)</PP_EconomyListedSample>
   <PP_EconomyAskAverage>Avg. ask</PP_EconomyAskAverage>
   <PP_EconomySoldAverage>Avg. sold</PP_EconomySoldAverage>
   <PP_EconomyAskTip>Current asking price per unit, weighted by actual listed stack quantities. No mixed-category price.</PP_EconomyAskTip>
@@ -307,4 +307,12 @@
   <PP_OrderBlockedExport>No export storage or no room</PP_OrderBlockedExport>
   <PP_OrderBlockedBill>Existing bill occupies workbench</PP_OrderBlockedBill>
   <PP_OrderBlockedInputs>No feasible ingredients, input storage or supplier</PP_OrderBlockedInputs>
+  <PP_OrderReadyStock>Stock allocated for pickup</PP_OrderReadyStock>
+  <PP_OrderWaitingCrop>Waiting for supplier harvest</PP_OrderWaitingCrop>
+  <PP_OrderWaitingStock>Waiting for physical stock</PP_OrderWaitingStock>
+  <PP_OrderWaitingProduction>Waiting for recipe output</PP_OrderWaitingProduction>
+  <PP_DiagnosticsOrderStock>Seller: {0}; eligible stock {1}; allocated {2}; hauling representatives {3}; available buyer silver {4}</PP_DiagnosticsOrderStock>
+  <PP_DiagnosticsSupplierStock>  {0} ({1}): owned on plot {2}, eligible for sale {3}</PP_DiagnosticsSupplierStock>
+  <PP_DemandWholesaleAvailable>Unreserved wholesale stock</PP_DemandWholesaleAvailable>
+  <PP_DemandPublicStock>Public stock</PP_DemandPublicStock>
 </LanguageData>
