@@ -47,6 +47,8 @@ namespace PrivateProperty
 
         public bool autoProduction = true;
         public bool autoRawSupply; // explicit opt-in: may designate natural resource extraction
+        public float recruitmentPressure;
+        public int payrollStressDays;
         public bool autoHire = true;      // роботодавець сам наймає й звільняє за навантаженням
         public int maxEmployees = 2;      // верхня межа штату
         public float busyEma = 0.5f;      // частка запитів роботи, на які для працівників знайшлось діло у власності
@@ -111,6 +113,8 @@ namespace PrivateProperty
             AssetOwnership.TransferArea(this, previous, pawn);
             for (int i = residents.Count - 1; i >= 0; i--) RemoveResident(residents[i]);
             EmploymentUtility.EndAll(this);
+            recruitmentPressure = 0f;
+            payrollStressDays = 0;
             passes.Clear();
             owner = pawn;
             busyEma = 0.5f;
@@ -127,6 +131,8 @@ namespace PrivateProperty
             OrderUtility.CancelForArea(this);
             for (int i = residents.Count - 1; i >= 0; i--) RemoveResident(residents[i]);
             EmploymentUtility.EndAll(this);
+            recruitmentPressure = 0f;
+            payrollStressDays = 0;
             passes.Clear();
             type = value;
             map?.reachability.ClearCache();
@@ -255,6 +261,8 @@ namespace PrivateProperty
             Scribe_Values.Look(ref autoResidents, "autoResidents", true);
             Scribe_Collections.Look(ref residents, "residents", LookMode.Reference);
             Scribe_Values.Look(ref autoHire, "autoHire", true);
+            Scribe_Values.Look(ref recruitmentPressure, "recruitmentPressureV35", 0f);
+            Scribe_Values.Look(ref payrollStressDays, "payrollStressDaysV35", 0);
             Scribe_Values.Look(ref autoProduction, "autoProduction", true);
             Scribe_Values.Look(ref autoRawSupply, "autoRawSupply", false);
             Scribe_Values.Look(ref maxEmployees, "maxEmployees", 2);
@@ -269,6 +277,8 @@ namespace PrivateProperty
                 residents.RemoveAll(r => r == null);
                 if (employees == null) employees = new List<Contract>();
                 employees.RemoveAll(c => c == null || c.pawn == null);
+                recruitmentPressure = float.IsNaN(recruitmentPressure) ? 0f : Mathf.Clamp01(recruitmentPressure);
+                payrollStressDays = Mathf.Clamp(payrollStressDays, 0, 30);
                 passes.RemoveAll(g => g == null || g.pawn == null);
                 if (label.NullOrEmpty()) label = "PP_PrivateZoneLabel".Translate().ToString();
                 meshDirty = true;

@@ -295,4 +295,9 @@
   <PP_CustomerRating>Репутація серед покупців: {0}/100</PP_CustomerRating>
   <PP_EmployeeLoyalty>Лояльність працівника: {0}</PP_EmployeeLoyalty>
   <PP_RatingShort>Рейтинг</PP_RatingShort>
+  <PP_WagePolicyQuote>Ринкова: {0}/год · пропозиція: {1}/год</PP_WagePolicyQuote>
+  <PP_WagePolicyBudget>Виплати власника: ~{0}/добу · запас: {1} діб</PP_WagePolicyBudget>
+  <PP_WagePolicyBudgetTip>Прогноз для всіх підприємств власника за доступним сріблом після резервів замовлень. Це прогноз, а не фактичне резервування зарплат.</PP_WagePolicyBudgetTip>
+  <PP_WageRecentChange>ставка {0}/год</PP_WageRecentChange>
+  <PP_WageMarketRate>Ринок приватної праці: {0} срібла/год</PP_WageMarketRate>
 </LanguageData>

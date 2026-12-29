@@ -19,6 +19,12 @@ namespace PrivateProperty
         public int hiredTick;
         public float loyalty;
         public int observedHours;
+        public int lastWageChangeTick = -1;
+        public int lastWageDelta;
+        public int lastWorkSampleTick = -1;
+        public int workCreditTicks;
+        public int sampledDutyTicks;
+        public float recentDutyHours;
 
         public void ExposeData()
         {
@@ -28,6 +34,18 @@ namespace PrivateProperty
             Scribe_Values.Look(ref hiredTick, "hiredTick");
             Scribe_Values.Look(ref loyalty, "loyalty", 0f);
             Scribe_Values.Look(ref observedHours, "observedHours", 0);
+            Scribe_Values.Look(ref lastWageChangeTick, "lastWageChangeTickV35", -1);
+            Scribe_Values.Look(ref lastWageDelta, "lastWageDeltaV35", 0);
+            Scribe_Values.Look(ref lastWorkSampleTick, "lastWorkSampleTickV35", -1);
+            Scribe_Values.Look(ref workCreditTicks, "workCreditTicksV35", 0);
+            Scribe_Values.Look(ref sampledDutyTicks, "sampledDutyTicksV35", 0);
+            Scribe_Values.Look(ref recentDutyHours, "recentDutyHoursV35", 0f);
+            if (Scribe.mode == LoadSaveMode.PostLoadInit)
+            {
+                workCreditTicks = Mathf.Clamp(workCreditTicks, 0, GenDate.TicksPerHour * 2 - 1);
+                sampledDutyTicks = Mathf.Clamp(sampledDutyTicks, 0, GenDate.TicksPerDay);
+                recentDutyHours = float.IsNaN(recentDutyHours) ? 0f : Mathf.Clamp(recentDutyHours, 0f, 24f);
+            }
         }
     }
 
@@ -60,13 +78,7 @@ namespace PrivateProperty
         }
 
         /// <summary>Скільки срібла за годину пропонує цей роботодавець: ринкова ставка, трохи вища для заможних.</summary>
-        public int OfferFor(PropertyArea area)
-        {
-            GameComponent_Bank bank = GameComponent_Bank.Instance;
-            int balance = bank != null && area.Owner != null ? bank.Balance(area.Owner, ThingDefOf.Silver) : 0;
-            float factor = 1f + Mathf.Min(0.4f, balance / 10000f);
-            return Mathf.Max(1, Mathf.RoundToInt(marketWage * factor * Mathf.Clamp(EconomicBehavior.Factor(area.Owner, EconomicFactor.Wage), .5f, 2f)));
-        }
+        public int OfferFor(PropertyArea area) => EmploymentPolicy.Offer(area, marketWage);
 
         public override void ExposeData()
         {
@@ -98,16 +110,45 @@ namespace PrivateProperty
         }
 
         /// <summary>Робоча година за розкладом: саме за такі години роботодавець платить.</summary>
-        public static bool OnDuty(Pawn p)
+        public static bool OnDuty(Pawn p, PropertyArea area)
         {
-            return p != null && p.Spawned && !p.Downed && p.timetable != null
-                   && p.timetable.CurrentAssignment == TimeAssignmentDefOf.Work && p.Awake();
+            if (p == null || !p.Spawned || p.Map != area.map || p.Downed || !p.Awake() || p.timetable == null) return false;
+            // A scheduled shift is paid even when the employer temporarily has no task.
+            if (p.timetable.CurrentAssignment == TimeAssignmentDefOf.Work) return true;
+            // Ordinary vanilla Anything schedules are eligible for actual employer work as well.
+            Job job = p.CurJob;
+            if (job?.workGiverDef == null) return false;
+            return EmployerTarget(p, area, job.targetA) || EmployerTarget(p, area, job.targetB) || EmployerTarget(p, area, job.targetC);
+        }
+
+        private static bool EmployerTarget(Pawn p, PropertyArea area, LocalTargetInfo target)
+        {
+            if (!target.IsValid) return false;
+            if (target.Thing != null && (!target.Thing.Spawned || target.Thing.Map != p.Map)) return false;
+            IntVec3 cell = target.Cell;
+            return cell.InBounds(p.Map) && PrivateZoneUtility.GetAt(cell, p.Map) == area;
+        }
+
+        private static void SampleDuty(PropertyArea area)
+        {
+            int now = Find.TickManager.TicksGame;
+            foreach (Contract c in area.Employees)
+            {
+                int start = Math.Max(c.hiredTick, c.lastWorkSampleTick);
+                int elapsed = c.lastWorkSampleTick < 0 ? 0 : Math.Min(250, Math.Max(0, now - start));
+                c.lastWorkSampleTick = now;
+                if (elapsed > 0 && OnDuty(c.pawn, area))
+                {
+                    c.workCreditTicks = Math.Min(GenDate.TicksPerHour * 2 - 1, c.workCreditTicks + elapsed);
+                    c.sampledDutyTicks = Math.Min(GenDate.TicksPerDay, c.sampledDutyTicks + elapsed);
+                }
+            }
         }
 
         public static bool IsCandidate(Pawn p, PropertyArea area, bool allowEmployed = false)
         {
             if (p == null || p.Dead || p.Downed || !p.Spawned || p.Faction != Faction.OfPlayer) return false;
-            if (!p.RaceProps.Humanlike || p.IsPrisoner || p == area.Owner || area.IsResident(p)) return false;
+            if (!p.RaceProps.Humanlike || p.IsPrisoner || p.IsSlaveOfColony || p == area.Owner || area.IsResident(p)) return false;
             if (p.ageTracker == null || p.ageTracker.AgeBiologicalYears < 18) return false;
             if (p.workSettings == null || !p.workSettings.EverWork) return false;
             return allowEmployed || EmployerAreaOf(p) == null;
@@ -119,6 +160,12 @@ namespace PrivateProperty
             int best = p.skills != null && p.skills.skills.Count > 0 ? p.skills.skills.Max(s => s.Level) : 0;
             GameComponent_Labor labor = GameComponent_Labor.Instance;
             return ((labor != null ? labor.marketWage : GameComponent_Labor.BaseWage) * 0.8f + 0.05f * best) * Mathf.Clamp(EconomicBehavior.Factor(p, EconomicFactor.WageSensitivity), .5f, 2f);
+        }
+
+        private static float Reservation(Pawn p, PropertyArea area)
+        {
+            float former = GameComponent_Reputation.Instance?.FormerLoyalty(p, area.Owner) ?? 0f;
+            return Reservation(p) * (1f + Mathf.Clamp(-former / 100f, 0f, 1f) * .35f);
         }
 
         // ---------- Метрики навантаження ----------
@@ -175,11 +222,11 @@ namespace PrivateProperty
         // ---------- Цикл роботодавця ----------
 
         /// <summary>Викликається раз на 250 тіків для кожної власності. true, якщо змінились контракти.</summary>
-        public static bool Tick(PropertyArea area, bool hourly, bool daily)
+        public static bool Tick(PropertyArea area, bool hourly)
         {
             Pawn owner = area.Owner;
             bool removed = area.Employees.RemoveAll(c => c == null || c.pawn == null || c.pawn.Dead || c.pawn.Destroyed ||
-                c.pawn.Faction != Faction.OfPlayer) > 0;
+                c.pawn.Faction != Faction.OfPlayer || c.pawn.IsPrisoner || c.pawn.IsSlaveOfColony) > 0;
             if (owner == null || owner.Dead || area.map == null) return removed;
             if (area.type == PrivateZoneType.Residence || area.type == PrivateZoneType.Public)
             {
@@ -191,8 +238,8 @@ namespace PrivateProperty
             area.backlogEma = Mathf.Lerp(area.backlogEma, SampleBacklog(area), 0.006f);
 
             bool changed = removed;
+            SampleDuty(area);
             if (hourly) changed |= PayHour(area);
-            if (daily) changed |= Daily(area);
             return changed;
         }
 
@@ -206,8 +253,9 @@ namespace PrivateProperty
             foreach (Contract c in area.Employees.ToList())
             {
                 // A new contract cannot be paid at the same hour boundary as an old contract.
-                if (c.hiredTick >= Find.TickManager.TicksGame || c.pawn?.Map != area.map ||
-                    !OnDuty(c.pawn) || c.wagePerHour <= 0) continue;
+                if (c.hiredTick >= Find.TickManager.TicksGame || c.workCreditTicks < GenDate.TicksPerHour ||
+                    c.wagePerHour <= 0) continue;
+                c.workCreditTicks -= GenDate.TicksPerHour; // one observed hour, one attempted transfer
                 if (bank.TryTransfer(owner, c.pawn, ThingDefOf.Silver, c.wagePerHour))
                 {
                     GameComponent_Market.Instance?.ObservePrivateWage(area, c.wagePerHour);
@@ -227,22 +275,19 @@ namespace PrivateProperty
             return changed;
         }
 
-        private static bool Daily(PropertyArea area)
+        private static bool DailyPrepare(PropertyArea area)
         {
             if (!area.autoHire) return false;
-            GameComponent_Labor labor = GameComponent_Labor.Instance;
+            var labor = GameComponent_Labor.Instance;
             int now = Find.TickManager.TicksGame;
             bool changed = false;
-
-            // Ліміт знизили: зайвих звільняємо.
-            while (area.Employees.Count > area.maxEmployees)
+            int limit = Math.Max(0, Math.Min(MaxEmployeesLimit, area.maxEmployees));
+            while (area.Employees.Count > limit)
             {
                 Fire(area, area.Employees[area.Employees.Count - 1], "PP_EmployeeFiredIdle");
                 labor?.NoteLayoff();
                 changed = true;
             }
-
-            // Простій: працівники без роботи для роботодавця й черги немає — звільняємо останнього найнятого.
             if (area.Employees.Count > 0 && area.busyEma <= FireBusy && area.backlogEma < 1f)
             {
                 Contract last = area.Employees[area.Employees.Count - 1];
@@ -250,62 +295,142 @@ namespace PrivateProperty
                 {
                     Fire(area, last, "PP_EmployeeFiredIdle");
                     labor?.NoteLayoff();
-                    return true;
+                    changed = true;
                 }
             }
-
-            // Черга є, а працівників бракує (нема або всі зайняті) — наймаємо.
-            if (area.Employees.Count < area.maxEmployees && area.backlogEma >= HireBacklog
-                && (area.Employees.Count == 0 || area.busyEma >= HireBusy))
-                changed |= TryHire(area);
-
             return changed;
         }
 
-        private static bool TryHire(PropertyArea area)
+        private static bool Vacancy(PropertyArea area) => area.autoHire &&
+            area.Employees.Count < Math.Max(0, Math.Min(MaxEmployeesLimit, area.maxEmployees)) &&
+            area.backlogEma >= HireBacklog && (area.Employees.Count == 0 || area.busyEma >= HireBusy);
+
+        private sealed class HireOffer
         {
-            GameComponent_Bank bank = GameComponent_Bank.Instance;
-            GameComponent_Labor labor = GameComponent_Labor.Instance;
-            Pawn owner = area.Owner;
-            if (bank == null || labor == null) return false;
-
-            int offer = labor.OfferFor(area);
-            if (TransactionBudget.Available(owner) < offer * 16L * Mathf.Clamp(EconomicBehavior.Factor(owner, EconomicFactor.Reserve), .5f, 3f)) return false; // не потягне навіть пару змін
-
-            List<Pawn> candidates = area.map.mapPawns.FreeColonistsSpawned.Where(p => IsCandidate(p, area, true)).Where(p => EmployerAreaOf(p) != area).ToList();
-            if (candidates.Count == 0) return false;
-
-            List<Pawn> willing = candidates.Where(p => offer >= Reservation(p) && CanSwitch(p, area, offer)).ToList();
-            if (willing.Count == 0)
-            {
-                labor.NoteFailedHire(); // ставка замала: ринок праці її підніме
-                return false;
-            }
-
-            Pawn hire = willing.OrderByDescending(p => EmploymentRelations.OfferAppeal(p, area, offer) / Mathf.Max(1f, Reservation(p))).ThenBy(p => p.thingIDNumber).First();
-            PropertyArea previous = EmployerAreaOf(hire);
-            if (previous != null)
-            {
-                Contract old = previous.Employees.Find(c => c.pawn == hire);
-                if (old == null || !CanSwitch(hire, area, offer)) return false;
-                Fire(previous, old, "PP_EmployeeSwitch");
-            }
-            area.Employees.Add(new Contract { pawn = hire, wagePerHour = offer, hiredTick = Find.TickManager.TicksGame,
-                loyalty = GameComponent_Reputation.Instance?.FormerLoyalty(hire, owner) ?? 0f });
-            area.map?.reachability.ClearCache();
-            area.busyEma = 0.5f; // новачка не судимо одразу
-            Messages.Message("PP_EmployeeHired".Translate(owner.LabelShort, hire.LabelShort, offer),
-                new LookTargets(hire), MessageTypeDefOf.PositiveEvent, false);
-            return true;
+            internal PropertyArea area;
+            internal Pawn pawn;
+            internal int wage;
+            internal float utility;
         }
 
-        private static bool CanSwitch(Pawn p, PropertyArea target, int offer)
+        // All properties finish payroll first. Then everyone reviews wages; only then compare vacancies.
+        // No order-of-map or order-of-plot preference for a worker's choice.
+        public static void RunDaily()
+        {
+            var labor = GameComponent_Labor.Instance;
+            if (labor == null) return;
+            var businesses = EmploymentPolicy.Businesses();
+            foreach (var area in businesses)
+            {
+                foreach (var c in area.Employees)
+                {
+                    float hours = c.sampledDutyTicks / (float)GenDate.TicksPerHour;
+                    if (Find.TickManager.TicksGame - c.hiredTick >= GenDate.TicksPerDay)
+                        c.recentDutyHours = Mathf.Max(hours, c.recentDutyHours * .8f);
+                    c.sampledDutyTicks = 0;
+                }
+                DailyPrepare(area);
+                if (area.Employees.Count == 0) area.payrollStressDays = 0;
+            }
+            // No money moves in this daily matching pass; take one backing snapshot.
+            bool backed = BankUtility.Backed(ThingDefOf.Silver);
+            foreach (var area in businesses.OrderBy(a => a.Owner.thingIDNumber).ThenBy(a => a.map.uniqueID).ThenBy(a => a.id))
+                EmploymentPolicy.Review(area, businesses, backed);
+
+            var offers = new List<HireOffer>();
+            var affordableVacancies = new HashSet<PropertyArea>();
+            foreach (var area in businesses)
+            {
+                if (!Vacancy(area))
+                {
+                    area.recruitmentPressure = Mathf.Max(0f, area.recruitmentPressure - .15f);
+                    continue;
+                }
+                int wage = labor.OfferFor(area);
+                long payroll = EmploymentPolicy.DailyPayroll(businesses, area.Owner);
+                // Current workers are part of the same owner-wide reserve; new offers cannot double-spend it.
+                var candidates = area.map.mapPawns.FreeColonistsSpawned.Where(p => IsCandidate(p, area, true))
+                    .Where(p => CanConsider(p, area)).ToList();
+                foreach (var pawn in candidates)
+                {
+                    if (!EmploymentPolicy.CanAfford(area.Owner, payroll + (long)wage * EmploymentPolicy.ForecastHours(pawn), backed)) continue;
+                    affordableVacancies.Add(area);
+                    if (wage < Reservation(pawn, area) || !CanSwitch(pawn, area, wage)) continue;
+                    var previous = EmployerAreaOf(pawn);
+                    float minimum = Mathf.Max(1f, Reservation(pawn, area));
+                    if (previous != null)
+                    {
+                        var old = previous.ContractOf(pawn);
+                        if (old != null)
+                            minimum = Mathf.Max(minimum, EmploymentRelations.OfferAppeal(pawn, previous, old.wagePerHour));
+                    }
+                    offers.Add(new HireOffer { area = area, pawn = pawn, wage = wage,
+                        utility = EmploymentRelations.OfferAppeal(pawn, area, wage) / minimum });
+                }
+            }
+            var hiredAreas = new HashSet<PropertyArea>();
+            var moved = new HashSet<Pawn>();
+            foreach (var o in offers.OrderByDescending(o => o.utility).ThenBy(o => o.pawn.thingIDNumber)
+                .ThenBy(o => o.area.map.uniqueID).ThenBy(o => o.area.id))
+            {
+                if (hiredAreas.Contains(o.area) || moved.Contains(o.pawn) ||
+                    !Vacancy(o.area) || !IsCandidate(o.pawn, o.area, true) ||
+                    o.wage < Reservation(o.pawn, o.area) || !CanSwitch(o.pawn, o.area, o.wage)) continue;
+                long payroll = EmploymentPolicy.DailyPayroll(businesses, o.area.Owner);
+                if (!EmploymentPolicy.CanAfford(o.area.Owner, payroll + (long)o.wage * EmploymentPolicy.ForecastHours(o.pawn), backed)) continue;
+                var previous = EmployerAreaOf(o.pawn);
+                if (previous != null)
+                {
+                    var old = previous.ContractOf(o.pawn);
+                    if (old == null) continue;
+                    Fire(previous, old, "PP_EmployeeSwitch");
+                }
+                int now = Find.TickManager.TicksGame;
+                o.area.Employees.Add(new Contract { pawn = o.pawn, wagePerHour = o.wage, hiredTick = now,
+                    lastWorkSampleTick = now, loyalty = GameComponent_Reputation.Instance?.FormerLoyalty(o.pawn, o.area.Owner) ?? 0f });
+                o.area.map?.reachability.ClearCache();
+                o.area.busyEma = .5f;
+                hiredAreas.Add(o.area);
+                moved.Add(o.pawn);
+                Messages.Message("PP_EmployeeHired".Translate(o.area.Owner.LabelShort, o.pawn.LabelShort, o.wage),
+                    new LookTargets(o.pawn), MessageTypeDefOf.PositiveEvent, false);
+            }
+            foreach (var area in businesses.Where(a => a.autoHire && (Vacancy(a) || hiredAreas.Contains(a))))
+            {
+                if (hiredAreas.Contains(area))
+                    area.recruitmentPressure = Mathf.Max(0f, area.recruitmentPressure - .2f);
+                else if (affordableVacancies.Contains(area))
+                {
+                    // If the shared owner budget was spent on another vacancy, don't mistake poverty for labour scarcity.
+                    long payroll = EmploymentPolicy.DailyPayroll(businesses, area.Owner);
+                    if (EmploymentPolicy.CanAfford(area.Owner, payroll + (long)labor.OfferFor(area) * 8, backed))
+                    {
+                        area.recruitmentPressure = Mathf.Min(1f, area.recruitmentPressure + .2f);
+                        labor.NoteFailedHire();
+                    }
+                    else area.recruitmentPressure = Mathf.Max(0f, area.recruitmentPressure - .1f);
+                }
+                else area.recruitmentPressure = Mathf.Max(0f, area.recruitmentPressure - .1f);
+            }
+        }
+
+        private static bool CanConsider(Pawn p, PropertyArea target)
         {
             var previous = EmployerAreaOf(p);
             if (previous == null) return true;
             if (previous == target || previous.Owner == target.Owner || previous.map != target.map) return false;
-            var old = previous.Employees.Find(c => c.pawn == p);
-            if (old == null || (old.unpaidHours == 0 && Find.TickManager.TicksGame - old.hiredTick < 3 * GenDate.TicksPerDay)) return false;
+            var old = previous.ContractOf(p);
+            return old != null && (old.unpaidHours > 0 ||
+                Find.TickManager.TicksGame - old.hiredTick >= 3 * GenDate.TicksPerDay);
+        }
+
+        private static bool CanSwitch(Pawn p, PropertyArea target, int offer)
+        {
+            if (!CanConsider(p, target)) return false;
+            var previous = EmployerAreaOf(p);
+            if (previous == null) return true;
+            var old = previous.ContractOf(p);
+            if (old == null) return false;
             float loyalty = Mathf.Clamp(old.loyalty / 100f, -1f, 1f);
             float desire = Mathf.Clamp(EconomicBehavior.Factor(p, EconomicFactor.JobChangeDesire), .5f, 2f);
             float threshold = Mathf.Clamp(1f + (.2f + .35f * loyalty) / desire, 1.05f, 2f);
@@ -362,7 +487,7 @@ namespace PrivateProperty
                             if (t == null || !t.Spawned || PrivateZoneUtility.GetAt(t.Position, t.Map) != area) continue;
                             if (!AssetOwnership.CanUse(t, pawn) || !scanner.HasJobOnThing(pawn, t, false)) continue;
                             Job job = scanner.JobOnThing(pawn, t, false);
-                            if (job != null) return job;
+                            if (job != null) { if (job.workGiverDef == null) job.workGiverDef = scanner.def; return job; }
                         }
                 }
 
@@ -375,7 +500,7 @@ namespace PrivateProperty
                             if (PrivateZoneUtility.GetAt(c, pawn.Map) != area) continue;
                             if (!scanner.HasJobOnCell(pawn, c, false)) continue;
                             Job job = scanner.JobOnCell(pawn, c, false);
-                            if (job != null) return job;
+                            if (job != null) { if (job.workGiverDef == null) job.workGiverDef = scanner.def; return job; }
                         }
                 }
             }

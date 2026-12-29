@@ -12,6 +12,11 @@ namespace PrivateProperty
     {
         private readonly PropertyArea p;
         private Vector2 scroll;
+        private long nextWageRefresh;
+        private Pawn wageOwner;
+        private int cachedOffer;
+        private long cachedPayroll;
+        private long cachedAvailable;
 
         private static readonly Color[] Presets =
         {
@@ -50,7 +55,7 @@ namespace PrivateProperty
             if (p.map == null || p.map != Find.CurrentMap ||
                 MapComponent_Properties.Of(p.map)?.properties.Contains(p) != true) { Close(); return; }
             float w = inRect.width - 18f;
-            float contentHeight = 850f + 48f * Math.Max(1, p.Employees.Count);
+            float contentHeight = 930f + 48f * Math.Max(1, p.Employees.Count);
             Widgets.BeginScrollView(inRect, ref scroll, new Rect(0f, 0f, w, contentHeight));
             float y = 0f;
 
@@ -117,6 +122,26 @@ namespace PrivateProperty
                 Widgets.Label(new Rect(0f, y, w, 24f), "PP_CustomerRating".Translate(rating.ToString("0")));
                 y += 26f;
             }
+            if (EmploymentPolicy.IsBusiness(p))
+            {
+                var labor = GameComponent_Labor.Instance;
+                long now = System.Diagnostics.Stopwatch.GetTimestamp();
+                if (now >= nextWageRefresh || wageOwner != p.Owner)
+                {
+                    wageOwner = p.Owner;
+                    cachedOffer = labor?.OfferFor(p) ?? 0;
+                    cachedPayroll = EmploymentPolicy.DailyPayroll(EmploymentPolicy.Businesses(), p.Owner);
+                    cachedAvailable = TransactionBudget.Available(p.Owner);
+                    nextWageRefresh = now + System.Diagnostics.Stopwatch.Frequency;
+                }
+                Widgets.Label(new Rect(0f, y, w, 24f), "PP_WagePolicyQuote".Translate(
+                    (labor?.marketWage ?? GameComponent_Labor.BaseWage).ToString("0.0"), cachedOffer));
+                y += 26f;
+                Widgets.Label(new Rect(0f, y, w, 24f), "PP_WagePolicyBudget".Translate(cachedPayroll,
+                    cachedPayroll > 0 ? (cachedAvailable / (double)cachedPayroll).ToString("0.0") : "—"));
+                TooltipHandler.TipRegion(new Rect(0f, y, w, 24f), "PP_WagePolicyBudgetTip".Translate());
+                y += 26f;
+            }
             if (p.Employees.Count == 0)
             {
                 Widgets.Label(new Rect(0f, y, w, 24f), "PP_NoEmployees".Translate());
@@ -129,7 +154,10 @@ namespace PrivateProperty
                 if (Widgets.ButtonText(new Rect(w - 105f, y, 105f, 24f), "PP_Fire".Translate()))
                     EmploymentUtility.Fire(p, contract, "PP_EmployeeFiredIdle");
                 y += 24f;
-                Widgets.Label(new Rect(0f, y, w, 22f), "PP_EmployeeLoyalty".Translate(contract.loyalty.ToString("+0;-0;0")));
+                string loyalty = "PP_EmployeeLoyalty".Translate(contract.loyalty.ToString("+0;-0;0")).ToString();
+                if (contract.lastWageDelta != 0 && Find.TickManager.TicksGame - contract.lastWageChangeTick < 3 * GenDate.TicksPerDay)
+                    loyalty += "  •  " + "PP_WageRecentChange".Translate(contract.lastWageDelta.ToString("+0;-0;0"));
+                Widgets.Label(new Rect(0f, y, w, 22f), loyalty.Truncate(w));
                 y += 24f;
             }
             Widgets.CheckboxLabeled(new Rect(0f, y, w, 24f), "PP_AutoHire".Translate(), ref p.autoHire);
