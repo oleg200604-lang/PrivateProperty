@@ -4,7 +4,7 @@ from math import ceil
 r=Path(__file__).resolve().parents[1]
 read=lambda f:(r/'Source'/f).read_text()
 a=read('AutoProduction.cs'); s=read('SupplierCompetition.cs'); o=read('Orders.cs'); d=read('MarketDemand.cs')
-assert 'quotes.OrderByDescending(q => q.score)' in a and 'if (quote.commit()) return true' in a
+assert 'quotes.OrderByDescending(q => o.buyerAreaId >= 0 && q.physical).ThenByDescending(q => q.score)' in a and 'if (quote.commit()) return true' in a
 assert 'SupplierCompetition.Uncommitted(comp, map, o.def)' in a
 assert 'SupplierCompetition.ActualFit(demand, example)' in a
 assert 'SupplierCompetition.Bind(o, example)' in a and 'SupplierCompetition.Matches(o, t)' in o

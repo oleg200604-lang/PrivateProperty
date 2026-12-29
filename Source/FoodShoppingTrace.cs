@@ -56,20 +56,30 @@ namespace PrivateProperty
     {
         [System.ThreadStatic] private static Pawn buyer;
         [System.ThreadStatic] private static Thing item;
+        [System.ThreadStatic] private static PropertyArea orderArea;
         private readonly Pawn oldBuyer;
         private readonly Thing oldItem;
-        private RetailCheck(Pawn p, Thing t)
+        private readonly PropertyArea oldArea;
+        private RetailCheck(Pawn p, Thing t, PropertyArea area = null)
         {
-            oldBuyer = buyer; oldItem = item;
-            buyer = p; item = t;
+            oldBuyer = buyer; oldItem = item; oldArea = orderArea;
+            buyer = p; item = t; orderArea = p == null ? null : area;
+            orderArea?.map?.reachability.ClearCache();
         }
         internal static RetailCheck Enter(Pawn p, ShopStore s, Thing t) =>
             new RetailCheck(s != null && p != null && s.Owner != p && s.Lists(t) ? p : null, t);
         // Only a representative with a real, allocated contract may evaluate/reserve this exact stack.
         // This is a scoped visibility exception, not permission to use foreign goods normally.
         internal static RetailCheck EnterOrder(Pawn p, ProductionOrder order, Thing t) =>
-            new RetailCheck(order != null && OrderUtility.OrderFor(p, t) == order ? p : null, t);
+            new RetailCheck(order != null && OrderUtility.OrderFor(p, t) == order ? p : null, t,
+                t != null && t.Spawned ? PrivateZoneUtility.GetAt(t.Position, t.Map) : null);
+        internal static bool AllowsArea(Pawn p, PropertyArea area) =>
+            buyer != null && buyer == p && orderArea != null && orderArea == area;
         internal static bool Matches(Pawn p, Thing t) => buyer != null && buyer == p && item == t;
-        public void Dispose() { buyer = oldBuyer; item = oldItem; }
+        public void Dispose()
+        {
+            orderArea?.map?.reachability.ClearCache();
+            buyer = oldBuyer; item = oldItem; orderArea = oldArea;
+        }
     }
 }

@@ -88,12 +88,14 @@ namespace PrivateProperty
                 AutoProduction.Active(o) && StorageRoles.MapOf(StorageRoles.FindByKey(o.destKey)) == map).OrderBy(o => o.id))
             {
                 string reason = o.planningReason.NullOrEmpty() ? ("PP_OrderStatus" + o.status).Translate().ToString() : o.planningReason.Translate().ToString();
-                lines.Add("#" + o.id + " " + o.def.LabelCap + " " + o.delivered + "/" + o.quantity + " (+" + o.ready + ") — " + reason);
+                lines.Add("#" + o.id + " " + o.def.LabelCap + " " + o.Arrived + "/" + o.quantity + " (+" + o.ready + ") — " + reason);
                 if (o.status != OrderStatus.Accepted) continue;
+                lines.Add("PP_DeliveryProgress".Translate(o.Arrived, o.delivered, o.quantity));
+                if (!o.deliveryReason.NullOrEmpty())
+                    lines.Add(o.deliveryReason.Translate() + " — " + (o.deliveryCarrier ?? "") + " @ " + o.deliveryAttemptTick);
                 string seller = OrderUtility.Seller(o)?.LabelShort.ToString() ?? "PP_OrderColony".Translate().ToString();
                 long stock = OrderUtility.SourceThings(o).Where(t => OrderUtility.AcceptsActual(o, t)).Sum(t => (long)t.stackCount);
-                int carriers = map.mapPawns.FreeColonistsSpawned.Count(p => OrderUtility.IsRepresentative(p, o) &&
-                    p.workSettings?.EverWork == true && p.workSettings.WorkIsActive(WorkTypeDefOf.Hauling));
+                int carriers = map.mapPawns.FreeColonistsSpawned.Count(p => OrderUtility.CanCarryFor(p, o));
                 lines.Add("PP_DiagnosticsOrderStock".Translate(seller, stock, o.ready, carriers, TransactionBudget.Available(o.buyerPawn, o)));
                 foreach (var area in OrderUtility.Enterprises().Where(a => a.map == map))
                 {

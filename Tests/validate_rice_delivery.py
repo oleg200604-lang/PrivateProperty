@@ -12,7 +12,7 @@ assert 'AutoProduction.TryReplaceStalledRaw(comp, o)' in raw
 assert 'OrderUtility.AllocatedFor(o, t) > 0' in a and 'price > o.agreedPerUnit' in a
 assert 'SupplierCompetition.Uncommitted(comp, map, o.def)' in a
 assert 'OrderUtility.Cancel(o);' in a and 'replacement.parentOrderId = o.parentOrderId' in a
-assert 'OrderUtility.NoteParentProgress(o)' in o and 'OrderUtility.NoteParentProgress(replacement)' in a
+assert 'NoteParentProgress(o)' in o and 'OrderUtility.NoteParentProgress(replacement)' in a
 assert 'RetailCheck.EnterOrder(pawn, o, t)' in o
 assert 'OrderUtility.OrderFor(p, t) == order' in read('FoodShoppingTrace.cs')
 assert '!ShopConsumer.RoutineFood(pawn, def)' in m and 'HasBabyFoodDemand(map, key, row.def)' in a
@@ -35,7 +35,7 @@ def replace(remaining, stock, committed, ask, agreed, budget, current=0, hours=2
     return min(remaining,max(stock-committed,0),budget//ask)
 assert replace(60,355,80,1,1,60)==60
 assert replace(60,355,350,1,1,60)==5
-assert replace(60,355,80,2,1,60)==0 # no unilateral price hike
+assert replace(60,355,80,2,1,60)==0 # historical same-price reroute; v38 creates separate bounded higher-price contract
 assert replace(60,355,80,1,1,20)==20
 assert replace(60,355,80,1,1,60,current=1)==0
 # A previous partially delivered shipment remains paid, the replacement buys only the remainder.

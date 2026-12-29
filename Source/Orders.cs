@@ -20,7 +20,21 @@ namespace PrivateProperty
         public int id;
         public ThingDef def;
         public int quantity;
-        public int delivered;           // скільки вже забрав представник покупця
+        public int delivered;           // paid/collected quantity (existing save and budget field)
+        public int arrived = -1;        // physically confirmed at destination; -1 migrates legacy saves
+        public Thing shipment;         // exact paid stack, one outstanding shipment per local order
+        public int shipmentCount;
+        public string deliveryReason;
+        public int deliveryAttemptTick;
+        public string deliveryCarrier;
+        public int Arrived => DeliveryAccounting.LegacyArrived(arrived, delivered);
+        public bool InTransit => shipmentCount > 0;
+        public void Trace(string reason, Pawn carrier = null)
+        {
+            deliveryReason = reason;
+            deliveryAttemptTick = Find.TickManager.TicksGame;
+            deliveryCarrier = carrier?.LabelShort.ToString();
+        }
         public int ready;               // скільки готового лежить на експорті для цього замовлення (рахується)
         public Pawn buyerPawn;          // власник магазину; null = колонія
         public string destKey;          // ключ складу-призначення (див. StorageRoles.KeyOf); null = найкращий склад колонії
@@ -48,7 +62,7 @@ namespace PrivateProperty
         public List<string> billIds = new List<string>();
         public List<int> benchIds = new List<int>();
 
-        public int Remaining => quantity - delivered;
+        public int Remaining => DeliveryAccounting.Unpaid(quantity, delivered);
 
         public PropertyArea Supplier()
         {
@@ -63,6 +77,12 @@ namespace PrivateProperty
             Scribe_Defs.Look(ref def, "def");
             Scribe_Values.Look(ref quantity, "quantity");
             Scribe_Values.Look(ref delivered, "delivered");
+            Scribe_Values.Look(ref arrived, "arrivedV38", -1);
+            Scribe_References.Look(ref shipment, "shipmentV38");
+            Scribe_Values.Look(ref shipmentCount, "shipmentCountV38");
+            Scribe_Values.Look(ref deliveryReason, "deliveryReasonV38");
+            Scribe_Values.Look(ref deliveryAttemptTick, "deliveryAttemptTickV38");
+            Scribe_Values.Look(ref deliveryCarrier, "deliveryCarrierV38");
             Scribe_Values.Look(ref ready, "ready");
             Scribe_References.Look(ref buyerPawn, "buyerPawn");
             Scribe_Values.Look(ref destKey, "destKey");
@@ -95,6 +115,7 @@ namespace PrivateProperty
             Scribe_Collections.Look(ref benchIds, "benchIds", LookMode.Value);
             if (Scribe.mode == LoadSaveMode.PostLoadInit)
             {
+                if (arrived < 0) arrived = delivered; // earlier releases recorded collection, not arrival
                 if (billIds == null) billIds = new List<string>();
                 if (benchIds == null) benchIds = new List<int>();
                 if (rawTargets == null) rawTargets = new List<int>();
@@ -389,6 +410,12 @@ namespace PrivateProperty
             RemoveBills(order);
             RawSupply.ClearMarks(order);
             order.status = OrderStatus.Cancelled;
+            if (order.InTransit)
+            {
+                order.Trace("PP_DeliveryCancelledPaid");
+                order.shipment = null;
+                order.shipmentCount = 0;
+            }
             if (order.automatic) order.lastProgressTick = Find.TickManager.TicksGame;
             order.ready = 0;
             var comp = GameComponent_Orders.Instance;
@@ -467,8 +494,19 @@ namespace PrivateProperty
             bool any = false;
             foreach (ProductionOrder o in comp.Orders.Where(x => x.status == OrderStatus.Accepted).OrderBy(x => x.id).ToList())
             {
-                if (!SourceValid(o) || !BuyerStoreValid(o)) { Cancel(o); continue; }
-                if (o.delivered >= o.quantity)
+                if (!BuyerStoreValid(o)) { Cancel(o); continue; }
+                if (o.InTransit)
+                {
+                    if (o.shipment?.stackCount == o.shipmentCount && AtDestination(o, o.shipment)) ConfirmArrival(o, o.shipment, null);
+                    if (o.InTransit)
+                    {
+                        o.ready = 0;
+                        if (o.shipment == null || o.shipment.Destroyed || AssetOwnership.OwnerOf(o.shipment) != o.buyerPawn ||
+                            o.shipment.stackCount != o.shipmentCount)
+                            o.Trace("PP_DeliveryTrackingLost");
+                    }
+                }
+                if (DeliveryAccounting.Complete(o.quantity, o.delivered, o.Arrived, o.shipmentCount))
                 {
                     RemoveBills(o);
                     RawSupply.ClearMarks(o);
@@ -477,6 +515,7 @@ namespace PrivateProperty
                     Messages.Message("PP_OrderDone".Translate(o.quantity, o.def.label), MessageTypeDefOf.PositiveEvent, false);
                     continue;
                 }
+                if (!SourceValid(o)) { if (!o.InTransit) Cancel(o); continue; }
                 int remaining = o.Remaining;
                 foreach (Thing t in SourceThings(o).Where(t => AcceptsActual(o, t)).OrderBy(t => t.thingIDNumber))
                 {
@@ -486,10 +525,18 @@ namespace PrivateProperty
                     remaining -= count;
                     if (remaining <= 0) break;
                 }
+                if (o.InTransit) { o.ready = 0; continue; }
                 o.ready = o.Remaining - remaining;
                 o.planningReason = o.ready > 0 ? "PP_OrderReadyStock" : o.rawProduction ? "PP_OrderWaitingCrop" :
                     o.stockOnly ? "PP_OrderWaitingStock" : "PP_OrderWaitingProduction";
-                if (o.ready > 0) any = true;
+                if (o.ready > 0)
+                {
+                    if (o.payBlockedUntil > Find.TickManager.TicksGame) continue;
+                    any = true;
+                    if (!Find.Maps.Any(m => m.uniqueID == o.supplierMapId &&
+                        m.mapPawns.FreeColonistsSpawned.Any(p => CanCarryFor(p, o))))
+                        o.Trace("PP_DeliveryNoCarrier");
+                }
             }
             comp.HasReady = any;
         }
@@ -562,9 +609,65 @@ namespace PrivateProperty
             int now = Find.TickManager.TicksGame;
             foreach (ProductionOrder o in comp.Orders.OrderBy(x => x.id))
             {
-                if (o.status != OrderStatus.Accepted || o.ready <= 0 || o.def != stack.def || o.payBlockedUntil > now ||
+                if (o.status != OrderStatus.Accepted || o.InTransit || o.ready <= 0 || o.def != stack.def || o.payBlockedUntil > now ||
                     o.supplierMapId != stack.Map.uniqueID || !IsRepresentative(pawn, o) || !AcceptsActual(o, stack)) continue;
                 if (AllocatedFor(o, stack) > 0) return o;
+            }
+            return null;
+        }
+
+        internal static bool CanCarryFor(Pawn pawn, ProductionOrder o) =>
+            IsRepresentative(pawn, o) && pawn.workSettings?.EverWork == true &&
+            pawn.workSettings.WorkIsActive(WorkTypeDefOf.Hauling) && pawn.carryTracker != null &&
+            pawn.health.capacities.CapableOf(PawnCapacityDefOf.Manipulation);
+
+        internal static ProductionOrder ShipmentFor(Pawn pawn, Thing t)
+        {
+            if (t == null || t.Destroyed) return null;
+            return GameComponent_Orders.Instance?.Orders.FirstOrDefault(o =>
+                o.status == OrderStatus.Accepted && o.InTransit && o.shipment == t &&
+                t.stackCount == o.shipmentCount && AssetOwnership.OwnerOf(t) == o.buyerPawn &&
+                IsRepresentative(pawn, o) && BuyerStoreValid(o) && (o.destKey == null ||
+                    StorageRoles.MapOf(StorageRoles.FindByKey(o.destKey)) == pawn.Map));
+        }
+
+        internal static bool AtDestination(ProductionOrder o, Thing t) =>
+            t != null && !t.Destroyed && t.Spawned && AssetOwnership.OwnerOf(t) == o.buyerPawn &&
+            t.stackCount >= o.shipmentCount && o.destKey != null &&
+            StorageRoles.FindByKey(o.destKey) is ISlotGroupParent store &&
+            StorageRoles.MapOf(store) == t.Map && t.Position.GetSlotGroup(t.Map)?.parent == store;
+
+        internal static void ConfirmArrival(ProductionOrder o, Thing dropped, Pawn carrier)
+        {
+            if (!o.InTransit || dropped == null || dropped.Destroyed || !dropped.Spawned ||
+                AssetOwnership.OwnerOf(dropped) != o.buyerPawn ||
+                (o.destKey != null && !AtDestination(o, dropped))) return;
+            o.arrived = DeliveryAccounting.Confirm(o.Arrived, o.delivered, o.shipmentCount);
+            o.shipmentCount = 0;
+            o.shipment = null;
+            o.lastProgressTick = Find.TickManager.TicksGame;
+            o.Trace("PP_DeliveryArrived", carrier);
+            NoteParentProgress(o);
+        }
+
+        private static Job RecoverShipment(Pawn pawn)
+        {
+            var comp = GameComponent_Orders.Instance;
+            if (comp == null) return null;
+            foreach (var o in comp.Orders.Where(x => x.status == OrderStatus.Accepted && x.InTransit).OrderBy(x => x.id))
+            {
+                Thing t = o.shipment;
+                if (ShipmentFor(pawn, t) != o || !CanCarryFor(pawn, o)) continue;
+                bool carrying = pawn.carryTracker.CarriedThing == t;
+                if (!carrying && (pawn.carryTracker.CarriedThing != null || !t.Spawned || t.Map != pawn.Map)) continue;
+                if (!carrying && (t.IsForbidden(pawn) || !pawn.CanReserve(t) || !pawn.CanReach(t, PathEndMode.Touch, Danger.Some)))
+                { o.Trace("PP_DeliveryRecoveryBlocked", pawn); continue; }
+                IntVec3 dest = DestinationCell(o, pawn, t, o.shipmentCount);
+                if (!dest.IsValid) { o.Trace("PP_DeliveryNoDestination", pawn); continue; }
+                Job job = JobMaker.MakeJob(DefDatabase<JobDef>.GetNamed(carrying ? "PP_ResumeCarriedDelivery" : "PP_ResumeDelivery"), t, dest);
+                job.count = o.shipmentCount;
+                o.Trace("PP_DeliveryRecovering", pawn);
+                return job;
             }
             return null;
         }
@@ -572,8 +675,11 @@ namespace PrivateProperty
         public static Job TryDeliveryJob(Pawn pawn)
         {
             if (pawn?.workSettings == null || !pawn.workSettings.EverWork ||
-                !pawn.workSettings.WorkIsActive(WorkTypeDefOf.Hauling) || pawn.Map == null || pawn.carryTracker == null || pawn.carryTracker.CarriedThing != null ||
+                !pawn.workSettings.WorkIsActive(WorkTypeDefOf.Hauling) || pawn.Map == null || pawn.carryTracker == null ||
                 !pawn.health.capacities.CapableOf(PawnCapacityDefOf.Manipulation)) return null;
+            Job recovery = RecoverShipment(pawn);
+            if (recovery != null) return recovery;
+            if (pawn.carryTracker.CarriedThing != null) return null;
             var giver = new WorkGiver_DeliverOrders();
             foreach (Thing t in DeliverableStacks(pawn))
             {
@@ -591,7 +697,7 @@ namespace PrivateProperty
             if (comp == null || !comp.HasReady) return result;
             foreach (ProductionOrder o in comp.Orders)
             {
-                if (o.status != OrderStatus.Accepted || o.ready <= 0 || !IsRepresentative(pawn, o)) continue;
+                if (o.status != OrderStatus.Accepted || o.InTransit || o.ready <= 0 || !CanCarryFor(pawn, o)) continue;
                 if (o.supplierMapId != pawn.Map?.uniqueID) continue;
                 foreach (Thing t in SourceThings(o))
                     if (AcceptsActual(o, t) && !result.Contains(t)) result.Add(t);
@@ -600,7 +706,7 @@ namespace PrivateProperty
         }
 
         /// <summary>Клітинка на складі-призначенні, куди влізе товар (або найкращий склад колонії).</summary>
-        public static IntVec3 DestinationCell(ProductionOrder o, Pawn pawn, Thing stack)
+        public static IntVec3 DestinationCell(ProductionOrder o, Pawn pawn, Thing stack, int count = 1)
         {
             ISlotGroupParent store = StorageRoles.FindByKey(o.destKey);
             Map map = pawn.Map;
@@ -616,10 +722,10 @@ namespace PrivateProperty
                     {
                         if (t.def.category != ThingCategory.Item) continue;
                         items++;
-                        if (t.def == stack.def && AssetOwnership.OwnerOf(t) == o.buyerPawn && t.stackCount < stack.def.stackLimit &&
+                        if (t.def == stack.def && AssetOwnership.OwnerOf(t) == o.buyerPawn && stack.def.stackLimit - t.stackCount >= count &&
                             t.Stuff == stack.Stuff && (AssetOwnership.OwnerOf(stack) != o.buyerPawn || t.CanStackWith(stack))) room = true;
                     }
-                    if ((room || items < c.GetMaxItemsAllowedInCell(map)) && pawn.CanReach(c, PathEndMode.OnCell, Danger.Some)) return c;
+                    if ((room || items < c.GetMaxItemsAllowedInCell(map)) && pawn.CanReserve(c) && pawn.CanReach(c, PathEndMode.OnCell, Danger.Some)) return c;
                 }
                 return IntVec3.Invalid;
             }
@@ -691,28 +797,38 @@ namespace PrivateProperty
         {
             var o = OrderUtility.OrderFor(pawn, t);
             if (o == null || pawn.carryTracker == null || pawn.carryTracker.CarriedThing != null) return false;
-            using (RetailCheck.EnterOrder(pawn, o, t))
-                return !t.IsForbidden(pawn) && pawn.CanReserve(t);
+            // The vanilla scanner may check forbiddance before JobOnThing. The direct work prefix
+            // also calls this method; do not reject a legal contract before its access scope exists.
+            return CanEvaluate(pawn, o, t);
         }
+
+        private static bool CanEvaluate(Pawn pawn, ProductionOrder o, Thing t) =>
+            OrderUtility.CanCarryFor(pawn, o) && OrderUtility.AllocatedFor(o, t) > 0;
 
         public override Job JobOnThing(Pawn pawn, Thing t, bool forced = false)
         {
             ProductionOrder o = OrderUtility.OrderFor(pawn, t);
-            if (o == null) return null;
-
-            // Тимчасовий пропуск у власність підприємства, щоб двері відчинились, а товар не був «чужим».
-            PropertyArea sup = o.Supplier();
-            if (sup != null && sup.Owner != null && !sup.HasValidPass(pawn)) sup.Invite(pawn, OrderUtility.WorkGiverPassTicks);
-
+            if (o == null || pawn.carryTracker.CarriedThing != null || !CanEvaluate(pawn, o, t)) return null;
             int count = Mathf.Min(t.stackCount, o.ready, OrderUtility.AllocatedFor(o, t), pawn.carryTracker.AvailableStackSpace(t.def));
-            if (count < 1) return null;
+            if (count < 1) { o.Trace("PP_DeliveryNoCarrySpace", pawn); return null; }
 
-            IntVec3 destination = OrderUtility.DestinationCell(o, pawn, t);
-            if (!destination.IsValid) return null;
+            IntVec3 destination;
+            // Grant scoped access BEFORE IsForbidden / path checks. No change to allowed-area,
+            // manual forbiddance or unrelated property. Persistent pass only for a chosen job.
             using (RetailCheck.EnterOrder(pawn, o, t))
-                if (t.IsForbidden(pawn) || !pawn.CanReserve(t) || !pawn.CanReach(t, PathEndMode.Touch, Danger.Some)) return null;
+            {
+                if (t.IsForbidden(pawn)) { o.Trace("PP_DeliveryForbidden", pawn); return null; }
+                if (!pawn.CanReserve(t)) { o.Trace("PP_DeliveryReserved", pawn); return null; }
+                if (!pawn.CanReach(t, PathEndMode.Touch, Danger.Some)) { o.Trace("PP_DeliveryNoRoute", pawn); return null; }
+                destination = OrderUtility.DestinationCell(o, pawn, t, count);
+                if (!destination.IsValid) { o.Trace("PP_DeliveryNoDestination", pawn); return null; }
+            }
+            PropertyArea sup = PrivateZoneUtility.GetAt(t.Position, t.Map);
+            if (sup != null && sup.Owner != null && !PrivateZoneUtility.CanAccess(sup, pawn))
+                sup.Invite(pawn, OrderUtility.WorkGiverPassTicks);
             Job job = JobMaker.MakeJob(DefDatabase<JobDef>.GetNamed("PP_DeliverOrder"), t, destination);
             job.count = count;
+            o.Trace("PP_DeliveryJobIssued", pawn);
             return job;
         }
     }
@@ -726,14 +842,18 @@ namespace PrivateProperty
             ProductionOrder o = OrderUtility.OrderFor(pawn, t);
             if (o == null) return false;
             using (RetailCheck.EnterOrder(pawn, o, t))
-                return !t.IsForbidden(pawn) && pawn.Reserve(job.targetA, job, 1, job.count, null, errorOnFailed);
+            {
+                bool ok = !t.IsForbidden(pawn) && pawn.Reserve(job.targetA, job, 1, job.count, null, errorOnFailed);
+                o.Trace(ok ? "PP_DeliveryReservedJob" : "PP_DeliveryReserved", pawn);
+                return ok;
+            }
         }
 
         protected override IEnumerable<Toil> MakeNewToils()
         {
-            this.FailOnDestroyedOrNull(TargetIndex.A);
+            // Do not install a global FailOnDestroyedOrNull(A): a legal split/merge can
+            // destroy the original source stack after pickup, while the paid stack still exists.
             yield return Toils_Goto.GotoThing(TargetIndex.A, PathEndMode.Touch);
-
             Toil pick = new Toil();
             pick.defaultCompleteMode = ToilCompleteMode.Instant;
             pick.initAction = () =>
@@ -742,41 +862,57 @@ namespace PrivateProperty
                 ProductionOrder o = OrderUtility.OrderFor(pawn, stack);
                 int count = stack == null || o == null ? 0 : Mathf.Min(job.count, stack.stackCount, o.ready,
                     OrderUtility.AllocatedFor(o, stack), pawn.carryTracker.AvailableStackSpace(stack.def));
-                IntVec3 dest = count > 0 ? OrderUtility.DestinationCell(o, pawn, stack) : IntVec3.Invalid;
+                if (count > 0)
+                    using (RetailCheck.EnterOrder(pawn, o, stack))
+                        if (stack.IsForbidden(pawn)) count = 0;
+                IntVec3 dest = count > 0 ? OrderUtility.DestinationCell(o, pawn, stack, count) : IntVec3.Invalid;
                 if (o == null || count < 1 || !dest.IsValid || pawn.carryTracker.CarriedThing != null || GameComponent_Assets.Instance == null)
                 {
+                    o?.Trace("PP_DeliveryPickupChanged", pawn);
                     EndJobWith(JobCondition.Incompletable);
                     return;
                 }
-                job.SetTarget(TargetIndex.B, dest);
                 IntVec3 source = stack.Position;
                 Map map = pawn.Map;
                 Pawn seller = OrderUtility.Seller(o);
                 Thing part = stack.SplitOff(count);
-                if (part == null || part.Destroyed) { EndJobWith(JobCondition.Incompletable); return; }
-                AssetOwnership.SetOwner(part, o.buyerPawn);
-                IntVec3 actualDest = o.destKey == null ? dest : OrderUtility.DestinationCell(o, pawn, part);
-                if (AssetOwnership.OwnerOf(part) != o.buyerPawn || !actualDest.IsValid || !OrderUtility.TryPay(o, pawn, count))
+                if (part == null || part.Destroyed) { o.Trace("PP_DeliveryPickupChanged", pawn); EndJobWith(JobCondition.Incompletable); return; }
+
+                // Stage the exact physical batch in the empty carry container before any money moves.
+                // TryStartCarry can split or fail; use the actual carried instance, not the old source reference.
+                int staged = 0;
+                try { staged = pawn.carryTracker.TryStartCarry(part, count); }
+                catch (Exception e) { Log.Warning("[PrivateProperty] v38 shipment staging failed: " + e.GetBaseException().Message); }
+                Thing carried = pawn.carryTracker.CarriedThing;
+                bool complete = staged == count && carried != null && carried.stackCount == count &&
+                    carried.def == o.def && AssetOwnership.OwnerOf(carried) == seller;
+                if (complete) AssetOwnership.SetOwner(carried, o.buyerPawn);
+                IntVec3 actualDest = complete ? OrderUtility.DestinationCell(o, pawn, carried, count) : IntVec3.Invalid;
+                if (!complete || AssetOwnership.OwnerOf(carried) != o.buyerPawn || !actualDest.IsValid || !OrderUtility.TryPay(o, pawn, count))
                 {
-                    ShopUtility.Restore(part, stack, source, map, seller);
+                    // Carry and any detached remainder still belong to the seller. Return them without charging.
+                    o.Trace(!complete ? "PP_DeliveryCarryFailed" : !actualDest.IsValid ? "PP_DeliveryNoDestination" : "PP_DeliveryPaymentFailed", pawn);
+                    if (carried != null)
+                    {
+                        AssetOwnership.SetOwner(carried, seller);
+                        if (!pawn.carryTracker.TryDropCarriedThing(source, ThingPlaceMode.Direct, out Thing restored))
+                            pawn.carryTracker.TryDropCarriedThing(source, ThingPlaceMode.Near, out restored);
+                    }
+                    if (part != carried) ShopUtility.Restore(part, stack, source, map, seller);
                     EndJobWith(JobCondition.Incompletable);
                     return;
                 }
-                job.SetTarget(TargetIndex.B, actualDest);
-                part.SetForbidden(false, false);
-                // Payment and ownership commit before movement, so an interrupted carry never repeats the charge.
+                // Economic commit is irreversible; shipment identity is persisted immediately.
+                o.arrived = o.Arrived;
                 o.delivered += count;
+                o.shipment = carried;
+                o.shipmentCount = count;
                 o.lastProgressTick = Find.TickManager.TicksGame;
-                OrderUtility.NoteParentProgress(o);
-                o.ready = Mathf.Max(0, o.ready - count);
-                int carried = 0;
-                try { carried = pawn.carryTracker.TryStartCarry(part, part.stackCount); }
-                catch (Exception e) { Log.Warning("[PrivateProperty] v23 paid shipment carry failed: " + e.GetBaseException().Message); }
-                // Any overflow is already the buyer's property; it must not be deleted.
-                if (!part.Destroyed && part.stackCount > 0 && !part.Spawned && part.holdingOwner == null)
-                    if (!GenPlace.TryPlaceThing(part, pawn.Position, pawn.Map, ThingPlaceMode.Near))
-                        GenSpawn.Spawn(part, pawn.Position, pawn.Map, WipeMode.VanishOrMoveAside);
-                // Payment transfers the whole purchased batch, including anything dropped beside the carrier.
+                o.ready = 0; // one pending physical batch per order
+                carried.SetForbidden(false, false);
+                job.SetTarget(TargetIndex.A, carried);
+                job.SetTarget(TargetIndex.B, actualDest);
+                o.Trace("PP_DeliveryPaid", pawn);
                 if (o.internalTransfer) GameComponent_Market.Instance?.ObserveInternalTransfer(pawn.Map, o, count);
                 else GameComponent_Market.Instance?.ObserveWholesale(pawn.Map, o, count);
                 if (!o.internalTransfer && o.sourceStoreKey != null)
@@ -784,23 +920,66 @@ namespace PrivateProperty
                     var store = StorageRoles.FindByKey(o.sourceStoreKey);
                     if (store != null) new ShopStore(store).RecordWholesale(o.agreedPerUnit * count, count);
                 }
-                if (carried <= 0) EndJobWith(JobCondition.Incompletable);
             };
             yield return pick;
-
             yield return Toils_Goto.GotoCell(TargetIndex.B, PathEndMode.OnCell);
+            yield return DropShipment(pawn, job);
+        }
 
+        internal static Toil DropShipment(Pawn pawn, Job job)
+        {
             Toil drop = new Toil();
             drop.defaultCompleteMode = ToilCompleteMode.Instant;
             drop.initAction = () =>
             {
                 Thing carried = pawn.carryTracker.CarriedThing;
-                if (carried == null) return;
+                ProductionOrder o = OrderUtility.ShipmentFor(pawn, carried);
+                if (o == null) return; // cancelled: buyer retains physical goods, no further charge
+                if (o.destKey != null && (!OrderUtility.AcceptsActual(o, carried) || StorageRoles.FindByKey(o.destKey) is not ISlotGroupParent store ||
+                    job.targetB.Cell.GetSlotGroup(pawn.Map)?.parent != store))
+                { o.Trace("PP_DeliveryNoDestination", pawn); return; }
                 carried.SetForbidden(false, false);
-                if (!pawn.carryTracker.TryDropCarriedThing(job.targetB.Cell, ThingPlaceMode.Direct, out Thing dropped))
-                    pawn.carryTracker.TryDropCarriedThing(job.targetB.Cell, ThingPlaceMode.Near, out dropped);
+                if (pawn.carryTracker.TryDropCarriedThing(job.targetB.Cell, ThingPlaceMode.Direct, out Thing dropped) &&
+                    pawn.carryTracker.CarriedThing == null)
+                    OrderUtility.ConfirmArrival(o, dropped, pawn);
+                else o.Trace("PP_DeliveryDropFailed", pawn);
             };
-            yield return drop;
+            return drop;
+        }
+    }
+
+    // Recovery never pays again. Only the exact already-paid stack can be moved.
+    public class JobDriver_ResumeDelivery : JobDriver
+    {
+        public override bool TryMakePreToilReservations(bool errorOnFailed)
+        {
+            Thing t = job.targetA.Thing;
+            return OrderUtility.ShipmentFor(pawn, t) != null &&
+                (pawn.carryTracker.CarriedThing == t || t.Spawned && pawn.Reserve(job.targetA, job, 1, job.count, null, errorOnFailed));
+        }
+
+        protected override IEnumerable<Toil> MakeNewToils()
+        {
+            if (job.def.defName == "PP_ResumeDelivery")
+            {
+                yield return Toils_Goto.GotoThing(TargetIndex.A, PathEndMode.Touch);
+                Toil pick = new Toil();
+                pick.defaultCompleteMode = ToilCompleteMode.Instant;
+                pick.initAction = () =>
+                {
+                    Thing t = job.targetA.Thing;
+                    ProductionOrder o = OrderUtility.ShipmentFor(pawn, t);
+                    if (o == null || !t.Spawned || pawn.carryTracker.CarriedThing != null ||
+                        pawn.carryTracker.AvailableStackSpace(t.def) < o.shipmentCount ||
+                        pawn.carryTracker.TryStartCarry(t, o.shipmentCount) != o.shipmentCount)
+                    { o?.Trace("PP_DeliveryRecoveryBlocked", pawn); EndJobWith(JobCondition.Incompletable); return; }
+                    o.shipment = pawn.carryTracker.CarriedThing;
+                    job.SetTarget(TargetIndex.A, o.shipment);
+                };
+                yield return pick;
+            }
+            yield return Toils_Goto.GotoCell(TargetIndex.B, PathEndMode.OnCell);
+            yield return JobDriver_DeliverOrder.DropShipment(pawn, job);
         }
     }
 }

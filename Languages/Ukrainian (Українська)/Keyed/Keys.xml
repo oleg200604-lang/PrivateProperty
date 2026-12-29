@@ -315,4 +315,23 @@
   <PP_DiagnosticsSupplierStock>  {0} ({1}): у власності на території {2}, доступно для продажу {3}</PP_DiagnosticsSupplierStock>
   <PP_DemandWholesaleAvailable>Вільна гуртова пропозиція</PP_DemandWholesaleAvailable>
   <PP_DemandPublicStock>Громадські запаси</PP_DemandPublicStock>
+  <PP_DeliveryProgress>Доставлено: {0}; забрано/оплачено: {1}; замовлено: {2}</PP_DeliveryProgress>
+  <PP_DeliveryNoCarrier>Немає представника з увімкненим перенесенням</PP_DeliveryNoCarrier>
+  <PP_DeliveryTrackingLost>Втрачено точний облік оплаченої партії; потрібне втручання</PP_DeliveryTrackingLost>
+  <PP_DeliveryArrived>Партія доставлена</PP_DeliveryArrived>
+  <PP_DeliveryRecoveryBlocked>Немає доступу до оплаченої партії</PP_DeliveryRecoveryBlocked>
+  <PP_DeliveryNoDestination>Склад заповнений, зарезервований або недоступний</PP_DeliveryNoDestination>
+  <PP_DeliveryRecovering>Повторна доставка оплаченої партії</PP_DeliveryRecovering>
+  <PP_DeliveryNoCarrySpace>Немає місткості для перенесення</PP_DeliveryNoCarrySpace>
+  <PP_DeliveryForbidden>Товар заборонений дозволеною зоною або ручною забороною</PP_DeliveryForbidden>
+  <PP_DeliveryReserved>Товар зарезервований іншою роботою</PP_DeliveryReserved>
+  <PP_DeliveryNoRoute>Немає маршруту до товару</PP_DeliveryNoRoute>
+  <PP_DeliveryJobIssued>Завдання доставки призначено</PP_DeliveryJobIssued>
+  <PP_DeliveryReservedJob>Товар зарезервовано для доставки</PP_DeliveryReservedJob>
+  <PP_DeliveryPickupChanged>Товар, кількість або склад змінилися до забору</PP_DeliveryPickupChanged>
+  <PP_DeliveryCarryFailed>Не вдалося взяти точну партію; без оплати</PP_DeliveryCarryFailed>
+  <PP_DeliveryPaymentFailed>Оплата відхилена; товар повертається продавцю</PP_DeliveryPaymentFailed>
+  <PP_DeliveryPaid>Партію оплачено/забрано; очікується доставка</PP_DeliveryPaid>
+  <PP_DeliveryDropFailed>Не вдалося покласти оплачений товар на склад</PP_DeliveryDropFailed>
+  <PP_DeliveryCancelledPaid>Скасовано після забору; оплачений товар залишається покупцеві</PP_DeliveryCancelledPaid>
 </LanguageData>

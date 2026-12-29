@@ -73,9 +73,9 @@ namespace PrivateProperty
                 string buyer = o.buyerPawn != null ? (o.buyerAreaId >= 0 ? "PP_OrderWorkshop".Translate(o.buyerPawn.LabelShort).ToString() :
                     "PP_OrderShop".Translate(o.buyerPawn.LabelShort).ToString()) : "PP_OrderColony".Translate().ToString();
                 string progress = o.status == OrderStatus.Accepted
-                    ? o.delivered + "/" + o.quantity + (o.ready > 0 ? " (+" + o.ready + ")" : "")
-                    : o.delivered + "/" + o.quantity;
-                if (o.status == OrderStatus.Delivered) progress = o.quantity + "/" + o.quantity;
+                    ? o.Arrived + "/" + o.quantity + (o.ready > 0 ? " (+" + o.ready + ")" : "")
+                    : o.Arrived + "/" + o.quantity;
+                if (o.InTransit) progress += " →" + o.shipmentCount;
                 string price = o.internalTransfer ? "PP_OrderInternal".Translate().ToString() : o.status == OrderStatus.Open
                     ? o.offerPerUnit + " → " + o.maxPerUnit
                     : (o.agreedPerUnit > 0 ? o.agreedPerUnit.ToString() : "-");
@@ -86,7 +86,11 @@ namespace PrivateProperty
                 Widgets.Label(new Rect(4f, row.y + 3f, 36f, 24f), o.id.ToString() + (o.rawProduction ? "R" : o.automatic ? "*" : ""));
                 Widgets.Label(new Rect(44f, row.y + 3f, 150f, 24f), buyer.Truncate(150f));
                 Widgets.Label(new Rect(200f, row.y + 3f, 150f, 24f), (o.quantity + " × " + o.def.label).Truncate(150f));
-                Widgets.Label(new Rect(355f, row.y + 3f, 110f, 24f), progress);
+                var progressRect = new Rect(355f, row.y + 3f, 110f, 24f);
+                Widgets.Label(progressRect, progress);
+                TooltipHandler.TipRegion(progressRect, "PP_DeliveryProgress".Translate(o.Arrived, o.delivered, o.quantity).ToString() +
+                    (o.deliveryReason.NullOrEmpty() ? "" : "\n" + o.deliveryReason.Translate() +
+                        (o.deliveryCarrier.NullOrEmpty() ? "" : " — " + o.deliveryCarrier)));
                 Widgets.Label(new Rect(470f, row.y + 3f, 110f, 24f), price);
                 var supplierRect = new Rect(585f, row.y + 3f, 140f, 24f);
                 if (o.status == OrderStatus.Open && o.automatic && !o.planningReason.NullOrEmpty())
@@ -97,10 +101,12 @@ namespace PrivateProperty
                 }
                 else
                 {
-                    Widgets.Label(supplierRect, supplier.Truncate(130f));
+                    string detail = o.status == OrderStatus.Accepted && !o.deliveryReason.NullOrEmpty() ?
+                        o.deliveryReason.Translate().ToString() : supplier;
+                    Widgets.Label(supplierRect, detail.Truncate(130f));
                     if (o.status == OrderStatus.Accepted)
                         TooltipHandler.TipRegion(supplierRect, supplier + " — " + (o.planningReason ?? "PP_OrderStatusAccepted").Translate() +
-                            " (" + o.ready + "/" + o.Remaining + ")");
+                            " (" + o.ready + "/" + o.Remaining + ")\n" + detail + " — " + (o.deliveryCarrier ?? ""));
                 }
 
                 if (o.status == OrderStatus.Open || o.status == OrderStatus.Accepted)
