@@ -34,6 +34,7 @@ namespace PrivateProperty
             else if (preferredStuff == item.Stuff) preferenceVotes++;
             else if (--preferenceVotes == 0) preferredStuff = null;
         }
+        public float solventUnmet;
         public float needed, unmet, solvent, publicStock, retailStock, exportStock, ordered, procurement, procurementSolvent, reservedExport, priceIndex;
         public void ExposeData()
         {
@@ -52,6 +53,7 @@ namespace PrivateProperty
             Scribe_Values.Look(ref needed, "needed");
             Scribe_Values.Look(ref unmet, "unmet");
             Scribe_Values.Look(ref solvent, "solvent");
+            Scribe_Values.Look(ref solventUnmet, "solventUnmetV36");
             Scribe_Values.Look(ref publicStock, "publicStock");
             Scribe_Values.Look(ref retailStock, "retailStock");
             Scribe_Values.Look(ref exportStock, "exportStock");
@@ -69,7 +71,7 @@ namespace PrivateProperty
         internal void ResetSample()
         {
             coldWish = heatWish = 0; preferenceCount = preferenceVotes = 0; preferredStuff = null;
-            needed = unmet = solvent = publicStock = retailStock = exportStock = ordered = procurement = procurementSolvent = reservedExport = priceIndex = 0;
+            needed = unmet = solvent = solventUnmet = publicStock = retailStock = exportStock = ordered = procurement = procurementSolvent = reservedExport = priceIndex = 0;
         }
     }
 
@@ -310,7 +312,7 @@ namespace PrivateProperty
             {
                 if (listed.Contains(t)) continue;
                 PropertyArea area = PrivateZoneUtility.GetAt(t.Position, map);
-                if (StorageRoles.RoleOf(t.Position.GetSlotGroup(map)?.parent) == StorageRole.Export)
+                if (StorageRoles.RoleOf(t.Position.GetSlotGroup(map)?.parent) == StorageRole.Export || RawSupply.FarmStock(t, area))
                 {
                     if (area != null && area.type == PrivateZoneType.Workshop && AssetOwnership.ValidOwner(area.Owner) && AssetOwnership.OwnerOf(t) == area.Owner)
                     {
@@ -540,6 +542,7 @@ namespace PrivateProperty
                     !def.IsNutritionGivingIngestible || def.IsDrug || !CanEatDef(pawn, def)) continue;
                 int price = shop.FixedPrice(def);
                 if (price <= 0) price = shop.FixedShopPrice;
+                if (price <= 0 && AutoProduction.Enabled(shop)) price = AutoProduction.Price(def.BaseMarketValue * Mathf.Clamp(market.IndexOf(def) * shop.AutoMultiplier(def), .5f, 2.5f));
                 if (price <= 0) price = AutoProduction.Price((float)(group.Sum(r => r.retailSilver) / (double)Math.Max(1L, group.Sum(r => (long)r.retail))));
                 seen.Add((shop.Key, def));
                 Add(def, shop, ConsumerPreferences.Base(def, "Nutrition"), price);
@@ -548,9 +551,9 @@ namespace PrivateProperty
                 foreach (var shop in shops.Where(s => AutoProduction.Enabled(s) && s.Owner != pawn &&
                     s.parent.GetStoreSettings()?.filter?.Allows(def) == true && !seen.Contains((s.Key, def))))
                     Add(def, shop, ConsumerPreferences.Base(def, "Nutrition"),
-                        AutoProduction.Price(def.BaseMarketValue * market.IndexOf(def) * shop.AutoMultiplier(def)));
+                        AutoProduction.Price(def.BaseMarketValue * Mathf.Clamp(market.IndexOf(def) * shop.AutoMultiplier(def), .5f, 2.5f)));
             var estimate = estimates.OrderByDescending(e => e.affordable > 0).ThenByDescending(e => e.score)
-                .ThenBy(e => e.price).ThenBy(e => e.def.defName).ThenBy(e => e.shop.Key).FirstOrDefault();
+                .ThenBy(e => e.price).ThenBy(e => e.def.defName).ThenBy(e => day.Row("S:" + e.shop.Key, e.def).solventUnmet).ThenBy(e => e.shop.Key).FirstOrDefault();
             if (estimate == null)
             {
                 // Legacy fallback row records one unassigned food need; do not treat as nutrition units.
@@ -562,7 +565,10 @@ namespace PrivateProperty
             if (estimate.affordable > 0)
             {
                 missing.solvent += estimate.affordable;
-                day.Row("S:" + estimate.shop.Key, estimate.def).solvent += estimate.affordable;
+                missing.solventUnmet += estimate.affordable;
+                var shopRow = day.Row("S:" + estimate.shop.Key, estimate.def);
+                shopRow.solvent += estimate.affordable; shopRow.solventUnmet += estimate.affordable;
+                shopRow.unmet += estimate.affordable;
                 day.foodNutritionSolventUnmet += Mathf.Min(remaining, estimate.nutrition * estimate.affordable);
                 budget -= estimate.price * estimate.affordable;
             }
@@ -618,8 +624,8 @@ namespace PrivateProperty
                     estimate.needed++; estimate.unmet++; estimate.Prefer(pawn, null);
                     if (unit <= funds && GameComponent_Bank.Instance?.CanReceiveSale(shop.Owner, unit) == true)
                     {
-                        estimate.solvent++;
-                        var shopRow = day.Row("S:" + shop.Key, def); shopRow.solvent++; shopRow.Prefer(pawn, null);
+                        estimate.solvent++; estimate.solventUnmet++;
+                        var shopRow = day.Row("S:" + shop.Key, def); shopRow.solvent++; shopRow.solventUnmet++; shopRow.unmet++; shopRow.Prefer(pawn, null);
                         budget -= unit;
                     }
                     return;
@@ -633,11 +639,11 @@ namespace PrivateProperty
                     foreach (ShopStore shop in shops.Where(s => AutoProduction.Enabled(s) && s.Owner != pawn &&
                         s.parent.GetStoreSettings()?.filter.Allows(def) == true))
                     {
-                        int price = Mathf.Max(1, Mathf.CeilToInt(def.BaseMarketValue * market.IndexOf(def) * shop.AutoMultiplier(def)));
+                        int price = Mathf.Max(1, Mathf.CeilToInt(def.BaseMarketValue * Mathf.Clamp(market.IndexOf(def) * shop.AutoMultiplier(def), .5f, 2.5f)));
                         if (price > budget || GameComponent_Bank.Instance?.CanReceiveSale(shop.Owner, price) != true) continue;
                         DemandRow estimated = day.Row("", def);
-                        estimated.needed++; estimated.unmet++; estimated.solvent++; estimated.Prefer(pawn, null);
-                        var shopRow = day.Row("S:" + shop.Key, def); shopRow.solvent++; shopRow.Prefer(pawn, null);
+                        estimated.needed++; estimated.unmet++; estimated.solvent++; estimated.solventUnmet++; estimated.Prefer(pawn, null);
+                        var shopRow = day.Row("S:" + shop.Key, def); shopRow.solvent++; shopRow.solventUnmet++; shopRow.unmet++; shopRow.Prefer(pawn, null);
                         budget -= price;
                         return;
                     }
@@ -649,8 +655,8 @@ namespace PrivateProperty
             if (wanted != null && wanted.left == 0 && wanted.price <= budget &&
                 GameComponent_Bank.Instance?.CanReceiveSale(wanted.shop.Owner, wanted.price) == true)
             {
-                missing.solvent++;
-                var shopRow = day.Row("S:" + wanted.shop.Key, wanted.thing.def); shopRow.solvent++; shopRow.Prefer(pawn, wanted.thing);
+                missing.solvent++; missing.solventUnmet++;
+                var shopRow = day.Row("S:" + wanted.shop.Key, wanted.thing.def); shopRow.solvent++; shopRow.solventUnmet++; shopRow.unmet++; shopRow.Prefer(pawn, wanted.thing);
                 budget -= wanted.price;
             }
         }
@@ -701,15 +707,10 @@ namespace PrivateProperty
                 }
             }
         }
-        private static readonly MethodInfo Required = AccessTools.Method(typeof(IngredientCount), "CountRequiredOfFor",
-            new[] { typeof(ThingDef), typeof(RecipeDef), typeof(Bill) });
         private static int IngredientUnits(IngredientCount ing, ThingDef def, RecipeDef recipe, Bill bill)
         {
-            if (Required != null)
-                try { return Math.Max(0, Mathf.CeilToInt(Convert.ToSingle(Required.Invoke(ing, new object[] { def, recipe, bill })))); }
-                catch (Exception) { }
-            // Estimate only when the exact vanilla conversion could not be resolved.
-            return Mathf.Max(0, Mathf.CeilToInt(ing.GetBaseCount()));
+            int exact = AutoProduction.Units(ing, def, recipe, bill);
+            return exact >= 0 ? exact : Mathf.Max(0, Mathf.CeilToInt(ing.GetBaseCount()));
         }
         private static void SampleWorkshop(DemandDay day, PropertyArea area, List<Thing> items, Dictionary<Thing, int> availableUnits)
         {

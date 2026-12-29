@@ -32,7 +32,10 @@ namespace PrivateProperty
     {
         internal const int Timeout = GenDate.TicksPerDay * 20;
         private const int TargetLimit = 64;
-        internal static bool Enabled(PropertyArea area) => AutoProduction.Enabled(area) && area.autoRawSupply && RawOwnership.Available;
+        // Existing vanilla growing zones are explicit consent to grow crops.
+        // Mining, wood cutting and wild harvesting remain behind the separate extraction switch.
+        internal static bool Enabled(PropertyArea area) => AutoProduction.Enabled(area) && RawOwnership.Available &&
+            (area.autoRawSupply || OrderUtility.StoresIn(area, StorageRole.Export).Count > 0 && Growing(area).Any());
         private static object Member(object instance, string name)
         {
             if (instance == null) return null;
@@ -102,9 +105,21 @@ namespace PrivateProperty
         internal static IEnumerable<ThingDef> PotentialProducts(PropertyArea area)
         {
             if (!Enabled(area) || OrderUtility.StoresIn(area, StorageRole.Export).Count == 0) return Enumerable.Empty<ThingDef>();
-            return Natural(area).Where(t => SafeUnmarked(t) && (!(t is Plant p) || Ripe(p))).Select(Product)
-                .Concat(Growing(area).Where(g => RawSow.Available || area.map.thingGrid.ThingsListAt(g.Key).Any(t => t.def == g.Value))
+            return (area.autoRawSupply ? Natural(area).Where(t => SafeUnmarked(t) && (!(t is Plant p) || Ripe(p))).Select(Product) : Enumerable.Empty<ThingDef>())
+                .Concat(Growing(area).Where(g => !area.autoRawSupply || RawSow.Available || area.map.thingGrid.ThingsListAt(g.Key).Any(t => t.def == g.Value))
                     .Select(g => g.Value.plant.harvestedThingDef)).Where(d => d != null && d.BaseMarketValue > 0).Distinct();
+        }
+        internal static bool FarmStock(Thing item, PropertyArea area)
+        {
+            if (item == null || !item.Spawned || item.def.category != ThingCategory.Item ||
+                !Enabled(area) || item.Map != area.map || AssetOwnership.OwnerOf(item) != area.Owner ||
+                item.IsForbidden(Faction.OfPlayer) || BankUtility.IsInVault(item) ||
+                StorageRoles.RoleOf(item.Position.GetSlotGroup(area.map)?.parent) != StorageRole.None ||
+                PrivateZoneUtility.GetAt(item.Position, area.map) != area ||
+                OrderUtility.StoresIn(area, StorageRole.Export).Count == 0 ||
+                OrderUtility.BenchesIn(area).Any()) return false;
+            // Never expose manufacturing inputs. Only the crop of an explicit vanilla growing zone.
+            return Growing(area).Any(g => g.Value.plant.harvestedThingDef == item.def);
         }
         internal static bool CanSupply(PropertyArea area, ThingDef def) => PotentialProducts(area).Contains(def);
         private static DesignationDef Mark(Thing target)
@@ -125,9 +140,9 @@ namespace PrivateProperty
             // Mining under a roof can cause collapse; a player's existing mine designation is intentional.
             return !(target is Mineable) || !target.Position.Roofed(target.Map) || Existing(target, DesignationDefOf.Mine) != null;
         }
-        internal static bool TryAccept(GameComponent_Orders comp, ProductionOrder o, PropertyArea area, int maxUnits, int quote, Action<int> preview = null)
+        internal static bool TryAccept(GameComponent_Orders comp, ProductionOrder o, PropertyArea area, int maxUnits, int quote, Action<int> preview = null, int ceiling = -1)
         {
-            if (!Enabled(area) || (!o.internalTransfer && quote > o.maxPerUnit) ||
+            if (!Enabled(area) || (!o.internalTransfer && quote > (ceiling >= 0 ? ceiling : o.maxPerUnit)) ||
                 comp.Orders.Any(x => AutoProduction.Active(x) && x.status == OrderStatus.Accepted && !x.stockOnly && x.Supplier() == area)) return false;
             var export = OrderUtility.StoresIn(area, StorageRole.Export).FirstOrDefault(p => AutoProduction.HasRoom(p, o.def));
             if (export == null) return false;
@@ -138,7 +153,7 @@ namespace PrivateProperty
             var grow = new List<IntVec3>();
             var targets = new HashSet<int>();
             long planned = 0;
-            foreach (Thing t in Natural(area).Where(t => Product(t) == o.def &&
+            foreach (Thing t in Natural(area).Where(t => area.autoRawSupply && Product(t) == o.def &&
                 (!(t is Plant p) || Ripe(p)) && SafeUnmarked(t) && !growing.ContainsKey(t.Position)).OrderBy(t => t.thingIDNumber))
             {
                 if (planned >= maxUnits || targets.Count + grow.Count >= TargetLimit) break;
@@ -164,7 +179,7 @@ namespace PrivateProperty
                 }
                 else
                 {
-                    if (!RawSow.Available) continue;
+                    if (area.autoRawSupply && !RawSow.Available) continue;
                     grow.Add(g.Key);
                 }
                 planned += yield;
@@ -272,7 +287,7 @@ namespace PrivateProperty
             PropertyArea area = PrivateZoneUtility.GetAt(cell, pawn.Map);
             if (!PrivatePlot(area)) return true;
             if (!Authorized(area, pawn)) return false;
-            if (!Enabled(area) || !RawSow.Available || forced) return true;
+            if (!Enabled(area) || !area.autoRawSupply || !RawSow.Available || forced) return true;
             var order = GameComponent_Orders.Instance?.Orders.FirstOrDefault(o => o.rawProduction && AutoProduction.Active(o) &&
                 o.status == OrderStatus.Accepted && o.Supplier() == area && o.rawGrowCells.Contains(cell));
             return order != null && Growing(area).Any(g => g.Key == cell && g.Value.plant.harvestedThingDef == order.def);

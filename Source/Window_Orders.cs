@@ -88,7 +88,14 @@ namespace PrivateProperty
                 Widgets.Label(new Rect(200f, row.y + 3f, 150f, 24f), (o.quantity + " × " + o.def.label).Truncate(150f));
                 Widgets.Label(new Rect(355f, row.y + 3f, 110f, 24f), progress);
                 Widgets.Label(new Rect(470f, row.y + 3f, 110f, 24f), price);
-                Widgets.Label(new Rect(585f, row.y + 3f, 140f, 24f), supplier.Truncate(130f));
+                var supplierRect = new Rect(585f, row.y + 3f, 140f, 24f);
+                if (o.status == OrderStatus.Open && o.automatic && !o.planningReason.NullOrEmpty())
+                {
+                    string reason = o.planningReason.Translate().ToString();
+                    Widgets.Label(supplierRect, reason.Truncate(130f));
+                    TooltipHandler.TipRegion(supplierRect, reason);
+                }
+                else Widgets.Label(supplierRect, supplier.Truncate(130f));
 
                 if (o.status == OrderStatus.Open || o.status == OrderStatus.Accepted)
                 {

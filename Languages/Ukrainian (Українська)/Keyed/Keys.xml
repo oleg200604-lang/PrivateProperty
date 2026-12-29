@@ -300,4 +300,11 @@
   <PP_WagePolicyBudgetTip>Прогноз для всіх підприємств власника за доступним сріблом після резервів замовлень. Це прогноз, а не фактичне резервування зарплат.</PP_WagePolicyBudgetTip>
   <PP_WageRecentChange>ставка {0}/год</PP_WageRecentChange>
   <PP_WageMarketRate>Ринок приватної праці: {0} срібла/год</PP_WageMarketRate>
+  <PP_OrderBlockedSupplier>Немає доступного постачальника</PP_OrderBlockedSupplier>
+  <PP_OrderBlockedPrice>Ціна перевищує ліміт закупівлі</PP_OrderBlockedPrice>
+  <PP_OrderBlockedBudget>Недостатньо забезпечених коштів</PP_OrderBlockedBudget>
+  <PP_OrderBlockedAdapter>Адаптер рецептів недоступний</PP_OrderBlockedAdapter>
+  <PP_OrderBlockedExport>Немає експортного складу або місця</PP_OrderBlockedExport>
+  <PP_OrderBlockedBill>Верстат зайнятий іншим завданням</PP_OrderBlockedBill>
+  <PP_OrderBlockedInputs>Немає доступної сировини, вхідного складу або постачальника</PP_OrderBlockedInputs>
 </LanguageData>

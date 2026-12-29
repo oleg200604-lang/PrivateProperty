@@ -64,7 +64,8 @@ namespace PrivateProperty
                 typeof(Patch_DoorPawnCanOpen), typeof(Patch_AssetSplit), typeof(Patch_AssetCanStack),
                 typeof(Patch_AssetAbsorb), typeof(Patch_AssetSpawn), typeof(Patch_AssetDespawn), typeof(Patch_AssetRecipe),
                 typeof(Patch_GetFood_PreferShop), typeof(Patch_OptimizeApparel_Shopping), typeof(Patch_JobGiver_Work_PreferEmployer),
-                typeof(Patch_Demand_Ingested), typeof(Patch_Demand_RecipeConsumption), typeof(Patch_Demand_Construction)
+                typeof(Patch_Demand_Ingested), typeof(Patch_Demand_RecipeConsumption), typeof(Patch_Demand_Construction),
+                typeof(ProductionIngredients), typeof(Patch_ProductionBillJob), typeof(Patch_RawDriver), typeof(Patch_RawProduct), typeof(RawSow)
             };
             try
             {
@@ -81,6 +82,14 @@ namespace PrivateProperty
                     lines.Add((installed.Contains(t) ? "PP_DiagnosticsOK" : "PP_DiagnosticsCheck").Translate() + "  " + t.Name);
             }
             catch (Exception e) { lines.Add("PP_DiagnosticsInspectionFailed".Translate(e.GetBaseException().Message)); }
+            lines.Add("");
+            lines.Add("PP_OrdersTitle".Translate());
+            foreach (var o in (GameComponent_Orders.Instance?.Orders ?? new List<ProductionOrder>()).Where(o =>
+                AutoProduction.Active(o) && StorageRoles.MapOf(StorageRoles.FindByKey(o.destKey)) == map).OrderBy(o => o.id))
+            {
+                string reason = o.planningReason.NullOrEmpty() ? ("PP_OrderStatus" + o.status).Translate().ToString() : o.planningReason.Translate().ToString();
+                lines.Add("#" + o.id + " " + o.def.LabelCap + " " + o.delivered + "/" + o.quantity + " (+" + o.ready + ") — " + reason);
+            }
             report = string.Join("\n", lines);
         }
         public override void DoWindowContents(Rect r)

@@ -560,7 +560,20 @@ namespace PrivateProperty
                 return false;
             }
             PropertyArea area = EmploymentUtility.EmployerAreaOf(pawn);
-            if (area == null) return true;
+            if (area == null)
+            {
+                // A sole proprietor with a real workload should not wait for a hired worker.
+                foreach (var own in OrderUtility.Enterprises().Where(a => a.map == pawn.Map && a.Owner == pawn &&
+                    AutoProduction.Enabled(a) && a.backlogEma > .25f)
+                    .OrderByDescending(a => a.backlogEma).ThenBy(a => a.id))
+                {
+                    Job ownJob = EmploymentUtility.FindJob(pawn, own);
+                    if (ownJob == null) continue;
+                    __result = new ThinkResult(ownJob, __instance);
+                    return false;
+                }
+                return true;
+            }
 
             Job job = EmploymentUtility.FindJob(pawn, area);
             area.RecordWorkCheck(job != null);
