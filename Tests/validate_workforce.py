@@ -25,6 +25,7 @@ assert 'area.payrollStressDays >= 3 && stillStressed' in policy
 assert 'now - Math.Max(c.hiredTick, c.lastWageChangeTick)' in policy
 assert 'c.wagePerHour += delta' in policy and 'payroll += (long)delta * hours' in policy
 assert 'EmploymentPolicy.DailyPayroll(businesses, o.area.Owner)' in emp
+assert 'EmploymentPolicy.EstimatedWage(area)' in read('Orders.cs') and 'EmploymentPolicy.EstimatedWage(area)' in read('AutoProduction.cs')
 assert 'PP_WagePolicyBudget' in read('Window_Property.cs') and 'PP_WageMarketRate' in read('Window_Finances.cs')
 
 # One global owner-wide reserve, including employees from other businesses and existing commitments.

@@ -304,7 +304,7 @@ namespace PrivateProperty
         private static bool PlanInputs(GameComponent_Orders comp, ProductionOrder contract, PropertyArea area, RecipeDef recipe, Bill_Production bill, int runs, out float cost)
         {
             cost = recipe.workAmount * runs / (float)GenDate.TicksPerHour *
-                (GameComponent_Labor.Instance?.marketWage ?? GameComponent_Labor.BaseWage);
+                EmploymentPolicy.EstimatedWage(area);
             if (recipe.ingredients == null || recipe.ingredients.Count == 0) return true;
             var pool = area.cells.SelectMany(c => area.map.thingGrid.ThingsListAt(c)).Distinct().Where(t =>
                 t.def.category == ThingCategory.Item && AssetOwnership.OwnerOf(t) == area.Owner &&

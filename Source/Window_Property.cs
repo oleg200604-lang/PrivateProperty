@@ -131,7 +131,7 @@ namespace PrivateProperty
                     wageOwner = p.Owner;
                     cachedOffer = labor?.OfferFor(p) ?? 0;
                     cachedPayroll = EmploymentPolicy.DailyPayroll(EmploymentPolicy.Businesses(), p.Owner);
-                    cachedAvailable = TransactionBudget.Available(p.Owner);
+                    cachedAvailable = BankUtility.Backed(ThingDefOf.Silver) ? TransactionBudget.Available(p.Owner) : 0L;
                     nextWageRefresh = now + System.Diagnostics.Stopwatch.Frequency;
                 }
                 Widgets.Label(new Rect(0f, y, w, 24f), "PP_WagePolicyQuote".Translate(

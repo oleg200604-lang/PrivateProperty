@@ -53,6 +53,16 @@ namespace PrivateProperty
                 .Sum(c => (long)Math.Max(1, c.wagePerHour) * ForecastHours(c.pawn, c));
         }
 
+        // A producer's estimates now reflect its own workforce. A sole proprietor uses the
+        // market opportunity cost; this is an estimate, not the historical cash-flow ledger.
+        internal static float EstimatedWage(PropertyArea area)
+        {
+            float market = GameComponent_Labor.Instance?.marketWage ?? GameComponent_Labor.BaseWage;
+            if (area == null) return market;
+            var workers = area.Employees.Where(c => c?.pawn != null && !c.pawn.Dead && c.wagePerHour > 0).ToList();
+            return workers.Count == 0 ? market : (float)workers.Average(c => c.wagePerHour);
+        }
+
         internal static double ReserveDays(Pawn owner) =>
             2d * Mathf.Clamp(EconomicBehavior.Factor(owner, EconomicFactor.Reserve), .5f, 3f);
 

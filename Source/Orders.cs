@@ -242,7 +242,7 @@ namespace PrivateProperty
         }
 
         /// <summary>Собівартість одиниці: найдешевша сировина + праця за ринковою ставкою.</summary>
-        private static float UnitCost(RecipeDef recipe, ThingDef def)
+        private static float UnitCost(RecipeDef recipe, ThingDef def, PropertyArea area)
         {
             float ingredients = 0f;
             foreach (IngredientCount ing in recipe.ingredients)
@@ -251,8 +251,7 @@ namespace PrivateProperty
                 float v = allowed.Count > 0 ? allowed.Min(d => d.BaseMarketValue) : 0f;
                 ingredients += v * ing.GetBaseCount();
             }
-            GameComponent_Labor labor = GameComponent_Labor.Instance;
-            float wage = labor != null ? labor.marketWage : GameComponent_Labor.BaseWage;
+            float wage = EmploymentPolicy.EstimatedWage(area);
             float labour = recipe.workAmount / (float)GenDate.TicksPerHour * wage;
             return (ingredients + labour) / ProductCount(recipe, def);
         }
@@ -317,7 +316,7 @@ namespace PrivateProperty
                 List<Building_WorkTable> benches = FindBenches(sup, order.def, out recipe);
                 if (benches.Count == 0) continue;
                 if (MaxUnitsFromOwnStock(sup, recipe) < 1) continue;          // нема власної сировини
-                if (order.offerPerUnit < UnitCost(recipe, order.def) * AcceptMargin) continue; // ціна замала: покупець підніме
+                if (order.offerPerUnit < UnitCost(recipe, order.def, sup) * AcceptMargin) continue; // ціна замала: покупець підніме
 
                 ISlotGroupParent export = ExportStoreOf(sup);
                 if (export == null) continue;

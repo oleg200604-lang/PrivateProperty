@@ -353,7 +353,7 @@ namespace PrivateProperty
                     .Where(p => CanConsider(p, area)).ToList();
                 foreach (var pawn in candidates)
                 {
-                    if (!EmploymentPolicy.CanAfford(area.Owner, payroll + (long)wage * EmploymentPolicy.ForecastHours(pawn), backed)) continue;
+                    if (!EmploymentPolicy.CanAfford(area.Owner, payroll + (long)wage * EmploymentPolicy.ForecastHours(pawn, EmployerAreaOf(pawn)?.ContractOf(pawn)), backed)) continue;
                     affordableVacancies.Add(area);
                     if (wage < Reservation(pawn, area) || !CanSwitch(pawn, area, wage)) continue;
                     var previous = EmployerAreaOf(pawn);
@@ -377,17 +377,19 @@ namespace PrivateProperty
                     !Vacancy(o.area) || !IsCandidate(o.pawn, o.area, true) ||
                     o.wage < Reservation(o.pawn, o.area) || !CanSwitch(o.pawn, o.area, o.wage)) continue;
                 long payroll = EmploymentPolicy.DailyPayroll(businesses, o.area.Owner);
-                if (!EmploymentPolicy.CanAfford(o.area.Owner, payroll + (long)o.wage * EmploymentPolicy.ForecastHours(o.pawn), backed)) continue;
+                if (!EmploymentPolicy.CanAfford(o.area.Owner, payroll + (long)o.wage * EmploymentPolicy.ForecastHours(o.pawn, EmployerAreaOf(o.pawn)?.ContractOf(o.pawn)), backed)) continue;
                 var previous = EmployerAreaOf(o.pawn);
+                float recentHours = 0f;
                 if (previous != null)
                 {
                     var old = previous.ContractOf(o.pawn);
                     if (old == null) continue;
+                    recentHours = old.recentDutyHours;
                     Fire(previous, old, "PP_EmployeeSwitch");
                 }
                 int now = Find.TickManager.TicksGame;
                 o.area.Employees.Add(new Contract { pawn = o.pawn, wagePerHour = o.wage, hiredTick = now,
-                    lastWorkSampleTick = now, loyalty = GameComponent_Reputation.Instance?.FormerLoyalty(o.pawn, o.area.Owner) ?? 0f });
+                    lastWorkSampleTick = now, recentDutyHours = recentHours, loyalty = GameComponent_Reputation.Instance?.FormerLoyalty(o.pawn, o.area.Owner) ?? 0f });
                 o.area.map?.reachability.ClearCache();
                 o.area.busyEma = .5f;
                 hiredAreas.Add(o.area);
