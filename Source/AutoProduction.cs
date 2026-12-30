@@ -124,7 +124,8 @@ namespace PrivateProperty
             {
                 foreach (Map map in Find.Maps.Where(m => m.IsPlayerHome).OrderBy(m => m.uniqueID))
                 {
-                    List<DemandRow> rows = GameComponent_Market.Instance.CurrentDemand(map).Where(r => r.def != null && r.procurement > 0).ToList();
+                    var allRows = GameComponent_Market.Instance.CurrentDemand(map).Where(r => r.def != null).ToList();
+                    List<DemandRow> rows = allRows.Where(r => r.procurement > 0).ToList();
                     bool basicsFirst = GameComponent_Market.Instance.StatusFor(map)?.food?.basicFoodFirst ?? true;
                     foreach (ShopStore shop in StorageRoles.ShopStores(map).Where(Enabled).OrderBy(s => s.Key))
                     {
@@ -137,14 +138,19 @@ namespace PrivateProperty
                             return ok;
                         }
                         var shopRows = rows.Where(r => r.scope == "S:" + shop.Key).ToList();
-                        bool needBasic = basicsFirst && shopRows.Any(r => FoodPriority.Basic(r.def) &&
-                            r.solventUnmet > 0 && CanFood(r.def));
+                        // A pending staple order reduces procurement but is not food on the shelf.
+                        // Do not start premium replenishment during scarcity simply because it is already ordered.
+                        bool needBasic = basicsFirst && (allRows.Any(r => r.scope == "S:" + shop.Key &&
+                            FoodPriority.Basic(r.def) && r.solventUnmet > 0 && CanFood(r.def)) ||
+                            comp.Orders.Any(o => Active(o) && o.destKey == shop.Key && o.buyerAreaId < 0 &&
+                                FoodPriority.Basic(o.def) && CanFood(o.def)));
+
                         foreach (var old in comp.Orders.Where(o => o.automatic && o.status == OrderStatus.Open &&
                             o.destKey == shop.Key && o.buyerAreaId < 0 && o.parentOrderId < 0 && o.delivered == 0 &&
                             o.def.IsNutritionGivingIngestible && !o.def.IsDrug).ToList())
                         {
                             if (CanFood(old.def) && !(needBasic && FoodPriority.Premium(old.def))) continue;
-                            if (!shopRows.Any(r => r.def != old.def && r.def.IsNutritionGivingIngestible &&
+                            if (!(needBasic && FoodPriority.Premium(old.def)) && !shopRows.Any(r => r.def != old.def && r.def.IsNutritionGivingIngestible &&
                                 !r.def.IsDrug && r.solventUnmet > 0 && CanFood(r.def))) continue;
                             OrderUtility.Cancel(old);
                             old.planningReason = "PP_OrderFoodSubstituted";
