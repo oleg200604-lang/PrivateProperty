@@ -15,3 +15,21 @@ Check(DeliveryAccounting.Complete(60, 60, 60, 0), "complete");
 Check(DeliveryAccounting.Confirm(60, 60, 25) == 60, "no double counting");
 Check(DeliveryAccounting.Confirm(int.MaxValue, int.MaxValue, int.MaxValue) == int.MaxValue, "no overflow");
 Console.WriteLine("10 executable delivery-accounting checks passed (no game engine).");
+
+// Same selection code the demand sampler runs, with ranked fictional candidates.
+var fine = new Food("fine", true, false);
+var simple = new Food("simple", true, true);
+var vegetarian = new Food("vegetarian", true, true);
+var unavailable = new Food("unavailable", true, false);
+var expensive = new Food("expensive", false, true);
+static Food Choose(params Food[] rows) =>
+    FoodSelection.PreferFeasible(rows, r => r.Affordable, r => r.Feasible);
+Check(Choose(fine, simple) == simple, "rice-only colony: feasible basic meal substitutes");
+Check(Choose(fine with { Feasible = true }, simple).Name == "fine", "fine meal chosen once ingredients exist");
+Check(Choose(fine, vegetarian, simple) == vegetarian, "available preferred vegetarian recipe");
+Check(Choose(fine, unavailable) == fine, "no feasible food: preserve unmet desire");
+Check(Choose(fine, expensive) == fine, "unaffordable substitute does not erase desire");
+Check(Choose() == null, "empty estimate list");
+Check(Choose(simple, fine) == simple, "best feasible option retains ranking");
+Console.WriteLine("7 executable food feasibility ranking checks passed (no game engine).");
+record Food(string Name, bool Affordable, bool Feasible);

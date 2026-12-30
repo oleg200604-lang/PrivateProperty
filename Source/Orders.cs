@@ -58,6 +58,7 @@ namespace PrivateProperty
         public int quotedQuality = -1, quotedCondition;
         public Pawn supplierPawn;
         public string planningReason; // last automatic planning blocker (transient; recomputed hourly)
+        public string planningDetail; // localized recipe/ingredient explanation of the last failed plan
         public int payBlockedUntil;     // не вистачило грошей: до цього тіку забирати не пробуємо
         public List<string> billIds = new List<string>();
         public List<int> benchIds = new List<int>();

@@ -90,7 +90,8 @@ namespace PrivateProperty
                 Widgets.Label(progressRect, progress);
                 TooltipHandler.TipRegion(progressRect, "PP_DeliveryProgress".Translate(o.Arrived, o.delivered, o.quantity).ToString() +
                     (o.deliveryReason.NullOrEmpty() ? "" : "\n" + o.deliveryReason.Translate() +
-                        (o.deliveryCarrier.NullOrEmpty() ? "" : " — " + o.deliveryCarrier)));
+                        (o.deliveryCarrier.NullOrEmpty() ? "" : " — " + o.deliveryCarrier)) +
+                    (o.planningDetail.NullOrEmpty() ? "" : "\n" + o.planningDetail));
                 Widgets.Label(new Rect(470f, row.y + 3f, 110f, 24f), price);
                 var supplierRect = new Rect(585f, row.y + 3f, 140f, 24f);
                 if (o.status == OrderStatus.Open && o.automatic && !o.planningReason.NullOrEmpty())

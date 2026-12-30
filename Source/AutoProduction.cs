@@ -91,10 +91,32 @@ namespace PrivateProperty
                     List<DemandRow> rows = GameComponent_Market.Instance.CurrentDemand(map).Where(r => r.def != null && r.procurement > 0).ToList();
                     foreach (ShopStore shop in StorageRoles.ShopStores(map).Where(Enabled).OrderBy(s => s.Key))
                     {
+                        // One feasibility cache per shop, per procurement pass.
+                        var foodSupply = new Dictionary<ThingDef, bool>();
+                        bool CanFood(ThingDef def)
+                        {
+                            if (!foodSupply.TryGetValue(def, out bool ok))
+                                foodSupply[def] = ok = CanProcureFood(comp, shop, def);
+                            return ok;
+                        }
+                        var shopRows = rows.Where(r => r.scope == "S:" + shop.Key).ToList();
+                        foreach (var old in comp.Orders.Where(o => o.automatic && o.status == OrderStatus.Open &&
+                            o.destKey == shop.Key && o.buyerAreaId < 0 && o.parentOrderId < 0 && o.delivered == 0 &&
+                            o.def.IsNutritionGivingIngestible && !o.def.IsDrug).ToList())
+                        {
+                            if (CanFood(old.def)) continue;
+                            if (!shopRows.Any(r => r.def != old.def && r.def.IsNutritionGivingIngestible &&
+                                !r.def.IsDrug && r.solventUnmet > 0 && CanFood(r.def))) continue;
+                            OrderUtility.Cancel(old);
+                            old.planningReason = "PP_OrderFoodSubstituted";
+                        }
                         foreach (DemandRow row in rows.Where(r => r.scope == "S:" + shop.Key)
                             .OrderByDescending(r => r.procurement).ThenBy(r => r.def.defName))
                         {
                             if (shop.parent.GetStoreSettings()?.filter.Allows(row.def) != true) continue;
+                            // A theoretical desire is still visible in the market but must not lock
+                            // the retailer's cash against an impossible recipe.
+                            if (row.def.IsNutritionGivingIngestible && !row.def.IsDrug && !CanFood(row.def)) continue;
                             // Existing snapshots already subtract inventory/order commitments. Additionally
                             // suppress duplicate orders and newly delivered goods waiting to be hauled.
                             int max = RetailCeiling(shop, row.def);
@@ -203,6 +225,7 @@ namespace PrivateProperty
             o.agreedPerUnit = price;
             o.status = OrderStatus.Accepted;
             o.planningReason = null;
+            o.planningDetail = null;
             o.lastProgressTick = Find.TickManager.TicksGame;
         }
         internal static bool TryAccept(ProductionOrder o)
@@ -216,6 +239,7 @@ namespace PrivateProperty
             long budget = o.internalTransfer ? long.MaxValue : FreeBudget(comp, o.buyerPawn, o);
             if (budget <= 0 || o.Remaining <= 0) { o.planningReason = "PP_OrderBlockedBudget"; return false; }
             o.planningReason = "PP_OrderBlockedSupplier";
+            o.planningDetail = null;
             // Open orders may negotiate again; accepted orders retain their signed price.
             int ceiling = o.maxPerUnit;
             ShopStore retailBuyer = o.buyerAreaId < 0 && !o.internalTransfer ? new ShopStore(StorageRoles.FindByKey(o.destKey)) : null;
@@ -321,7 +345,13 @@ namespace PrivateProperty
                             {
                                 int units = Math.Min(o.Remaining, runs * per);
                                 var bill = recipe.MakeNewBill() as Bill_Production;
-                                if (bill == null || !PlanInputs(comp, o, area, recipe, bill, runs, out float cost)) { o.planningReason = "PP_OrderBlockedInputs"; continue; }
+                                if (bill == null) { o.planningReason = "PP_OrderBlockedBill"; continue; }
+                                if (!PlanInputs(comp, o, area, recipe, bill, runs, out float cost, out string failure))
+                                {
+                                    o.planningReason = "PP_OrderBlockedInputs";
+                                    o.planningDetail = area.label + " / " + failure;
+                                    continue;
+                                }
                                 int ask = Price(cost * (1f + (OrderUtility.AcceptMargin - 1f) * Mathf.Clamp(EconomicBehavior.Factor(area.Owner, EconomicFactor.SellPrice), .8f, 1.4f)) / Math.Max(1, units));
                                 int price = o.internalTransfer ? 0 : Math.Max(ask, Math.Min(wholesale, ceiling));
                                 if (!o.internalTransfer && !CanQuote(price)) { o.planningReason = "PP_OrderBlockedPrice"; continue; }
@@ -356,6 +386,70 @@ namespace PrivateProperty
                 if (quote.commit()) return true;
             return false;
         }
+        // Demand-side read-only feasibility. This estimates one recipe run, not a guarantee of
+        // a future signed bid. The real TryAccept still validates quantity, price, budget and work.
+        // Never install a bill, change a stockpile, reserve money or create an order here.
+        internal static bool CanProcureFood(GameComponent_Orders comp, ShopStore shop, ThingDef def) =>
+            CanProcureFood(comp, shop, def, out _);
+
+        internal static bool CanProcureFood(GameComponent_Orders comp, ShopStore shop, ThingDef def, out string failure)
+        {
+            failure = "PP_OrderBlockedSupplier".Translate().ToString();
+            if (comp == null || !Enabled(shop) || def == null || !def.IsNutritionGivingIngestible ||
+                def.IsDrug || shop.parent.GetStoreSettings()?.filter.Allows(def) != true) return false;
+            Map map = shop.Map;
+            if (map == null) return false;
+            if (comp.Orders.Any(o => Active(o) && o.status == OrderStatus.Accepted &&
+                o.destKey == shop.Key && o.def == def && OrderUtility.BuyerStoreValid(o))) return true;
+            if (!HasRoom(shop.parent, def))
+            {
+                failure = "PP_DeliveryNoDestination".Translate().ToString();
+                return false;
+            }
+            var probe = new ProductionOrder {
+                id = -1, def = def, quantity = 1, buyerPawn = shop.Owner, destKey = shop.Key,
+                buyerAreaId = -1, buyerMapId = map.uniqueID, parentOrderId = -1,
+                automatic = true, status = OrderStatus.Open
+            };
+            var available = SupplierCompetition.Uncommitted(comp, map, def);
+            var areas = OrderUtility.Enterprises().Where(a => a.map == map && a != shop.Shop).ToList();
+            foreach (var area in areas)
+            {
+                if (OrderUtility.ExportThings(area, def).Any(t => OrderUtility.AcceptsActual(probe, t) &&
+                    (!available.TryGetValue(t, out int left) || left > 0))) return true;
+                if (!Enabled(area)) continue;
+                if (RawSupply.CanSupply(area, def)) return true;
+                // Busy benches may produce the next batch later; the actual contract
+                // acceptance still checks that no other bill is active.
+                if (!ProductionIngredients.Available || Required == null)
+                {
+                    failure = "PP_OrderBlockedAdapter".Translate().ToString();
+                    continue;
+                }
+                if (!OrderUtility.StoresIn(area, StorageRole.Export).Any(p => HasRoom(p, def)))
+                {
+                    if (RecipeSupply(area, def)) failure = "PP_OrderBlockedExport".Translate().ToString();
+                    continue;
+                }
+                foreach (var bench in OrderUtility.BenchesIn(area))
+                {
+                    if (bench.BillStack == null) continue;
+                    foreach (var recipe in (bench.def.AllRecipes ?? new List<RecipeDef>()).Where(r => r.AvailableNow &&
+                        r.products != null && r.products.Count == 1 && r.products[0].thingDef == def && r.products[0].count > 0))
+                    {
+                        var bill = recipe.MakeNewBill() as Bill_Production;
+                        if (bill == null) continue;
+                        if (PlanInputs(comp, probe, area, recipe, bill, 1, out _, out string detail)) return true;
+                        failure = area.label + " / " + detail;
+                    }
+                }
+            }
+            // Actual visiting trader offers, not an imaginary external supplier.
+            return shop.Owner.Spawned && shop.Owner.Map == map && ShopUtility.EligibleBuyer(shop.Owner) &&
+                ExternalJobs.Offers(shop.Owner, t => t.def == def).Any(x =>
+                    x.price <= RetailCeiling(shop, def) && OrderUtility.AcceptsActual(probe, x.item));
+        }
+
         // Fail closed on an unknown vanilla conversion: estimates alone must not create production bills.
         private static readonly MethodInfo Required = AccessTools.Method(typeof(IngredientCount), "CountRequiredOfFor",
             new[] { typeof(ThingDef), typeof(RecipeDef), typeof(Bill) }) ??
@@ -366,8 +460,9 @@ namespace PrivateProperty
             try { return Math.Max(0, Mathf.CeilToInt(Convert.ToSingle(Required.Invoke(ing, Required.GetParameters().Length == 3 ? new object[] { def, recipe, bill } : new object[] { def, recipe })))); }
             catch (Exception) { return -1; }
         }
-        private static bool PlanInputs(GameComponent_Orders comp, ProductionOrder contract, PropertyArea area, RecipeDef recipe, Bill_Production bill, int runs, out float cost)
+        private static bool PlanInputs(GameComponent_Orders comp, ProductionOrder contract, PropertyArea area, RecipeDef recipe, Bill_Production bill, int runs, out float cost, out string failure)
         {
+            failure = null;
             cost = recipe.workAmount * runs / (float)GenDate.TicksPerHour *
                 EmploymentPolicy.EstimatedWage(area);
             if (recipe.ingredients == null || recipe.ingredients.Count == 0) return true;
@@ -381,8 +476,10 @@ namespace PrivateProperty
                 r.def == contract.def && r.scope == (contract.destKey == null ? "" : contract.buyerAreaId >= 0 ? "W:" + contract.buyerAreaId : "S:" + contract.destKey));
             if (demand == null || demand.preferenceCount == 0)
                 demand = GameComponent_Market.Instance?.CurrentDemand(area.map).FirstOrDefault(r => r.def == contract.def && r.scope == "");
+            int ingredientIndex = 0;
             foreach (IngredientCount ing in recipe.ingredients)
             {
+                ingredientIndex++;
                 var options = ing.filter.AllowedThingDefs.Where(d => d != null && d.BaseMarketValue > 0 &&
                     (recipe.fixedIngredientFilter == null || recipe.fixedIngredientFilter.Allows(d)) &&
                     (ing.IsFixedIngredient || bill.ingredientFilter == null || bill.ingredientFilter.Allows(d)))
@@ -391,9 +488,22 @@ namespace PrivateProperty
                 // Prefer a complete own-stock alternative; otherwise require an explicit input store and a local source.
                 var pick = options.FirstOrDefault(x => pool.Where(t => t.Key.def == x.def && ing.filter.Allows(t.Key) &&
                     (ing.IsFixedIngredient || bill.ingredientFilter == null || bill.ingredientFilter.Allows(t.Key))).Sum(t => (long)t.Value) >= (long)x.count * runs);
-                if (pick == null) pick = options.FirstOrDefault(x => !InChain(comp, contract, x.def) && OrderUtility.StoresIn(area, StorageRole.None).Any(p =>
-                    p.GetStoreSettings()?.filter.Allows(x.def) == true && HasRoom(p, x.def)) && (HasLocalSupplier(area, x.def) || ExternalJobs.HasImportOffer(area, x.def)));
-                if (pick == null) return false;
+                if (pick == null)
+                {
+                    var stores = options.Where(x => !InChain(comp, contract, x.def) &&
+                        OrderUtility.StoresIn(area, StorageRole.None).Any(p =>
+                            p.GetStoreSettings()?.filter.Allows(x.def) == true && HasRoom(p, x.def))).ToList();
+                    pick = stores.FirstOrDefault(x => HasLocalSupplier(area, x.def) || ExternalJobs.HasImportOffer(area, x.def));
+                    if (pick == null)
+                    {
+                        var names = string.Join(", ", (options.Count > 0 ? options.Select(x => x.def) :
+                            ing.filter.AllowedThingDefs).Take(6).Select(d => d.LabelCap.ToString()));
+                        string reason = options.Count == 0 ? "PP_InputNoOptions" :
+                            stores.Count == 0 ? "PP_InputNoStore" : "PP_InputNoSupply";
+                        failure = reason.Translate(recipe.LabelCap, ingredientIndex, names).ToString();
+                        return false;
+                    }
+                }
                 chosen.Add(pick.def);
                 long need = (long)pick.count * runs;
                 cost += (float)(need * Value(pick.def));
@@ -412,13 +522,19 @@ namespace PrivateProperty
                     cost += (float)(need * (expected - Value(pick.def)));
                 }
             }
-            if (purchase > FreeBudget(comp, area.Owner)) return false;
+            if (purchase > FreeBudget(comp, area.Owner))
+            {
+                failure = "PP_InputNoBudget".Translate(recipe.LabelCap, Math.Ceiling(purchase), FreeBudget(comp, area.Owner)).ToString();
+                return false;
+            }
             if (bill.ingredientFilter != null)
             {
                 bill.ingredientFilter.SetDisallowAll();
                 foreach (ThingDef def in chosen) bill.ingredientFilter.SetAllow(def, true);
             }
-            return !float.IsNaN(cost) && !float.IsInfinity(cost);
+            if (!float.IsNaN(cost) && !float.IsInfinity(cost)) return true;
+            failure = "PP_InputInvalidCost".Translate(recipe.LabelCap).ToString();
+            return false;
         }
         internal static int RetailCeiling(ShopStore shop, ThingDef def) =>
             Price(def.BaseMarketValue * Mathf.Clamp((GameComponent_Market.Instance?.IndexOf(def) ?? 1f) *
@@ -536,16 +652,24 @@ namespace PrivateProperty
         }
         private static bool HasOwnSupply(GameComponent_Orders comp, Map map, PropertyArea buyerPlot, Pawn owner, ThingDef def)
         {
-            return OrderUtility.Enterprises().Any(a => a.map == map && a != buyerPlot && a.Owner == owner && Enabled(a) &&
+            return OrderUtility.Enterprises().Any(a => a.map == map && a != buyerPlot && a.Owner == owner &&
                 (OrderUtility.ExportStock(a, def) > comp.Orders.Where(o => Active(o) && o.Supplier() == a && o.def == def).Sum(o => (long)o.Remaining) ||
-                    (!comp.Orders.Any(o => Active(o) && o.Supplier() == a && !o.stockOnly) &&
+                    (Enabled(a) && !comp.Orders.Any(o => Active(o) && o.Supplier() == a && !o.stockOnly) &&
                     (RecipeSupply(a, def) || RawSupply.CanSupply(a, def)))));
         }
         private static bool HasLocalSupplier(PropertyArea buyer, ThingDef def)
         {
-            if (StorageRoles.ShopStores(buyer.map).Any(s => s.IsOpen && s.Owner != buyer.Owner && s.Stock().Any(t => t.def == def))) return true;
-            return OrderUtility.Enterprises().Any(a => a.map == buyer.map && a != buyer && Enabled(a) &&
-                (OrderUtility.ExportStock(a, def) > 0 || RecipeSupply(a, def) || RawSupply.CanSupply(a, def)));
+            var comp = GameComponent_Orders.Instance;
+            if (comp == null) return false;
+            var available = SupplierCompetition.Uncommitted(comp, buyer.map, def);
+            var stores = OrderUtility.StoresIn(buyer, StorageRole.None);
+            bool Buyable(Thing t) => t.def == def &&
+                (!available.TryGetValue(t, out int left) || left > 0) &&
+                stores.Any(p => p.GetStoreSettings()?.AllowedToAccept(t) == true && HasRoom(p, def));
+            if (StorageRoles.ShopStores(buyer.map).Any(s => s.IsOpen && s.Owner != buyer.Owner && s.Stock().Any(Buyable))) return true;
+            return OrderUtility.Enterprises().Any(a => a.map == buyer.map && a != buyer &&
+                (OrderUtility.ExportThings(a, def).Any(Buyable) ||
+                    Enabled(a) && (RecipeSupply(a, def) || RawSupply.CanSupply(a, def))));
         }
     }
 }

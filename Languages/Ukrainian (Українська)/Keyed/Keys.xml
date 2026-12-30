@@ -334,4 +334,13 @@
   <PP_DeliveryPaid>Партію оплачено/забрано; очікується доставка</PP_DeliveryPaid>
   <PP_DeliveryDropFailed>Не вдалося покласти оплачений товар на склад</PP_DeliveryDropFailed>
   <PP_DeliveryCancelledPaid>Скасовано після забору; оплачений товар залишається покупцеві</PP_DeliveryCancelledPaid>
+  <PP_OrderFoodSubstituted>Неприйняте замовлення скасовано: покупцям доступна інша страва</PP_OrderFoodSubstituted>
+  <PP_InputNoOptions>{0}, група інгредієнтів {1} ({2}): немає дозволеної сировини з відомою кількістю</PP_InputNoOptions>
+  <PP_InputNoStore>{0}, група інгредієнтів {1} ({2}): немає придатного вхідного складу або місця</PP_InputNoStore>
+  <PP_InputNoSupply>{0}, група інгредієнтів {1} ({2}): немає доступного місцевого або зовнішнього постачальника</PP_InputNoSupply>
+  <PP_InputNoBudget>{0}: закупівля інгредієнтів потребує {1} срібла; вільний бюджет виробника {2}</PP_InputNoBudget>
+  <PP_InputInvalidCost>{0}: некоректна розрахункова собівартість</PP_InputInvalidCost>
+  <PP_DiagnosticsOpenBudget>  Вільний бюджет покупця для замовлення: {0}; поточна ціна {1}; гранична {2}</PP_DiagnosticsOpenBudget>
+  <PP_DiagnosticsFoodPlans>Можливість закупівлі їжі (один цикл рецепта; прогноз, не прийняте замовлення)</PP_DiagnosticsFoodPlans>
+  <PP_FoodPlanFeasible>Знайдено можливого постачальника або рецепт</PP_FoodPlanFeasible>
 </LanguageData>
