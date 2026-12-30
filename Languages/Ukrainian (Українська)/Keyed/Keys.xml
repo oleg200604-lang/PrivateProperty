@@ -366,4 +366,9 @@
   <PP_FoodPreferencesMode>звичайні вподобання</PP_FoodPreferencesMode>
   <PP_DiagnosticsBill>Завдання: {0} / {1}; повторів {2}; {3}</PP_DiagnosticsBill>
   <PP_WorkforceQualified>Є уповноважений працівник з потрібними навичками та увімкненою роботою</PP_WorkforceQualified>
+  <PP_WorkRetryLoop>Повторюване додаткове завдання без видимого прогресу: {0}</PP_WorkRetryLoop>
+  <PP_DiagnosticsPawnWorkTitle>AI колоністів (поточні завдання, додатковий пошук та повтори)</PP_DiagnosticsPawnWorkTitle>
+  <PP_DiagnosticsPawnWork>{0}: робота {1}; тривалість {2} тіків; клітинка {3}; несе {4}; ситість {5}%; відпочинок {6}%</PP_DiagnosticsPawnWork>
+  <PP_DiagnosticsPawnSearch>  Остання додаткова робота: {0} / {1} @ {2}; останній перехід до ванільного пошуку @ {3}</PP_DiagnosticsPawnSearch>
+  <PP_DiagnosticsPawnWorkIssue>  {0}: {1} @ {2}; пауза {3} тіків</PP_DiagnosticsPawnWorkIssue>
 </LanguageData>

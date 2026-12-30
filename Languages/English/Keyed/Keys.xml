@@ -366,4 +366,9 @@
   <PP_FoodPreferencesMode>normal preferences</PP_FoodPreferencesMode>
   <PP_DiagnosticsBill>Bill: {0} / {1}; repeats {2}; {3}</PP_DiagnosticsBill>
   <PP_WorkforceQualified>At least one authorized worker satisfies work and skill requirements</PP_WorkforceQualified>
+  <PP_WorkRetryLoop>Repeated optional job with no observable progress: {0}</PP_WorkRetryLoop>
+  <PP_DiagnosticsPawnWorkTitle>Colonist AI (current jobs, optional work search and retries)</PP_DiagnosticsPawnWorkTitle>
+  <PP_DiagnosticsPawnWork>{0}: job {1}; age {2} ticks; cell {3}; carrying {4}; food {5}%; rest {6}%</PP_DiagnosticsPawnWork>
+  <PP_DiagnosticsPawnSearch>  Last optional job: {0} / {1} @ {2}; last vanilla fallback @ {3}</PP_DiagnosticsPawnSearch>
+  <PP_DiagnosticsPawnWorkIssue>  {0}: {1} @ {2}; cooldown {3} ticks</PP_DiagnosticsPawnWorkIssue>
 </LanguageData>

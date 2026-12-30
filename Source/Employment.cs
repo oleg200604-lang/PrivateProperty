@@ -467,13 +467,14 @@ namespace PrivateProperty
         /// </summary>
         public static Job FindJob(Pawn pawn, PropertyArea area)
         {
-            if (pawn.workSettings == null || !pawn.workSettings.EverWork || area.map != pawn.Map) return null;
+            if (pawn?.workSettings == null || !pawn.workSettings.EverWork || area?.map == null || area.map != pawn.Map) return null;
 
             List<WorkGiver> givers = pawn.workSettings.WorkGiversInOrderNormal;
             for (int i = 0; i < givers.Count; i++)
             {
                 WorkGiver_Scanner scanner = givers[i] as WorkGiver_Scanner;
-                if (scanner == null || scanner.ShouldSkip(pawn, false)) continue;
+                // Contract deliveries have their own scoped path/reservation check above this search.
+                if (scanner == null || scanner is WorkGiver_DeliverOrders || scanner.ShouldSkip(pawn, false)) continue;
 
                 if (scanner.def.scanThings)
                 {
@@ -486,8 +487,10 @@ namespace PrivateProperty
                     if (things != null)
                         foreach (Thing t in things.ToList())
                         {
-                            if (t == null || !t.Spawned || PrivateZoneUtility.GetAt(t.Position, t.Map) != area) continue;
-                            if (!AssetOwnership.CanUse(t, pawn) || !scanner.HasJobOnThing(pawn, t, false)) continue;
+                            if (t == null || !t.Spawned || t.Map != pawn.Map || PrivateZoneUtility.GetAt(t.Position, t.Map) != area) continue;
+                            if (!AssetOwnership.CanUse(t, pawn) || t.IsForbidden(pawn)) continue;
+                            if (!scanner.AllowUnreachable && !pawn.CanReach(t, scanner.PathEndMode, scanner.MaxPathDanger(pawn))) continue;
+                            if (!scanner.HasJobOnThing(pawn, t, false)) continue;
                             Job job = scanner.JobOnThing(pawn, t, false);
                             if (job != null) { if (job.workGiverDef == null) job.workGiverDef = scanner.def; return job; }
                         }
@@ -499,7 +502,9 @@ namespace PrivateProperty
                     if (cells != null)
                         foreach (IntVec3 c in cells.ToList())
                         {
-                            if (PrivateZoneUtility.GetAt(c, pawn.Map) != area) continue;
+                            if (!c.InBounds(pawn.Map) || PrivateZoneUtility.GetAt(c, pawn.Map) != area ||
+                                !ForbidUtility.InAllowedArea(c, pawn)) continue;
+                            if (!scanner.AllowUnreachable && !pawn.CanReach(c, scanner.PathEndMode, scanner.MaxPathDanger(pawn))) continue;
                             if (!scanner.HasJobOnCell(pawn, c, false)) continue;
                             Job job = scanner.JobOnCell(pawn, c, false);
                             if (job != null) { if (job.workGiverDef == null) job.workGiverDef = scanner.def; return job; }
@@ -528,57 +533,54 @@ namespace PrivateProperty
         [HarmonyPrepare]
         public static bool Prepare()
         {
-            if (FindTarget() != null) return true;
-            Log.Warning("[PrivateProperty] JobGiver_Work.TryIssueJobPackage not found: employees will not prioritize their employer.");
+            if (FindTarget() != null && EmergencyField?.FieldType == typeof(bool)) return true;
+            Log.Warning("[PrivateProperty] Work priority adapter unavailable; normal and emergency vanilla AI are unchanged.");
             return false;
         }
 
         [HarmonyTargetMethod]
         public static MethodBase TargetMethod() { return FindTarget(); }
 
+        // A stale workload EMA is useful for ranking, not proof of an executable bill.
+        // Once no actual production/raw workload exists, vanilla chooses the next job.
+        private static bool HasLiveProduction(PropertyArea area) =>
+            OrderUtility.BenchesIn(area).Any(b => b.BillStack?.AnyShouldDoNow == true) || RawSupply.Backlog(area) > 0f;
+
+        private static Job PrivateJob(Pawn pawn)
+        {
+            PropertyArea area = EmploymentUtility.EmployerAreaOf(pawn);
+            if (area != null)
+            {
+                Job job = EmploymentUtility.FindJob(pawn, area);
+                area.RecordWorkCheck(job != null);
+                return job;
+            }
+            foreach (var own in OrderUtility.Enterprises().Where(a => a.map == pawn.Map && a.Owner == pawn &&
+                AutoProduction.Enabled(a) && HasLiveProduction(a))
+                .OrderByDescending(a => a.backlogEma).ThenBy(a => a.id))
+            {
+                Job job = EmploymentUtility.FindJob(pawn, own);
+                if (job != null) return job;
+            }
+            return null;
+        }
+
         public static bool Prefix(JobGiver_Work __instance, Pawn pawn, ref ThinkResult __result)
         {
-            if (pawn == null || pawn.Faction != Faction.OfPlayer) return true;
-            if (EmergencyField != null && (bool)EmergencyField.GetValue(__instance)) return true;
+            if (pawn == null || !pawn.Spawned || pawn.Map == null || pawn.Faction != Faction.OfPlayer ||
+                !pawn.RaceProps.Humanlike || pawn.IsPrisoner || pawn.Downed || pawn.Drafted || pawn.InMentalState) return true;
+            // If compatibility detection fails, never assume that the job giver is non-emergency.
+            if (EmergencyField == null || (bool)EmergencyField.GetValue(__instance)) return true;
 
-            Job food = EmergencyField == null ? null : ShopConsumer.FoodFallback(pawn);
-            if (food != null)
+            Job job = WorkDecisionTrace.Try(pawn, "food", () => ShopConsumer.FoodFallback(pawn)) ??
+                WorkDecisionTrace.Try(pawn, "delivery", () => OrderUtility.TryDeliveryJob(pawn)) ??
+                WorkDecisionTrace.Try(pawn, "external", () => ExternalJobs.WorkJob(pawn)) ??
+                WorkDecisionTrace.Try(pawn, "private-work", () => PrivateJob(pawn));
+            if (job == null)
             {
-                __result = new ThinkResult(food, __instance);
-                return false;
-            }
-            Job delivery = OrderUtility.TryDeliveryJob(pawn);
-            if (delivery != null)
-            {
-                __result = new ThinkResult(delivery, __instance);
-                return false;
-            }
-            Job external = ExternalJobs.WorkJob(pawn);
-            if (external != null)
-            {
-                __result = new ThinkResult(external, __instance);
-                return false;
-            }
-            PropertyArea area = EmploymentUtility.EmployerAreaOf(pawn);
-            if (area == null)
-            {
-                // A sole proprietor with a real workload should not wait for a hired worker.
-                foreach (var own in OrderUtility.Enterprises().Where(a => a.map == pawn.Map && a.Owner == pawn &&
-                    AutoProduction.Enabled(a) && a.backlogEma > .25f)
-                    .OrderByDescending(a => a.backlogEma).ThenBy(a => a.id))
-                {
-                    Job ownJob = EmploymentUtility.FindJob(pawn, own);
-                    if (ownJob == null) continue;
-                    __result = new ThinkResult(ownJob, __instance);
-                    return false;
-                }
+                WorkDecisionTrace.Vanilla(pawn);
                 return true;
             }
-
-            Job job = EmploymentUtility.FindJob(pawn, area);
-            area.RecordWorkCheck(job != null);
-            if (job == null) return true;
-
             __result = new ThinkResult(job, __instance);
             return false;
         }
