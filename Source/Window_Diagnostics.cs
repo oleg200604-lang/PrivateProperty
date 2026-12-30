@@ -89,7 +89,13 @@ namespace PrivateProperty
             {
                 string reason = o.planningReason.NullOrEmpty() ? ("PP_OrderStatus" + o.status).Translate().ToString() : o.planningReason.Translate().ToString();
                 lines.Add("#" + o.id + " " + o.def.LabelCap + " " + o.Arrived + "/" + o.quantity + " (+" + o.ready + ") — " + reason);
-                if (o.status != OrderStatus.Accepted) continue;
+                // An order that has not been accepted is blocked in planning, before any delivery.
+                if (!o.planningDetail.NullOrEmpty()) lines.Add("  " + o.planningDetail);
+                if (o.status != OrderStatus.Accepted)
+                {
+                    lines.Add("PP_DiagnosticsOpenBudget".Translate(TransactionBudget.Available(o.buyerPawn, o), o.offerPerUnit, o.maxPerUnit));
+                    continue;
+                }
                 lines.Add("PP_DeliveryProgress".Translate(o.Arrived, o.delivered, o.quantity));
                 if (!o.deliveryReason.NullOrEmpty())
                     lines.Add(o.deliveryReason.Translate() + " — " + (o.deliveryCarrier ?? "") + " @ " + o.deliveryAttemptTick);
@@ -104,6 +110,22 @@ namespace PrivateProperty
                         .Sum(t => (long)t.stackCount);
                     if (owned > 0 || offered > 0)
                         lines.Add("PP_DiagnosticsSupplierStock".Translate(area.Owner.LabelShort, area.label, owned, offered));
+                }
+            }
+            lines.Add("");
+            lines.Add("PP_DiagnosticsFoodPlans".Translate());
+            var orders = GameComponent_Orders.Instance;
+            foreach (var shop in StorageRoles.ShopStores(map).Where(s => AutoProduction.Enabled(s)))
+            {
+                var wanted = GameComponent_Market.Instance?.CurrentDemand(map).Where(r =>
+                    r.scope == "S:" + shop.Key && r.def != null && r.def.IsNutritionGivingIngestible && !r.def.IsDrug &&
+                    (r.solventUnmet > 0 || r.procurement > 0)).OrderByDescending(r => r.solventUnmet).Take(8).ToList();
+                if (wanted == null) continue;
+                foreach (var row in wanted)
+                {
+                    bool feasible = AutoProduction.CanProcureFood(orders, shop, row.def, out string why);
+                    lines.Add(shop.Shop?.label + " / " + row.def.LabelCap + ": " +
+                        (feasible ? "PP_FoodPlanFeasible".Translate().ToString() : why));
                 }
             }
             report = string.Join("\n", lines);

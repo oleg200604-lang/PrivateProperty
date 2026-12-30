@@ -334,4 +334,13 @@
   <PP_DeliveryPaid>Batch paid/collected; awaiting arrival</PP_DeliveryPaid>
   <PP_DeliveryDropFailed>Could not place paid goods at destination</PP_DeliveryDropFailed>
   <PP_DeliveryCancelledPaid>Cancelled after pickup; purchased goods remain buyer property</PP_DeliveryCancelledPaid>
+  <PP_OrderFoodSubstituted>Unaccepted food order cancelled: a feasible substitute is demanded</PP_OrderFoodSubstituted>
+  <PP_InputNoOptions>{0}, ingredient group {1} ({2}): no allowed ingredient with valid quantity</PP_InputNoOptions>
+  <PP_InputNoStore>{0}, ingredient group {1} ({2}): input storage filter or free space blocks purchase</PP_InputNoStore>
+  <PP_InputNoSupply>{0}, ingredient group {1} ({2}): no eligible local or visiting supplier</PP_InputNoSupply>
+  <PP_InputNoBudget>{0}: ingredient purchase needs {1} silver; free producer budget {2}</PP_InputNoBudget>
+  <PP_InputInvalidCost>{0}: invalid estimated production cost</PP_InputInvalidCost>
+  <PP_DiagnosticsOpenBudget>  Buyer free budget for this order: {0}; current bid {1}; maximum {2}</PP_DiagnosticsOpenBudget>
+  <PP_DiagnosticsFoodPlans>Food procurement feasibility (one recipe run; estimate, not a signed contract)</PP_DiagnosticsFoodPlans>
+  <PP_FoodPlanFeasible>Feasible source or recipe found</PP_FoodPlanFeasible>
 </LanguageData>

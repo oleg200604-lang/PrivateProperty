@@ -349,6 +349,7 @@ namespace PrivateProperty
                 .SelectMany(b => b.def.AllRecipes ?? new List<RecipeDef>()).Where(r => r.AvailableNow && r.products != null && r.products.Count == 1)
                 .Select(r => r.products[0].thingDef)
                 .Concat(OrderUtility.Enterprises().Where(a => a.map == map).SelectMany(RawSupply.PotentialProducts))
+                .Concat(day.rows.Where(r => r.scope == "" && r.exportStock > 0).Select(r => r.def))
                 .Where(d => d != null && d.BaseMarketValue > 0).Distinct().OrderBy(d => d.BaseMarketValue)
                 .ThenBy(d => d.defName).ToList();
             day.hasFoodSample = true;
@@ -363,8 +364,16 @@ namespace PrivateProperty
             var rates = completeDays.SelectMany(d => d.rows).Where(r => r.scope.StartsWith("S:") && r.def != null)
                 .GroupBy(r => (r.scope, r.def)).ToDictionary(g => g.Key,
                     g => (float)g.Sum(r => (long)r.retail + r.wholesale) / completeDays.Count);
+            var foodSupply = new Dictionary<(string key, ThingDef def), bool>();
+            bool CanProcureFood(ShopStore shop, ThingDef def)
+            {
+                var key = (shop.Key, def);
+                if (!foodSupply.TryGetValue(key, out bool ok))
+                    foodSupply[key] = ok = AutoProduction.CanProcureFood(GameComponent_Orders.Instance, shop, def);
+                return ok;
+            }
             foreach (Pawn pawn in map.mapPawns.FreeColonists.Where(ShopUtility.EligibleBuyer).OrderBy(p => p.thingIDNumber))
-                SamplePawn(market, map, day, pawn, offers, shops, bootstrap, history, backed);
+                SamplePawn(market, map, day, pawn, offers, shops, bootstrap, history, backed, CanProcureFood);
             foreach (ShopStore shop in shops)
             {
                 string scope = "S:" + shop.Key;
@@ -425,7 +434,7 @@ namespace PrivateProperty
         private static bool Free(Pawn pawn, Offer o) => (o.shop == null || o.shop.Owner == pawn) &&
             AssetOwnership.CanUse(o.thing, pawn) && !ShopUtility.BlockOrdinaryUse(o.thing, pawn);
         private static void SamplePawn(GameComponent_Market market, Map map, DemandDay day, Pawn pawn, List<Offer> offers, List<ShopStore> shops, List<ThingDef> bootstrap,
-            List<IGrouping<(string scope, ThingDef def), DemandRow>> history, bool backed)
+            List<IGrouping<(string scope, ThingDef def), DemandRow>> history, bool backed, Func<ShopStore, ThingDef, bool> canProcureFood)
         {
             int budget = backed ? (int)TransactionBudget.Available(pawn) : 0;
             var food = pawn.needs?.food;
@@ -437,7 +446,7 @@ namespace PrivateProperty
                 int foodBudget = backed && food.CurLevelPercentage <= .30f ?
                     (int)TransactionBudget.Available(pawn, emergencyFood: true) : budget;
                 int before = foodBudget;
-                AllocateFood(market, map, day, pawn, candidates, shops, bootstrap, history, ref foodBudget);
+                AllocateFood(market, map, day, pawn, candidates, shops, bootstrap, history, ref foodBudget, canProcureFood);
                 // Emergency commitments are releasable only for food; never spend them on clothing/drugs.
                 budget = Math.Max(0, budget - (before - foodBudget));
             }
@@ -466,7 +475,7 @@ namespace PrivateProperty
         // Product rows remain units. The category figures are a separate measurement, not an added row.
         private static void AllocateFood(GameComponent_Market market, Map map, DemandDay day, Pawn pawn,
             List<Offer> candidates, List<ShopStore> shops, List<ThingDef> bootstrap,
-            List<IGrouping<(string scope, ThingDef def), DemandRow>> history, ref int budget)
+            List<IGrouping<(string scope, ThingDef def), DemandRow>> history, ref int budget, Func<ShopStore, ThingDef, bool> canProcureFood)
         {
             float remaining = Mathf.Max(0f, ShopConsumer.MissingNutrition(pawn) - ShopConsumer.CarriedNutrition(pawn));
             day.foodNutritionNeeded += remaining;
@@ -552,8 +561,11 @@ namespace PrivateProperty
                     s.parent.GetStoreSettings()?.filter?.Allows(def) == true && !seen.Contains((s.Key, def))))
                     Add(def, shop, ConsumerPreferences.Base(def, "Nutrition"),
                         AutoProduction.Price(def.BaseMarketValue * Mathf.Clamp(market.IndexOf(def) * shop.AutoMultiplier(def), .5f, 2.5f)));
-            var estimate = estimates.OrderByDescending(e => e.affordable > 0).ThenByDescending(e => e.score)
-                .ThenBy(e => e.price).ThenBy(e => e.def.defName).ThenBy(e => day.Row("S:" + e.shop.Key, e.def).solventUnmet).ThenBy(e => e.shop.Key).FirstOrDefault();
+            var ranked = estimates.OrderByDescending(e => e.affordable > 0).ThenByDescending(e => e.score)
+                .ThenBy(e => e.price).ThenBy(e => e.def.defName).ThenBy(e => day.Row("S:" + e.shop.Key, e.def).solventUnmet).ThenBy(e => e.shop.Key);
+            // Substitute only the unmet food forecast, exactly once. If no affordable feasible
+            // alternative exists, preserve the original unmet desire; the scheduler will not buy it.
+            var estimate = FoodSelection.PreferFeasible(ranked, e => e.affordable > 0, e => canProcureFood(e.shop, e.def));
             if (estimate == null)
             {
                 // Legacy fallback row records one unassigned food need; do not treat as nutrition units.
