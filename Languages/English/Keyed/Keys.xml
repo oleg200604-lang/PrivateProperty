@@ -355,4 +355,15 @@
   <PP_PhysicalStockTotal>  Physical {0} on map: {1}</PP_PhysicalStockTotal>
   <PP_PhysicalStockGroup>    {0} • owner: {1} • plot: {2} • storage: {3} • {4}</PP_PhysicalStockGroup>
   <PP_PhysicalStockMore>    {0} additional stock groups not shown</PP_PhysicalStockMore>
+  <PP_WorkforceNoWorker>No authorized worker available on this map</PP_WorkforceNoWorker>
+  <PP_WorkforceSkills>{0}: insufficient or disabled skill ({1})</PP_WorkforceSkills>
+  <PP_WorkforceWorkType>{0}: work is disabled ({1})</PP_WorkforceWorkType>
+  <PP_WorkforceMissingBill>No matching generated production bill found</PP_WorkforceMissingBill>
+  <PP_OrderBlockedWorkforce>No qualified worker for recipe</PP_OrderBlockedWorkforce>
+  <PP_OrderCancelledWorkforce>Cancelled unfulfilled order: no qualified worker</PP_OrderCancelledWorkforce>
+  <PP_DiagnosticsBasicFood>Food priority: {0}; shared basic nutrition {1}/{2}</PP_DiagnosticsBasicFood>
+  <PP_FoodBaseFirst>basic meals first</PP_FoodBaseFirst>
+  <PP_FoodPreferencesMode>normal preferences</PP_FoodPreferencesMode>
+  <PP_DiagnosticsBill>Bill: {0} / {1}; repeats {2}; {3}</PP_DiagnosticsBill>
+  <PP_WorkforceQualified>At least one authorized worker satisfies work and skill requirements</PP_WorkforceQualified>
 </LanguageData>

@@ -64,6 +64,35 @@ namespace PrivateProperty
             }
             return false;
         }
+        // A signed contract with no product and no qualified worker cannot progress.
+        // Never unwind collected output, a live shipment, or a job currently in progress.
+        private static bool BlockedByWorkforce(ProductionOrder o, out string why)
+        {
+            why = null;
+            return o.automatic && o.status == OrderStatus.Accepted && o.buyerAreaId < 0 &&
+                o.parentOrderId < 0 && !o.stockOnly && !o.rawProduction && FoodPriority.IsFood(o.def) &&
+                o.delivered == 0 && o.ready == 0 && !o.InTransit &&
+                ProductionWorkforce.NoQualifiedContractWorker(o, out why) &&
+                !OrderUtility.SourceThings(o).Any(t => OrderUtility.AcceptsActual(o, t));
+        }
+
+        private static bool HasPaidShipmentBelow(GameComponent_Orders comp, ProductionOrder o)
+        {
+            var ids = new HashSet<int> { o.id };
+            var queue = new Queue<int>();
+            queue.Enqueue(o.id);
+            while (queue.Count > 0)
+            {
+                int parent = queue.Dequeue();
+                foreach (var child in comp.Orders.Where(x => Active(x) && x.parentOrderId == parent))
+                {
+                    if (child.InTransit) return true;
+                    if (ids.Add(child.id)) queue.Enqueue(child.id);
+                }
+            }
+            return false;
+        }
+
         internal static void Tick(GameComponent_Orders comp, int now)
         {
             // Cancel stale or disabled automatic work; recursive cancellations handled by parent validation.
@@ -74,6 +103,13 @@ namespace PrivateProperty
                 {
                     if (!OrderUtility.BuyerStoreValid(o)) OrderUtility.Cancel(o);
                     // Paid goods must not be purchased again or cancelled just because a supplier stops.
+                    continue;
+                }
+                if (BlockedByWorkforce(o, out string workforceWhy) && !HasPaidShipmentBelow(comp, o))
+                {
+                    OrderUtility.Cancel(o);
+                    o.planningReason = "PP_OrderCancelledWorkforce";
+                    o.planningDetail = workforceWhy;
                     continue;
                 }
                 if (!BuyerEnabled(o) || ObsoleteBabyFoodForecast(o) || (o.parentOrderId >= 0 && !Active(parent)) ||
@@ -89,6 +125,7 @@ namespace PrivateProperty
                 foreach (Map map in Find.Maps.Where(m => m.IsPlayerHome).OrderBy(m => m.uniqueID))
                 {
                     List<DemandRow> rows = GameComponent_Market.Instance.CurrentDemand(map).Where(r => r.def != null && r.procurement > 0).ToList();
+                    bool basicsFirst = GameComponent_Market.Instance.StatusFor(map)?.food?.basicFoodFirst ?? true;
                     foreach (ShopStore shop in StorageRoles.ShopStores(map).Where(Enabled).OrderBy(s => s.Key))
                     {
                         // One feasibility cache per shop, per procurement pass.
@@ -100,20 +137,24 @@ namespace PrivateProperty
                             return ok;
                         }
                         var shopRows = rows.Where(r => r.scope == "S:" + shop.Key).ToList();
+                        bool needBasic = basicsFirst && shopRows.Any(r => FoodPriority.Basic(r.def) &&
+                            r.solventUnmet > 0 && CanFood(r.def));
                         foreach (var old in comp.Orders.Where(o => o.automatic && o.status == OrderStatus.Open &&
                             o.destKey == shop.Key && o.buyerAreaId < 0 && o.parentOrderId < 0 && o.delivered == 0 &&
                             o.def.IsNutritionGivingIngestible && !o.def.IsDrug).ToList())
                         {
-                            if (CanFood(old.def)) continue;
+                            if (CanFood(old.def) && !(needBasic && FoodPriority.Premium(old.def))) continue;
                             if (!shopRows.Any(r => r.def != old.def && r.def.IsNutritionGivingIngestible &&
                                 !r.def.IsDrug && r.solventUnmet > 0 && CanFood(r.def))) continue;
                             OrderUtility.Cancel(old);
                             old.planningReason = "PP_OrderFoodSubstituted";
                         }
-                        foreach (DemandRow row in rows.Where(r => r.scope == "S:" + shop.Key)
-                            .OrderByDescending(r => r.procurement).ThenBy(r => r.def.defName))
+                        foreach (DemandRow row in shopRows
+                            .OrderBy(r => needBasic && FoodPriority.Basic(r.def) ? 0 : 1)
+                            .ThenByDescending(r => r.procurement).ThenBy(r => r.def.defName))
                         {
                             if (shop.parent.GetStoreSettings()?.filter.Allows(row.def) != true) continue;
+                            if (needBasic && FoodPriority.Premium(row.def)) continue;
                             // A theoretical desire is still visible in the market but must not lock
                             // the retailer's cash against an impossible recipe.
                             if (row.def.IsNutritionGivingIngestible && !row.def.IsDrug && !CanFood(row.def)) continue;
@@ -338,6 +379,12 @@ namespace PrivateProperty
                         if (bench.BillStack == null || bench.BillStack.AnyShouldDoNow) { o.planningReason = "PP_OrderBlockedBill"; continue; }
                         foreach (RecipeDef recipe in recipes)
                         {
+                            if (!ProductionWorkforce.CanMake(area, bench, recipe, out string workforceWhy))
+                            {
+                                o.planningReason = "PP_OrderBlockedWorkforce";
+                                o.planningDetail = area.label + " / " + recipe.LabelCap + " — " + workforceWhy;
+                                continue;
+                            }
                             int per = recipe.products[0].count;
                             int runs = Math.Min(MaxRuns, Mathf.CeilToInt(o.Remaining / (float)per));
                             // Try a bounded batch reduction if the full batch cannot be financed.
@@ -402,7 +449,7 @@ namespace PrivateProperty
             if (map == null) return false;
             read ??= new PlanningReadSnapshot(comp, map);
             if (comp.Orders.Any(o => Active(o) && o.status == OrderStatus.Accepted &&
-                o.destKey == shop.Key && o.def == def && OrderUtility.BuyerStoreValid(o))) return true;
+                o.destKey == shop.Key && o.def == def && OrderUtility.BuyerStoreValid(o) && !BlockedByWorkforce(o, out _))) return true;
             if (!read.HasRoom(shop.parent, def))
             {
                 failure = "PP_DeliveryNoDestination".Translate().ToString();
@@ -439,6 +486,11 @@ namespace PrivateProperty
                     foreach (var recipe in (bench.def.AllRecipes ?? new List<RecipeDef>()).Where(r => r.AvailableNow &&
                         r.products != null && r.products.Count == 1 && r.products[0].thingDef == def && r.products[0].count > 0))
                     {
+                        if (!read.CanMake(area, bench, recipe, out string workforceWhy))
+                        {
+                            failure = area.label + " / " + recipe.LabelCap + " — " + workforceWhy;
+                            continue;
+                        }
                         var bill = recipe.MakeNewBill() as Bill_Production;
                         if (bill == null) continue;
                         if (PlanInputs(comp, probe, area, recipe, bill, 1, out _, out string detail, read)) return true;
@@ -668,7 +720,7 @@ namespace PrivateProperty
         {
             return OrderUtility.StoresIn(a, StorageRole.Export).Count > 0 &&
                 OrderUtility.BenchesIn(a).Any(b => b.def.AllRecipes != null && b.def.AllRecipes.Any(r => r.AvailableNow &&
-                    r.products != null && r.products.Count == 1 && r.products[0].thingDef == def));
+                    r.products != null && r.products.Count == 1 && r.products[0].thingDef == def && ProductionWorkforce.CanMake(a, b, r, out _)));
         }
         private static bool HasOwnSupply(GameComponent_Orders comp, Map map, PropertyArea buyerPlot, Pawn owner, ThingDef def,
             PlanningReadSnapshot read = null)
@@ -679,7 +731,7 @@ namespace PrivateProperty
                     > comp.Orders.Where(o => Active(o) && o.Supplier() == a && o.def == def).Sum(o => (long)o.Remaining) ||
                     (Enabled(a) && !comp.Orders.Any(o => Active(o) && o.Supplier() == a && !o.stockOnly) &&
                     (read == null ? RecipeSupply(a, def) || RawSupply.CanSupply(a, def) :
-                        read.Stores(a, StorageRole.Export).Count > 0 && read.Recipes(a).Contains(def) || read.Raw(a).Contains(def)))));
+                        read.Stores(a, StorageRole.Export).Count > 0 && read.QualifiedRecipes(a).Contains(def) || read.Raw(a).Contains(def)))));
         }
         private static bool HasLocalSupplier(PropertyArea buyer, ThingDef def, PlanningReadSnapshot read = null)
             => read == null ? CalculateLocalSupplier(buyer, def, null) :
@@ -702,7 +754,7 @@ namespace PrivateProperty
             return areas.Any(a => a != buyer &&
                 ((read == null ? OrderUtility.ExportThings(a, def) : read.Exports(a, def)).Any(Buyable) ||
                     Enabled(a) && (read == null ? RecipeSupply(a, def) || RawSupply.CanSupply(a, def) :
-                        read.Stores(a, StorageRole.Export).Count > 0 && read.Recipes(a).Contains(def) || read.Raw(a).Contains(def))));
+                        read.Stores(a, StorageRole.Export).Count > 0 && read.QualifiedRecipes(a).Contains(def) || read.Raw(a).Contains(def))));
         }
     }
 }

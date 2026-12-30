@@ -22,6 +22,9 @@ namespace PrivateProperty
         private readonly Dictionary<PropertyArea, HashSet<ThingDef>> raw = new Dictionary<PropertyArea, HashSet<ThingDef>>();
         private readonly Dictionary<PropertyArea, HashSet<ThingDef>> crops = new Dictionary<PropertyArea, HashSet<ThingDef>>();
         private readonly Dictionary<PropertyArea, HashSet<ThingDef>> recipes = new Dictionary<PropertyArea, HashSet<ThingDef>>();
+        private readonly Dictionary<PropertyArea, HashSet<ThingDef>> qualifiedRecipes = new Dictionary<PropertyArea, HashSet<ThingDef>>();
+        private readonly Dictionary<(PropertyArea, Building_WorkTable, RecipeDef), (bool ok, string detail)> workforce =
+            new Dictionary<(PropertyArea, Building_WorkTable, RecipeDef), (bool ok, string detail)>();
         private readonly Dictionary<ThingDef, Dictionary<Thing, int>> free = new Dictionary<ThingDef, Dictionary<Thing, int>>();
         private readonly Dictionary<(ISlotGroupParent, ThingDef), bool> room = new Dictionary<(ISlotGroupParent, ThingDef), bool>();
         private readonly Dictionary<(PropertyArea, ThingDef), bool> import = new Dictionary<(PropertyArea, ThingDef), bool>();
@@ -54,6 +57,21 @@ namespace PrivateProperty
             ReadMemo.Get(recipes, a, () => new HashSet<ThingDef>(Benches(a)
                 .SelectMany(b => b.def.AllRecipes ?? new List<RecipeDef>())
                 .Where(r => r.AvailableNow && r.products != null && r.products.Count == 1)
+                .Select(r => r.products[0].thingDef)));
+        internal bool CanMake(PropertyArea area, Building_WorkTable bench, RecipeDef recipe, out string detail)
+        {
+            var result = ReadMemo.Get(workforce, (area, bench, recipe), () =>
+            {
+                bool ok = ProductionWorkforce.CanMake(area, bench, recipe, out string why);
+                return (ok, why);
+            });
+            detail = result.detail;
+            return result.ok;
+        }
+        internal HashSet<ThingDef> QualifiedRecipes(PropertyArea a) =>
+            ReadMemo.Get(qualifiedRecipes, a, () => new HashSet<ThingDef>(Benches(a)
+                .SelectMany(b => (b.def.AllRecipes ?? new List<RecipeDef>())
+                    .Where(r => r.AvailableNow && r.products != null && r.products.Count == 1 && CanMake(a, b, r, out _)))
                 .Select(r => r.products[0].thingDef)));
         internal Dictionary<Thing, int> Uncommitted(ThingDef def) =>
             ReadMemo.Get(free, def, () => comp == null ? new Dictionary<Thing, int>() :

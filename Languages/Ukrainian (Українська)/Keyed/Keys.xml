@@ -355,4 +355,15 @@
   <PP_PhysicalStockTotal>  Фізичний запас «{0}» на карті: {1}</PP_PhysicalStockTotal>
   <PP_PhysicalStockGroup>    {0} • власник: {1} • територія: {2} • склад: {3} • {4}</PP_PhysicalStockGroup>
   <PP_PhysicalStockMore>    Ще {0} груп запасу не показано</PP_PhysicalStockMore>
+  <PP_WorkforceNoWorker>Немає доступного уповноваженого працівника на карті</PP_WorkforceNoWorker>
+  <PP_WorkforceSkills>{0}: недостатня або недоступна навичка ({1})</PP_WorkforceSkills>
+  <PP_WorkforceWorkType>{0}: вимкнена робота ({1})</PP_WorkforceWorkType>
+  <PP_WorkforceMissingBill>Не знайдено відповідного автоматичного завдання виробництва</PP_WorkforceMissingBill>
+  <PP_OrderBlockedWorkforce>Немає працівника з потрібною кваліфікацією</PP_OrderBlockedWorkforce>
+  <PP_OrderCancelledWorkforce>Невиконане замовлення скасовано: немає кваліфікованого працівника</PP_OrderCancelledWorkforce>
+  <PP_DiagnosticsBasicFood>Пріоритет їжі: {0}; доступна ситність базових страв {1}/{2}</PP_DiagnosticsBasicFood>
+  <PP_FoodBaseFirst>спочатку базові страви</PP_FoodBaseFirst>
+  <PP_FoodPreferencesMode>звичайні вподобання</PP_FoodPreferencesMode>
+  <PP_DiagnosticsBill>Завдання: {0} / {1}; повторів {2}; {3}</PP_DiagnosticsBill>
+  <PP_WorkforceQualified>Є уповноважений працівник з потрібними навичками та увімкненою роботою</PP_WorkforceQualified>
 </LanguageData>

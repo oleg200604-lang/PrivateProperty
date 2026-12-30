@@ -1,3 +1,4 @@
+using System.Linq;
 using System;
 using PrivateProperty;
 static void Check(bool value, string name)
@@ -43,4 +44,19 @@ Check(ReadMemo.Get(snapshotB, "meat", () => { calls++; return true; }) && calls 
 var zero = new System.Collections.Generic.Dictionary<int, int>();
 Check(ReadMemo.Get(zero, 1, () => 0) == 0 && ReadMemo.Get(zero, 1, () => 4) == 0, "zero cached");
 Console.WriteLine("5 executable preview memo checks passed (no game engine).");
+Check(!RecipeLaborRules.MeetsMinimum(0, 6, false), "novice cannot cook advanced recipe");
+Check(!RecipeLaborRules.MeetsMinimum(3, 6, false), "level three cannot cook level six recipe");
+Check(RecipeLaborRules.MeetsMinimum(0, 0, false), "novice can make basic recipe");
+Check(RecipeLaborRules.MeetsMinimum(6, 6, false), "exact minimum qualifies");
+Check(!RecipeLaborRules.MeetsMinimum(20, 6, true), "disabled skill never qualifies");
+Check(FoodSelection.BasicsFirst(0, 10, false), "empty shelves favor staples");
+Check(!FoodSelection.BasicsFirst(10, 10, false), "full basic reserve enables preference");
+Check(FoodSelection.BasicsFirst(10, 10, true), "critical hunger overrides reserve");
+Check(FoodSelection.ForecastPriority(true, FoodTier.BasicMeal) < FoodSelection.ForecastPriority(true, FoodTier.PremiumMeal), "basic before premium");
+Check(FoodSelection.ForecastPriority(false, FoodTier.BasicMeal) == FoodSelection.ForecastPriority(false, FoodTier.PremiumMeal), "preferences after recovery");
+var allFeasible = new[] { fine with { Feasible = true }, simple };
+var basicFirst = allFeasible.OrderBy(r => FoodSelection.ForecastPriority(true, r.Name == "simple" ? FoodTier.BasicMeal : FoodTier.PremiumMeal));
+Check(FoodSelection.PreferFeasible(basicFirst, r => r.Affordable, r => r.Feasible) == simple, "scarcity: ordinary meal before feasible fine");
+Check(FoodSelection.PreferFeasible(basicFirst, r => r.Affordable, r => r.Name != "simple").Name == "fine", "premium fallback if no feasible staples");
+Console.WriteLine("12 executable basic food and skill checks passed (no game engine).");
 record Food(string Name, bool Affordable, bool Feasible);
