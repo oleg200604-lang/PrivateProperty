@@ -94,10 +94,12 @@ namespace PrivateProperty
             {
                 ThingDef crop = Crop(zone);
                 if (crop?.plant?.harvestedThingDef == null) continue;
+                // Reflection is per zone, not per cell. Existing vanilla settings are unchanged.
+                bool allowed = !(Member(zone, "allowSow") is bool sow) || sow;
                 // Require a visible existing vanilla growing zone; never assign/change a crop.
                 foreach (IntVec3 c in Cells(zone))
                     if (c.InBounds(area.map) && !c.Fogged(area.map) && PrivateZoneUtility.GetAt(c, area.map) == area &&
-                        (!(Member(zone, "allowSow") is bool sow) || sow || area.map.thingGrid.ThingsListAt(c).OfType<Plant>().Any()))
+                        (allowed || area.map.thingGrid.ThingsListAt(c).OfType<Plant>().Any()))
                         yield return new KeyValuePair<IntVec3, ThingDef>(c, crop);
             }
         }
@@ -115,7 +117,12 @@ namespace PrivateProperty
                 .Concat(Growing(area).Where(g => !area.autoRawSupply || RawSow.Available || area.map.thingGrid.ThingsListAt(g.Key).Any(t => t.def == g.Value))
                     .Select(g => g.Value.plant.harvestedThingDef)).Where(d => d != null && d.BaseMarketValue > 0).Distinct();
         }
-        internal static bool FarmStock(Thing item, PropertyArea area)
+        internal static HashSet<ThingDef> FarmCropDefs(PropertyArea area, bool noBenches)
+        {
+            if (!AutoProduction.Enabled(area) || !noBenches) return new HashSet<ThingDef>();
+            return new HashSet<ThingDef>(Growing(area).Select(g => g.Value.plant.harvestedThingDef));
+        }
+        internal static bool FarmStock(Thing item, PropertyArea area, ISet<ThingDef> cropDefs = null)
         {
             if (item == null || !item.Spawned || item.def.category != ThingCategory.Item ||
                 area == null || !AutoProduction.Enabled(area) || item.Map != area.map || AssetOwnership.OwnerOf(item) != area.Owner ||
@@ -124,7 +131,8 @@ namespace PrivateProperty
                 PrivateZoneUtility.GetAt(item.Position, area.map) != area) return false;
             // Never expose manufacturing inputs. Match the crop first, then check
             // that the plot is a dedicated farm (not an unrelated workshop).
-            return Growing(area).Any(g => g.Value.plant.harvestedThingDef == item.def) && !OrderUtility.BenchesIn(area).Any();
+            return cropDefs != null ? cropDefs.Contains(item.def) :
+                Growing(area).Any(g => g.Value.plant.harvestedThingDef == item.def) && !OrderUtility.BenchesIn(area).Any();
         }
         internal static bool CanSupply(PropertyArea area, ThingDef def) => PotentialProducts(area).Contains(def);
         private static DesignationDef Mark(Thing target)

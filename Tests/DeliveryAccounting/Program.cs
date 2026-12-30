@@ -32,4 +32,15 @@ Check(Choose(fine, expensive) == fine, "unaffordable substitute does not erase d
 Check(Choose() == null, "empty estimate list");
 Check(Choose(simple, fine) == simple, "best feasible option retains ranking");
 Console.WriteLine("7 executable food feasibility ranking checks passed (no game engine).");
+// Exact preview memo helper, including caching false/zero and snapshot isolation.
+int calls = 0;
+var snapshotA = new System.Collections.Generic.Dictionary<string, bool>();
+Check(!ReadMemo.Get(snapshotA, "meat", () => { calls++; return false; }), "missing");
+Check(!ReadMemo.Get(snapshotA, "meat", () => { calls++; return true; }) && calls == 1, "negative result cached");
+Check(ReadMemo.Get(snapshotA, "rice", () => { calls++; return true; }) && calls == 2, "independent definition");
+var snapshotB = new System.Collections.Generic.Dictionary<string, bool>();
+Check(ReadMemo.Get(snapshotB, "meat", () => { calls++; return true; }) && calls == 3, "new read sees changed supply");
+var zero = new System.Collections.Generic.Dictionary<int, int>();
+Check(ReadMemo.Get(zero, 1, () => 0) == 0 && ReadMemo.Get(zero, 1, () => 4) == 0, "zero cached");
+Console.WriteLine("5 executable preview memo checks passed (no game engine).");
 record Food(string Name, bool Affordable, bool Feasible);

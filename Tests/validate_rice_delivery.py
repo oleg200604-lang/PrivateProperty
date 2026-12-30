@@ -7,7 +7,7 @@ assert 'CropFarm(area)' in raw and 'export == null && (growing.Count == 0 || !Cr
 assert 'AssetOwnership.OwnerOf(item) != area.Owner' in raw and 'StorageRole.None' in raw
 assert 'Growing(area).Any(g => g.Value.plant.harvestedThingDef == item.def) && !OrderUtility.BenchesIn(area).Any()' in raw
 assert 'area.autoRawSupply && export != null' in raw and 'export?.GetStoreSettings()' in raw
-assert 'OrderUtility.ExportEligible(t, area)' in m and 'ExportEligible(t, sup)' in o
+assert 'OrderUtility.ExportEligible(t, area, planning.FarmCrops(area))' in m and 'ExportEligible(t, sup, cropDefs)' in o
 assert 'AutoProduction.TryReplaceStalledRaw(comp, o)' in raw
 assert 'OrderUtility.AllocatedFor(o, t) > 0' in a and 'price > o.agreedPerUnit' in a
 assert 'SupplierCompetition.Uncommitted(comp, map, o.def)' in a

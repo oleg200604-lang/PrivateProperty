@@ -343,4 +343,16 @@
   <PP_DiagnosticsOpenBudget>  Buyer free budget for this order: {0}; current bid {1}; maximum {2}</PP_DiagnosticsOpenBudget>
   <PP_DiagnosticsFoodPlans>Food procurement feasibility (one recipe run; estimate, not a signed contract)</PP_DiagnosticsFoodPlans>
   <PP_FoodPlanFeasible>Feasible source or recipe found</PP_FoodPlanFeasible>
+  <PP_DiagnosticsFoodTiming>  Food feasibility: {0} distinct checks; {1} ms</PP_DiagnosticsFoodTiming>
+  <PP_StockWrongOwner>item belongs to someone else (including colony)</PP_StockWrongOwner>
+  <PP_StockForbidden>forbidden or in bank reserve</PP_StockForbidden>
+  <PP_StockOtherPlot>outside supplier plot</PP_StockOtherPlot>
+  <PP_StockNotOffered>not eligible for this contract (role, sale filter or variant)</PP_StockNotOffered>
+  <PP_StockDestinationFilter>destination rejects item</PP_StockDestinationFilter>
+  <PP_StockEligible>eligible stock (may be allocated to another order)</PP_StockEligible>
+  <PP_StockLoose>outside storage</PP_StockLoose>
+  <PP_StockOutsidePlot>outside property</PP_StockOutsidePlot>
+  <PP_PhysicalStockTotal>  Physical {0} on map: {1}</PP_PhysicalStockTotal>
+  <PP_PhysicalStockGroup>    {0} • owner: {1} • plot: {2} • storage: {3} • {4}</PP_PhysicalStockGroup>
+  <PP_PhysicalStockMore>    {0} additional stock groups not shown</PP_PhysicalStockMore>
 </LanguageData>

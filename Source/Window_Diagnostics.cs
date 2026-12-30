@@ -8,6 +8,12 @@ using Verse;
 
 namespace PrivateProperty
 {
+    internal sealed class FoodPreviewMetrics
+    {
+        public int calls;
+        public double milliseconds;
+    }
+
     public partial class GameComponent_Market
     {
         internal sealed class SampleStatus
@@ -15,15 +21,16 @@ namespace PrivateProperty
             public int tick;
             public double milliseconds;
             public string error;
+            public FoodPreviewMetrics food;
         }
         // Per-game, nonpersistent observation. Never used by market decisions.
         private readonly Dictionary<int, SampleStatus> sampleStatus = new Dictionary<int, SampleStatus>();
         internal string ProcurementError { get; private set; }
         internal SampleStatus StatusFor(Map map) =>
             map != null && sampleStatus.TryGetValue(map.uniqueID, out var status) ? status : null;
-        private void RecordSample(Map map, int tick, double milliseconds, string error)
+        private void RecordSample(Map map, int tick, double milliseconds, string error, FoodPreviewMetrics food)
         {
-            sampleStatus[map.uniqueID] = new SampleStatus { tick = tick, milliseconds = milliseconds, error = error };
+            sampleStatus[map.uniqueID] = new SampleStatus { tick = tick, milliseconds = milliseconds, error = error, food = food };
         }
     }
 
@@ -56,6 +63,8 @@ namespace PrivateProperty
             lines.Add(sample == null ? "PP_DiagnosticsNoSample".Translate().ToString() :
                 "PP_DiagnosticsSample".Translate(sample.tick, sample.milliseconds.ToString("0.0"),
                     sample.error ?? "PP_DiagnosticsOK".Translate().ToString()).ToString());
+            if (sample?.food != null)
+                lines.Add("PP_DiagnosticsFoodTiming".Translate(sample.food.calls, sample.food.milliseconds.ToString("0.0")));
             if (market?.ProcurementError != null) lines.Add("PP_DiagnosticsProcurement".Translate(market.ProcurementError));
             lines.Add("");
             lines.Add("PP_DiagnosticsHooks".Translate());
@@ -111,11 +120,14 @@ namespace PrivateProperty
                     if (owned > 0 || offered > 0)
                         lines.Add("PP_DiagnosticsSupplierStock".Translate(area.Owner.LabelShort, area.label, owned, offered));
                 }
+                if (o.ready == 0 || o.rawProduction)
+                    AddPhysicalStock(lines, o);
             }
             lines.Add("");
             lines.Add("PP_DiagnosticsFoodPlans".Translate());
             var orders = GameComponent_Orders.Instance;
-            foreach (var shop in StorageRoles.ShopStores(map).Where(s => AutoProduction.Enabled(s)))
+            var planning = new PlanningReadSnapshot(orders, map);
+            foreach (var shop in planning.Shops.Where(s => AutoProduction.Enabled(s)))
             {
                 var wanted = GameComponent_Market.Instance?.CurrentDemand(map).Where(r =>
                     r.scope == "S:" + shop.Key && r.def != null && r.def.IsNutritionGivingIngestible && !r.def.IsDrug &&
@@ -123,12 +135,53 @@ namespace PrivateProperty
                 if (wanted == null) continue;
                 foreach (var row in wanted)
                 {
-                    bool feasible = AutoProduction.CanProcureFood(orders, shop, row.def, out string why);
-                    lines.Add(shop.Shop?.label + " / " + row.def.LabelCap + ": " +
-                        (feasible ? "PP_FoodPlanFeasible".Translate().ToString() : why));
+                    try
+                    {
+                        bool feasible = AutoProduction.CanProcureFood(orders, shop, row.def, out string why, planning);
+                        lines.Add(shop.Shop?.label + " / " + row.def.LabelCap + ": " +
+                            (feasible ? "PP_FoodPlanFeasible".Translate().ToString() : why));
+                    }
+                    catch (Exception e)
+                    {
+                        lines.Add("PP_DiagnosticsInspectionFailed".Translate(e.GetBaseException().Message));
+                    }
                 }
             }
             report = string.Join("\n", lines);
+        }
+        private void AddPhysicalStock(List<string> lines, ProductionOrder o)
+        {
+            if (map == null || o.def == null) return;
+            var supplier = o.Supplier();
+            var seller = OrderUtility.Seller(o);
+            var offered = new HashSet<Thing>(OrderUtility.SourceThings(o));
+            var groups = map.listerThings.ThingsOfDef(o.def).Where(t => t.Spawned && t.def.category == ThingCategory.Item)
+                .Select(t =>
+                {
+                    var plot = PrivateZoneUtility.GetAt(t.Position, map);
+                    var owner = AssetOwnership.OwnerOf(t);
+                    var store = t.Position.GetSlotGroup(map)?.parent;
+                    string reason;
+                    if (owner != seller) reason = "PP_StockWrongOwner";
+                    else if (t.IsForbidden(Faction.OfPlayer) || BankUtility.IsInVault(t)) reason = "PP_StockForbidden";
+                    else if (o.sourceStoreKey == null && plot != supplier) reason = "PP_StockOtherPlot";
+                    else if (!offered.Contains(t)) reason = "PP_StockNotOffered";
+                    else if (!OrderUtility.AcceptsActual(o, t)) reason = "PP_StockDestinationFilter";
+                    else reason = "PP_StockEligible";
+                    return new { t, plot, owner, store, reason };
+                })
+                .GroupBy(x => new { x.plot, x.owner,
+                    storage = x.store == null ? "PP_StockLoose".Translate().ToString() : StorageRoles.RoleLabel(StorageRoles.RoleOf(x.store)),
+                    x.reason })
+                .Select(g => new { g.Key, count = g.Sum(x => (long)x.t.stackCount) })
+                .OrderByDescending(g => g.Key.plot == supplier).ThenByDescending(g => g.count).ToList();
+            lines.Add("PP_PhysicalStockTotal".Translate(o.def.LabelCap, groups.Sum(g => g.count)));
+            foreach (var g in groups.Take(12))
+                lines.Add("PP_PhysicalStockGroup".Translate(g.count,
+                    g.Key.owner?.LabelShort.ToString() ?? "PP_AssetColony".Translate().ToString(),
+                    g.Key.plot?.label ?? "PP_StockOutsidePlot".Translate().ToString(),
+                    g.Key.storage, g.Key.reason.Translate()));
+            if (groups.Count > 12) lines.Add("PP_PhysicalStockMore".Translate(groups.Count - 12));
         }
         public override void DoWindowContents(Rect r)
         {

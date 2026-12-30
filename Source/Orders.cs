@@ -432,7 +432,7 @@ namespace PrivateProperty
             return (int)Math.Min(int.MaxValue, n);
         }
 
-        internal static bool ExportEligible(Thing t, PropertyArea area)
+        internal static bool ExportEligible(Thing t, PropertyArea area, ISet<ThingDef> cropDefs = null)
         {
             if (t == null || !t.Spawned || area?.map == null || t.Map != area.map ||
                 area.type != PrivateZoneType.Workshop || !AssetOwnership.ValidOwner(area.Owner) ||
@@ -442,20 +442,14 @@ namespace PrivateProperty
             var store = t.Position.GetSlotGroup(t.Map)?.parent;
             return (StorageRoles.RoleOf(store) == StorageRole.Export &&
                 store.GetSlotGroup()?.CellsList.All(c => PrivateZoneUtility.GetAt(c, t.Map) == area) == true &&
-                store.GetStoreSettings()?.AllowedToAccept(t) == true) || RawSupply.FarmStock(t, area);
+                store.GetStoreSettings()?.AllowedToAccept(t) == true) || RawSupply.FarmStock(t, area, cropDefs);
         }
 
-        internal static IEnumerable<Thing> ExportThings(PropertyArea sup, ThingDef def)
+        internal static IEnumerable<Thing> ExportThings(PropertyArea sup, ThingDef def, ISet<ThingDef> cropDefs = null)
         {
-            if (sup?.map == null) yield break;
-            var seen = new HashSet<Thing>();
-            foreach (ISlotGroupParent p in StoresIn(sup, StorageRole.Export))
-                foreach (IntVec3 c in p.GetSlotGroup().CellsList)
-                    foreach (Thing t in sup.map.thingGrid.ThingsListAt(c))
-                        if (t.def == def && ExportEligible(t, sup) && seen.Add(t)) yield return t;
-            if (RawSupply.CropFarm(sup))
-                foreach (Thing t in sup.cells.Where(c => c.InBounds(sup.map)).SelectMany(c => sup.map.thingGrid.ThingsListAt(c)).Distinct())
-                    if (t.def == def && !seen.Contains(t) && RawSupply.FarmStock(t, sup) && seen.Add(t)) yield return t;
+            if (sup?.map == null || def == null) yield break;
+            foreach (Thing t in sup.map.listerThings.ThingsOfDef(def))
+                if (ExportEligible(t, sup, cropDefs)) yield return t;
         }
         internal static Pawn Seller(ProductionOrder o) => o.automatic ? o.supplierPawn : o.Supplier()?.Owner;
         internal static bool SourceValid(ProductionOrder o)

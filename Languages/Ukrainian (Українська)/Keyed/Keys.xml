@@ -343,4 +343,16 @@
   <PP_DiagnosticsOpenBudget>  Вільний бюджет покупця для замовлення: {0}; поточна ціна {1}; гранична {2}</PP_DiagnosticsOpenBudget>
   <PP_DiagnosticsFoodPlans>Можливість закупівлі їжі (один цикл рецепта; прогноз, не прийняте замовлення)</PP_DiagnosticsFoodPlans>
   <PP_FoodPlanFeasible>Знайдено можливого постачальника або рецепт</PP_FoodPlanFeasible>
+  <PP_DiagnosticsFoodTiming>  Перевірка можливості закупівлі їжі: {0} окремих перевірок; {1} мс</PP_DiagnosticsFoodTiming>
+  <PP_StockWrongOwner>власник предмета не постачальник (зокрема колонія)</PP_StockWrongOwner>
+  <PP_StockForbidden>заборонено або в банківському резерві</PP_StockForbidden>
+  <PP_StockOtherPlot>поза територією постачальника</PP_StockOtherPlot>
+  <PP_StockNotOffered>не придатний для контракту (роль, фільтр продажу або різновид)</PP_StockNotOffered>
+  <PP_StockDestinationFilter>вхідний склад не приймає предмет</PP_StockDestinationFilter>
+  <PP_StockEligible>придатний товар (може бути виділений іншому замовленню)</PP_StockEligible>
+  <PP_StockLoose>поза складом</PP_StockLoose>
+  <PP_StockOutsidePlot>поза власністю</PP_StockOutsidePlot>
+  <PP_PhysicalStockTotal>  Фізичний запас «{0}» на карті: {1}</PP_PhysicalStockTotal>
+  <PP_PhysicalStockGroup>    {0} • власник: {1} • територія: {2} • склад: {3} • {4}</PP_PhysicalStockGroup>
+  <PP_PhysicalStockMore>    Ще {0} груп запасу не показано</PP_PhysicalStockMore>
 </LanguageData>

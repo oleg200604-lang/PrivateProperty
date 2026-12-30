@@ -6,5 +6,6 @@
   <ItemGroup>
     <Compile Include="../../Source/DeliveryAccounting.cs" Link="DeliveryAccounting.cs" />
     <Compile Include="../../Source/FoodSelection.cs" Link="FoodSelection.cs" />
+    <Compile Include="../../Source/ReadMemo.cs" Link="ReadMemo.cs" />
   </ItemGroup>
 </Project>
