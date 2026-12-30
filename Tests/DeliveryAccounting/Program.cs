@@ -59,4 +59,18 @@ var basicFirst = allFeasible.OrderBy(r => FoodSelection.ForecastPriority(true, r
 Check(FoodSelection.PreferFeasible(basicFirst, r => r.Affordable, r => r.Feasible) == simple, "scarcity: ordinary meal before feasible fine");
 Check(FoodSelection.PreferFeasible(basicFirst, r => r.Affordable, r => r.Name != "simple").Name == "fine", "premium fallback if no feasible staples");
 Console.WriteLine("12 executable basic food and skill checks passed (no game engine).");
+var retries = new JobRetryGate();
+Check(retries.Allow("cook:A", 100, -1), "first optional work attempt");
+Check(retries.Allow("cook:A", 110, -1), "one retry permitted");
+Check(!retries.Allow("cook:A", 120, -1), "third identical failed candidate suppressed");
+Check(!retries.CanTry(121), "cooldown survives no job");
+Check(retries.Allow("cook:A", 370, -1), "cooldown expires");
+Check(retries.Allow("cook:B", 371, -1), "different target resets failure streak");
+var running = new JobRetryGate();
+Check(running.Allow("cook:A", 100, 95), "running job");
+Check(running.Allow("cook:A", 105, 95) && running.Allow("cook:A", 110, 95), "same running job reevaluation not repeated start");
+Check(running.Allow("cook:A", 200, 95), "long-running real job is not blocked");
+running.Fail(201);
+Check(!running.CanTry(202) && running.CanTry(451), "exception temporarily disables only optional stage");
+Console.WriteLine("10 executable job retry checks passed (no game engine).");
 record Food(string Name, bool Affordable, bool Feasible);

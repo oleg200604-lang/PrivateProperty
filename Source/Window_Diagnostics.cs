@@ -99,6 +99,11 @@ namespace PrivateProperty
             }
             catch (Exception e) { lines.Add("PP_DiagnosticsInspectionFailed".Translate(e.GetBaseException().Message)); }
             lines.Add("");
+            lines.Add("PP_DiagnosticsPawnWorkTitle".Translate());
+            if (map != null)
+                foreach (Pawn pawn in map.mapPawns.FreeColonistsSpawned.OrderBy(p => p.thingIDNumber))
+                    lines.AddRange(WorkDecisionTrace.Describe(pawn));
+            lines.Add("");
             lines.Add("PP_OrdersTitle".Translate());
             foreach (var o in (GameComponent_Orders.Instance?.Orders ?? new List<ProductionOrder>()).Where(o =>
                 AutoProduction.Active(o) && StorageRoles.MapOf(StorageRoles.FindByKey(o.destKey)) == map).OrderBy(o => o.id))
