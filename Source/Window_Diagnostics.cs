@@ -12,6 +12,8 @@ namespace PrivateProperty
     {
         public int calls;
         public double milliseconds;
+        public bool basicFoodFirst, criticalHunger;
+        public float basicNutrition, basicReserve;
     }
 
     public partial class GameComponent_Market
@@ -23,7 +25,7 @@ namespace PrivateProperty
             public string error;
             public FoodPreviewMetrics food;
         }
-        // Per-game, nonpersistent observation. Never used by market decisions.
+        // Per-game, nonpersistent sample status including the current food priority.
         private readonly Dictionary<int, SampleStatus> sampleStatus = new Dictionary<int, SampleStatus>();
         internal string ProcurementError { get; private set; }
         internal SampleStatus StatusFor(Map map) =>
@@ -64,7 +66,12 @@ namespace PrivateProperty
                 "PP_DiagnosticsSample".Translate(sample.tick, sample.milliseconds.ToString("0.0"),
                     sample.error ?? "PP_DiagnosticsOK".Translate().ToString()).ToString());
             if (sample?.food != null)
+            {
                 lines.Add("PP_DiagnosticsFoodTiming".Translate(sample.food.calls, sample.food.milliseconds.ToString("0.0")));
+                lines.Add("PP_DiagnosticsBasicFood".Translate(
+                    (sample.food.basicFoodFirst ? "PP_FoodBaseFirst" : "PP_FoodPreferencesMode").Translate(),
+                    sample.food.basicNutrition.ToString("0.0"), sample.food.basicReserve.ToString("0.0")));
+            }
             if (market?.ProcurementError != null) lines.Add("PP_DiagnosticsProcurement".Translate(market.ProcurementError));
             lines.Add("");
             lines.Add("PP_DiagnosticsHooks".Translate());
@@ -119,6 +126,18 @@ namespace PrivateProperty
                         .Sum(t => (long)t.stackCount);
                     if (owned > 0 || offered > 0)
                         lines.Add("PP_DiagnosticsSupplierStock".Translate(area.Owner.LabelShort, area.label, owned, offered));
+                }
+                if (!o.rawProduction && !o.stockOnly)
+                {
+                    var bills = ProductionWorkforce.ContractBills(o).ToList();
+                    if (bills.Count == 0 && o.ready == 0)
+                        lines.Add("  " + "PP_WorkforceMissingBill".Translate());
+                    foreach (var b in bills)
+                    {
+                        bool ok = ProductionWorkforce.CanMake(o.Supplier(), b.bench, b.bill.recipe, out string why);
+                        lines.Add("PP_DiagnosticsBill".Translate(b.bench.LabelCap, b.bill.recipe.LabelCap,
+                            b.bill.repeatCount, ok ? "PP_WorkforceQualified".Translate().ToString() : why));
+                    }
                 }
                 if (o.ready == 0 || o.rawProduction)
                     AddPhysicalStock(lines, o);
