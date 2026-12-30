@@ -247,7 +247,8 @@ namespace PrivateProperty
                 int procurementStart = procurement.Count;
                 var clock = System.Diagnostics.Stopwatch.StartNew();
                 string error = null;
-                try { DemandSampler.Sample(this, map, d, procurement); }
+                var preview = new FoodPreviewMetrics();
+                try { DemandSampler.Sample(this, map, d, procurement, preview); }
                 catch (Exception e)
                 {
                     procurement.RemoveRange(procurementStart, procurement.Count - procurementStart);
@@ -262,7 +263,7 @@ namespace PrivateProperty
                     r.needed == 0 && r.unmet == 0 && r.solvent == 0 && r.publicStock == 0 && r.retailStock == 0 &&
                     r.exportStock == 0 && r.reservedExport == 0 && r.ordered == 0 && r.procurement == 0);
                 d.InvalidateRows();
-                RecordSample(map, now, clock.Elapsed.TotalMilliseconds, error);
+                RecordSample(map, now, clock.Elapsed.TotalMilliseconds, error, preview);
             }
             ProcurementError = null;
             try { DemandSampler.AllocateProcurement(this, procurement); }
@@ -291,9 +292,10 @@ namespace PrivateProperty
         }
         private static bool Active(ProductionOrder o) => o != null && o.def != null && o.Remaining > 0 &&
             (o.status == OrderStatus.Open || o.status == OrderStatus.Accepted) && OrderUtility.BuyerStoreValid(o);
-        internal static void Sample(GameComponent_Market market, Map map, DemandDay day, List<KeyValuePair<DemandRow, Pawn>> procurement)
+        internal static void Sample(GameComponent_Market market, Map map, DemandDay day, List<KeyValuePair<DemandRow, Pawn>> procurement, FoodPreviewMetrics preview)
         {
-            var shops = StorageRoles.ShopStores(map).Where(s => s.IsOpen && s.Key != null).GroupBy(s => s.Key).Select(g => g.First()).OrderBy(s => s.Key).ToList();
+            var planning = new PlanningReadSnapshot(GameComponent_Orders.Instance, map);
+            var shops = planning.Shops;
             var items = map.listerThings.ThingsInGroup(ThingRequestGroup.HaulableEver)
                 .Where(t => t.Spawned && t.def.category == ThingCategory.Item && !t.IsForbidden(Faction.OfPlayer) && !BankUtility.IsInVault(t)).Distinct().ToList();
             var offers = new List<Offer>();
@@ -301,7 +303,7 @@ namespace PrivateProperty
             bool backed = BankUtility.Backed(ThingDefOf.Silver);
             var listed = new HashSet<Thing>();
             foreach (ShopStore shop in shops)
-                foreach (Thing t in shop.Stock())
+                foreach (Thing t in planning.Retail(shop))
                     if (listed.Add(t))
                     {
                         offers.Add(new Offer { thing = t, shop = shop, left = retail.Available(shop, t), price = ShopUtility.UnitPrice(shop, t) });
@@ -312,13 +314,12 @@ namespace PrivateProperty
             {
                 if (listed.Contains(t)) continue;
                 PropertyArea area = PrivateZoneUtility.GetAt(t.Position, map);
-                if (StorageRoles.RoleOf(t.Position.GetSlotGroup(map)?.parent) == StorageRole.Export || RawSupply.FarmStock(t, area))
+                if ((StorageRoles.RoleOf(t.Position.GetSlotGroup(map)?.parent) == StorageRole.Export ||
+                    RawSupply.FarmStock(t, area, planning.FarmCrops(area))) &&
+                    OrderUtility.ExportEligible(t, area, planning.FarmCrops(area)))
                 {
-                    if (OrderUtility.ExportEligible(t, area))
-                    {
-                        day.Row("", t.def).exportStock += t.stackCount;
-                        day.Row("W:" + area.id, t.def).exportStock += t.stackCount;
-                    }
+                    day.Row("", t.def).exportStock += t.stackCount;
+                    day.Row("W:" + area.id, t.def).exportStock += t.stackCount;
                     continue;
                 }
                 if (AssetOwnership.OwnerOf(t) == null) day.Row("", t.def).publicStock += t.stackCount;
@@ -344,11 +345,9 @@ namespace PrivateProperty
                 }
             }
             // Cold start: only products of currently researched local workshop recipes.
-            var bootstrap = OrderUtility.Enterprises().Where(a => a.map == map && a.autoProduction &&
-                OrderUtility.StoresIn(a, StorageRole.Export).Count > 0).SelectMany(a => OrderUtility.BenchesIn(a))
-                .SelectMany(b => b.def.AllRecipes ?? new List<RecipeDef>()).Where(r => r.AvailableNow && r.products != null && r.products.Count == 1)
-                .Select(r => r.products[0].thingDef)
-                .Concat(OrderUtility.Enterprises().Where(a => a.map == map).SelectMany(RawSupply.PotentialProducts))
+            var bootstrap = planning.Areas.Where(a => a.autoProduction &&
+                planning.Stores(a, StorageRole.Export).Count > 0).SelectMany(a => planning.Recipes(a))
+                .Concat(planning.Areas.SelectMany(a => planning.Raw(a)))
                 .Concat(day.rows.Where(r => r.scope == "" && r.exportStock > 0).Select(r => r.def))
                 .Where(d => d != null && d.BaseMarketValue > 0).Distinct().OrderBy(d => d.BaseMarketValue)
                 .ThenBy(d => d.defName).ToList();
@@ -369,7 +368,11 @@ namespace PrivateProperty
             {
                 var key = (shop.Key, def);
                 if (!foodSupply.TryGetValue(key, out bool ok))
-                    foodSupply[key] = ok = AutoProduction.CanProcureFood(GameComponent_Orders.Instance, shop, def);
+                {
+                    var clock = System.Diagnostics.Stopwatch.StartNew();
+                    try { foodSupply[key] = ok = AutoProduction.CanProcureFood(GameComponent_Orders.Instance, shop, def, out _, planning); }
+                    finally { preview.calls++; preview.milliseconds += clock.Elapsed.TotalMilliseconds; }
+                }
                 return ok;
             }
             foreach (Pawn pawn in map.mapPawns.FreeColonists.Where(ShopUtility.EligibleBuyer).OrderBy(p => p.thingIDNumber))

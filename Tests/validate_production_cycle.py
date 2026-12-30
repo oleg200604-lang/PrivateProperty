@@ -4,13 +4,13 @@ from math import ceil
 root=Path(__file__).resolve().parents[1]
 read=lambda f:(root/'Source'/f).read_text()
 a=read('AutoProduction.cs'); r=read('RawSupply.cs'); o=read('Orders.cs'); m=read('MarketDemand.cs'); s=read('Shop.cs')
-assert 'ExpectedInputPrice(area, pick.def)' in a
+assert 'ExpectedInputPrice(area, pick.def, read)' in a
 assert 'purchase += need * (double)expected' in a
 assert 'cost += (float)(need * (expected - Value(pick.def)))' in a
 assert 'CanRetailReprice(retailBuyer, o.def, price)' in a
 assert 'o.maxPerUnit = o.offerPerUnit = price;' in a
 assert 'o.automatic && o.status == OrderStatus.Cancelled' in a
-assert 'RawSupply.FarmStock(t, sup)' in o and 'RawSupply.FarmStock(t, area)' in m
+assert 'RawSupply.FarmStock(t, area, cropDefs)' in o and 'RawSupply.FarmStock(t, area, planning.FarmCrops(area))' in m
 assert 'area.autoRawSupply && export != null && Product(t) == o.def' in r
 assert '!area.autoRawSupply || !RawSow.Available || forced' in r
 assert 'Mathf.Max(demand, unmet)' in s and 'solventUnmetV36' in m
