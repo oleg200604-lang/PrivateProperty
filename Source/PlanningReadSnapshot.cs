@@ -63,7 +63,7 @@ namespace PrivateProperty
             var result = ReadMemo.Get(workforce, (area, bench, recipe), () =>
             {
                 bool ok = ProductionWorkforce.CanMake(area, bench, recipe, out string why);
-                return (ok, why);
+                return (ok: ok, detail: why);
             });
             detail = result.detail;
             return result.ok;
