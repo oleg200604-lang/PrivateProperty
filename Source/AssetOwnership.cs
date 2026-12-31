@@ -16,11 +16,19 @@ namespace PrivateProperty
         public Thing thing;
         public Pawn owner;
         public int outputOrderId = -1;
+        public OutputOwnerMode benchOutputMode = OutputOwnerMode.Workbench;
+        public Pawn benchOutputRecipient;
+        public List<BillOutputOwner> billOutputOwners;
         public void ExposeData()
         {
             Scribe_References.Look(ref thing, "thing");
             Scribe_References.Look(ref owner, "owner");
             Scribe_Values.Look(ref outputOrderId, "outputOrderIdV44", -1);
+            // Only worktables need these settings. Existing v44 entries load with
+            // Workbench mode and no override, including old public worktables.
+            Scribe_Values.Look(ref benchOutputMode, "benchOutputModeV45", OutputOwnerMode.Workbench);
+            Scribe_References.Look(ref benchOutputRecipient, "benchOutputRecipientV45");
+            Scribe_Collections.Look(ref billOutputOwners, "billOutputOwnersV45", LookMode.Deep);
         }
     }
 
@@ -116,6 +124,8 @@ namespace PrivateProperty
         {
             if (Scribe.mode == LoadSaveMode.Saving)
             {
+                foreach (AssetRecord record in records.Values)
+                    if (record.billOutputOwners != null) OutputOwnership.Prune(record);
                 saved = records.Values.Where(r => r.thing != null && !r.thing.Destroyed &&
                     (r.thing.Spawned || r.thing.holdingOwner != null)).ToList();
             }
@@ -351,7 +361,11 @@ namespace PrivateProperty
             Bill bill = __args.OfType<Bill>().FirstOrDefault() ??
                 (bench == jobBench ? worker?.CurJob?.bill : null);
             var order = ProductionRouting.ForBill(bench, bill, recipe);
-            __result = Assign(__result, AssetOwnership.OwnerOf(bench), order);
+            // Use the provided worker when the actual recipe call has no DoBill job
+            // (compatibility with modded worktables). Never use a worker to guess the bench.
+            Pawn actualWorker = worker ?? __args.OfType<Pawn>().FirstOrDefault();
+            Pawn outputOwner = OutputOwnership.Resolve(bench, bill, recipe, actualWorker, order);
+            __result = Assign(__result, outputOwner, order);
         }
         private static IEnumerable<Thing> Assign(IEnumerable<Thing> products, Pawn owner, ProductionOrder order)
         {

@@ -85,4 +85,20 @@ Check(ProductionRecoveryMath.MissingRuns(int.MaxValue, 0, long.MaxValue, 1, 10) 
 Check(ProductionRecoveryMath.MissingRuns(2, 0, 0, 0, 10) == 0, "invalid recipe never creates runs");
 Check(ProductionRecoveryMath.MissingRuns(2, 0, 0, 1, 0) == 0, "no batch capacity");
 Console.WriteLine("10 executable production recovery checks passed (no game engine).");
+// v45 production ownership defaults, override precedence and invalid recipients.
+Check(OutputOwnershipRules.EffectiveMode(OutputOwnerMode.Workbench, OutputOwnerMode.Inherit, false) == OutputOwnerMode.Workbench, "legacy bench");
+Check(OutputOwnershipRules.EffectiveMode(OutputOwnerMode.Worker, OutputOwnerMode.Inherit, false) == OutputOwnerMode.Worker, "inherit bench worker");
+Check(OutputOwnershipRules.EffectiveMode(OutputOwnerMode.Worker, OutputOwnerMode.Workbench, false) == OutputOwnerMode.Workbench, "explicit bench owner override");
+Check(OutputOwnershipRules.EffectiveMode(OutputOwnerMode.Colonist, OutputOwnerMode.Colony, false) == OutputOwnerMode.Colony, "explicit colony override");
+Check(OutputOwnershipRules.EffectiveMode(OutputOwnerMode.Colony, OutputOwnerMode.Colonist, true) == OutputOwnerMode.Workbench, "signed contract beats both settings");
+Check(OutputOwnershipRules.EffectiveMode(OutputOwnerMode.Inherit, OutputOwnerMode.Inherit, false) == OutputOwnerMode.Workbench, "invalid bench mode fails safe");
+Check(OutputOwnershipRules.Choose(OutputOwnerMode.Workbench, "seller", "cook", "other") == "seller", "bench owner");
+Check(OutputOwnershipRules.Choose(OutputOwnerMode.Workbench, (string)null, "cook", "other") == null, "public default");
+Check(OutputOwnershipRules.Choose(OutputOwnerMode.Colony, "seller", "cook", "other") == null, "explicit public output");
+Check(OutputOwnershipRules.Choose(OutputOwnerMode.Worker, "seller", "cook", "other") == "cook", "actual worker");
+Check(OutputOwnershipRules.Choose(OutputOwnerMode.Worker, "seller", (string)null, "other") == "seller", "missing worker fallback");
+Check(OutputOwnershipRules.Choose(OutputOwnerMode.Colonist, "seller", "cook", "other") == "other", "chosen colonist");
+Check(OutputOwnershipRules.Choose(OutputOwnerMode.Colonist, "seller", "cook", (string)null) == "seller", "invalid nominee fallback");
+Check(OutputOwnershipRules.Choose(OutputOwnerMode.Worker, (string)null, "cook", "other") == "cook", "explicit self-employment from public bench");
+Console.WriteLine("14 executable output-ownership rule checks passed (no game engine).");
 record Food(string Name, bool Affordable, bool Feasible);

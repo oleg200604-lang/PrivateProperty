@@ -377,4 +377,23 @@
   <PP_DiagnosticsProductionRecovery>  Не оплачено {0}; виділено {1}; готовий поза експортом/у руках {2}; відновлень завдання {3}; останнє в тік {4}</PP_DiagnosticsProductionRecovery>
   <PP_DiagnosticsOutputRouting>  Виготовлено з підтвердженим власником для замовлення: {0}; останній тік {1}; позначено на експорті {2}, поза експортом {3}; громадський запас (не прив’язаний до замовлення) {4}</PP_DiagnosticsOutputRouting>
   <PP_DiagnosticsBillSuspended>Завдання призупинене; не відновлюється автоматично</PP_DiagnosticsBillSuspended>
+  <PP_OutputGizmo>Власність продукції</PP_OutputGizmo>
+  <PP_OutputGizmoDesc>Обрати власника нових виробів цього верстата та окремих завдань. Прийняті ринкові замовлення захищені.</PP_OutputGizmoDesc>
+  <PP_OutputTitle>Власність продукції — {0}</PP_OutputTitle>
+  <PP_OutputDefault>За замовчуванням для верстата</PP_OutputDefault>
+  <PP_OutputWorkbench>Власник верстата ({0})</PP_OutputWorkbench>
+  <PP_OutputColony>Колонія (спільне майно)</PP_OutputColony>
+  <PP_OutputWorker>Працівник, що виготовляє товар</PP_OutputWorker>
+  <PP_OutputColonistLabel>Колоніст: {0}</PP_OutputColonistLabel>
+  <PP_OutputRecipientUnavailable>Одержувач недоступний — власник верстата</PP_OutputRecipientUnavailable>
+  <PP_OutputInherit>За налаштуванням верстата</PP_OutputInherit>
+  <PP_OutputInheritedLabel>Типове: {0}</PP_OutputInheritedLabel>
+  <PP_OutputChooseColonist>Обрати колоніста…</PP_OutputChooseColonist>
+  <PP_OutputNoColonists>Немає придатних колоністів на карті</PP_OutputNoColonists>
+  <PP_OutputStorageHint>Лише для нової продукції. Виберіть сумісний склад у ванільному завданні; права доступу не змінюються.</PP_OutputStorageHint>
+  <PP_OutputBill>Завдання / рецепт</PP_OutputBill>
+  <PP_OutputBillOwner>Власник продукції</PP_OutputBillOwner>
+  <PP_OutputNoBills>Завдань немає. Додайте їх у ванільній вкладці завдань.</PP_OutputNoBills>
+  <PP_OutputContractLocked>Ринкове замовлення: {0} (захищено)</PP_OutputContractLocked>
+  <PP_OutputContractTip>Продукція прийнятого замовлення належить постачальнику до оплати. Перевизначення заблоковане.</PP_OutputContractTip>
 </LanguageData>
