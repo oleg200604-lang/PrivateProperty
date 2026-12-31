@@ -88,7 +88,7 @@ namespace PrivateProperty
         {
             return Member(zone, "Cells") as IEnumerable<IntVec3> ?? Member(zone, "cells") as IEnumerable<IntVec3> ?? Enumerable.Empty<IntVec3>();
         }
-        private static IEnumerable<KeyValuePair<IntVec3, ThingDef>> Growing(PropertyArea area)
+        private static IEnumerable<KeyValuePair<IntVec3, ThingDef>> Growing(PropertyArea area, bool includeDisabled = false)
         {
             foreach (Zone_Growing zone in area.map.zoneManager.AllZones.OfType<Zone_Growing>())
             {
@@ -99,7 +99,7 @@ namespace PrivateProperty
                 // Require a visible existing vanilla growing zone; never assign/change a crop.
                 foreach (IntVec3 c in Cells(zone))
                     if (c.InBounds(area.map) && !c.Fogged(area.map) && PrivateZoneUtility.GetAt(c, area.map) == area &&
-                        (allowed || area.map.thingGrid.ThingsListAt(c).OfType<Plant>().Any()))
+                        (includeDisabled || allowed || area.map.thingGrid.ThingsListAt(c).OfType<Plant>().Any()))
                         yield return new KeyValuePair<IntVec3, ThingDef>(c, crop);
             }
         }
@@ -114,8 +114,7 @@ namespace PrivateProperty
             bool explicitExport = OrderUtility.StoresIn(area, StorageRole.Export).Count > 0;
             if (!explicitExport && !CropFarm(area)) return Enumerable.Empty<ThingDef>();
             return (area.autoRawSupply && explicitExport ? Natural(area).Where(t => SafeUnmarked(t) && (!(t is Plant p) || Ripe(p))).Select(Product) : Enumerable.Empty<ThingDef>())
-                .Concat(Growing(area).Where(g => !area.autoRawSupply || RawSow.Available || area.map.thingGrid.ThingsListAt(g.Key).Any(t => t.def == g.Value))
-                    .Select(g => g.Value.plant.harvestedThingDef)).Where(d => d != null && d.BaseMarketValue > 0).Distinct();
+                .Concat(Growing(area).Select(g => g.Value.plant.harvestedThingDef)).Where(d => d != null && d.BaseMarketValue > 0).Distinct();
         }
         internal static HashSet<ThingDef> FarmCropDefs(PropertyArea area, bool noBenches)
         {
@@ -181,7 +180,8 @@ namespace PrivateProperty
                 if (Existing(t, mark) == null) marks.Add(new KeyValuePair<Thing, DesignationDef>(t, mark));
                 planned += yield;
             }
-            // Growing-zone plants are harvested by vanilla; only empty cells get a one-sowing permission.
+            // Forecast a bounded portion of the growing zone. The recorded empty
+            // cells are an order forecast, never a permission to sow or a field quota.
             foreach (var g in growing.OrderBy(x => x.Key.x).ThenBy(x => x.Key.z))
             {
                 if (planned >= maxUnits || targets.Count + grow.Count >= TargetLimit) break;
@@ -192,11 +192,7 @@ namespace PrivateProperty
                 {
                     if (p.def != g.Value || !targets.Add(p.thingIDNumber)) continue;
                 }
-                else
-                {
-                    if (area.autoRawSupply && !RawSow.Available) continue;
-                    grow.Add(g.Key);
-                }
+                else grow.Add(g.Key);
                 planned += yield;
             }
             if (planned <= 0) return false;
@@ -249,7 +245,8 @@ namespace PrivateProperty
                 if (o.ready >= o.Remaining) { ClearMarks(o); continue; }
                 if (o.ready == 0 && AutoProduction.TryReplaceStalledRaw(comp, o)) continue;
                 var grow = Growing(area).Where(g => g.Value.plant.harvestedThingDef == o.def).GroupBy(g => g.Key).ToDictionary(g => g.Key, g => g.First().Value);
-                // Once the planned cell is planted, its permission is consumed. Never refill a whole plot cyclically.
+                // Once the forecast cell is planted, remove it from this contract's
+                // outstanding forecast. The vanilla growing zone remains active.
                 o.rawGrowCells.RemoveAll(c => !grow.ContainsKey(c) || area.map.thingGrid.ThingsListAt(c).OfType<Plant>().Any());
                 foreach (RawDesignation record in o.rawMarks.ToList())
                 {
@@ -294,20 +291,56 @@ namespace PrivateProperty
                 new List<ISlotGroupParent>();
             return normal.Count == 0 || normal.Contains(destination.GetSlotGroup(map)?.parent);
         }
+        private static bool CropWork(IntVec3 cell, ThingDef crop, Map map)
+        {
+            var plant = map.thingGrid.ThingsListAt(cell).OfType<Plant>().FirstOrDefault();
+            if (plant != null) return plant.def == crop && Ripe(plant);
+            // Diagnostics may include entirely disabled zones; no sowing
+            // work is forecast for them. The real scanner remains authoritative.
+            var zone = map.zoneManager.ZoneAt(cell) as Zone_Growing;
+            if (zone == null || Member(zone, "allowSow") is bool sow && !sow) return false;
+            return map.fertilityGrid.FertilityAt(cell) >= crop.plant.fertilityMin &&
+                PlantUtility.GrowthSeasonNow(cell, map, true);
+        }
+
+        internal static string DescribeFarm(PropertyArea area)
+        {
+            if (area?.map == null || !PrivatePlot(area)) return null;
+            var plots = Growing(area, includeDisabled: true).ToList();
+            if (plots.Count == 0) return null;
+            var plants = plots.Select(g => area.map.thingGrid.ThingsListAt(g.Key).OfType<Plant>()
+                .FirstOrDefault(p => p.def == g.Value)).ToList();
+            int planted = plants.Count(p => p != null);
+            int ripe = plants.Count(p => p != null && Ripe(p));
+            int todo = plots.Count(g => CropWork(g.Key, g.Value, area.map));
+            int sowEnabled = plots.Count(g => !(Member(area.map.zoneManager.ZoneAt(g.Key), "allowSow") is bool sow) || sow);
+            var growingWork = DefDatabase<WorkTypeDef>.GetNamedSilentFail("Growing");
+            int growers = new[] { area.Owner }.Concat(area.Employees.Select(e => e.pawn)).Distinct().Count(p =>
+                p != null && !p.Dead && !p.Downed && p.Spawned && p.Map == area.map &&
+                growingWork != null && p.workSettings?.EverWork == true && p.workSettings.WorkIsActive(growingWork) &&
+                !p.WorkTypeIsDisabled(growingWork));
+            int orders = GameComponent_Orders.Instance?.Orders.Count(o => o.rawProduction &&
+                AutoProduction.Active(o) && o.Supplier() == area) ?? 0;
+            return "PP_FarmDiagnostics".Translate(area.label, area.Owner.LabelShort,
+                string.Join(", ", plots.Select(g => g.Value.plant.harvestedThingDef.LabelCap.ToString()).Distinct()),
+                plots.Count, sowEnabled, planted, ripe, todo, growers, orders).ToString();
+        }
+
         internal static IEnumerable<(string workType, int tasks)> RecruitmentWork(PropertyArea area)
         {
             if (!Enabled(area)) yield break;
             var orders = GameComponent_Orders.Instance?.Orders.Where(o => o.rawProduction &&
                 o.status == OrderStatus.Accepted && o.Supplier() == area && o.ready < o.Remaining).ToList();
-            if (orders == null || orders.Count == 0) yield break;
             var crops = new HashSet<IntVec3>();
             var cutting = new HashSet<IntVec3>();
             var mining = new HashSet<IntVec3>();
-            foreach (var o in orders)
+            // Count standing crop work independently of contracts; avoid hiring
+            // for empty frozen or infertile soil and don't count growing plants.
+            // These are estimates: actual jobs require the vanilla work giver.
+            foreach (var g in Growing(area))
+                if (CropWork(g.Key, g.Value, area.map)) crops.Add(g.Key);
+            foreach (var o in orders ?? new List<ProductionOrder>())
             {
-                foreach (var c in o.rawGrowCells)
-                    if (c.InBounds(area.map) && !c.Fogged(area.map) && PrivateZoneUtility.GetAt(c, area.map) == area &&
-                        !area.map.thingGrid.ThingsListAt(c).OfType<Plant>().Any()) crops.Add(c);
                 foreach (var mark in o.rawMarks)
                 {
                     var t = mark.target;
@@ -316,8 +349,6 @@ namespace PrivateProperty
                     else if (t is Plant && mark.def == DesignationDefOf.CutPlant) cutting.Add(t.Position);
                     else if (t is Plant p && Ripe(p)) crops.Add(t.Position);
                 }
-                foreach (var g in Growing(area).Where(g => g.Value.plant.harvestedThingDef == o.def))
-                    if (area.map.thingGrid.ThingsListAt(g.Key).OfType<Plant>().Any(p => p.def == g.Value && Ripe(p))) crops.Add(g.Key);
             }
             if (crops.Count > 0) yield return ("Growing", crops.Count);
             if (cutting.Count > 0) yield return ("PlantCutting", cutting.Count);
@@ -338,19 +369,14 @@ namespace PrivateProperty
         internal static bool CanSow(Pawn pawn, IntVec3 cell, bool forced)
         {
             if (pawn?.Map == null || pawn.Faction != Faction.OfPlayer) return true;
+            if (!cell.InBounds(pawn.Map)) return false;
             PropertyArea area = PrivateZoneUtility.GetAt(cell, pawn.Map);
-            if (!PrivatePlot(area)) return true;
-            if (!Authorized(area, pawn)) return false;
-            if (!Enabled(area) || !area.autoRawSupply || !RawSow.Available || forced) return true;
-            var order = GameComponent_Orders.Instance?.Orders.FirstOrDefault(o => o.rawProduction && AutoProduction.Active(o) &&
-                o.status == OrderStatus.Accepted && o.Supplier() == area && o.rawGrowCells.Contains(cell));
-            if (order == null || !cell.InBounds(area.map) || cell.Fogged(area.map)) return false;
-            var zone = area.map.zoneManager.ZoneAt(cell) as Zone_Growing;
-            if (zone == null) return false;
-            ThingDef crop = Crop(zone);
-            bool allowed = !(Member(zone, "allowSow") is bool sow) || sow;
-            return crop?.plant?.harvestedThingDef == order.def &&
-                (allowed || area.map.thingGrid.ThingsListAt(cell).OfType<Plant>().Any());
+            // A vanilla growing zone is a standing instruction, not a just-in-time
+            // manufacturing bill. Neither an accepted order nor the extraction
+            // switch may veto sowing. Vanilla still decides crop, season, soil,
+            // sow toggle, work priorities, skill, path and reservation. Force
+            // cannot bypass private property rights.
+            return Authorized(area, pawn) && PrivateZoneUtility.CanAccess(area, pawn);
         }
         internal static void NoteSown(Pawn pawn, IntVec3 cell, ThingDef crop)
         {
@@ -371,7 +397,6 @@ namespace PrivateProperty
         private static readonly Type SowType = AccessTools.TypeByName("RimWorld.WorkGiver_GrowerSow");
         private static readonly MethodInfo Target = SowType == null ? null : AccessTools.Method(SowType, "JobOnCell",
             new[] { typeof(Pawn), typeof(IntVec3), typeof(bool) });
-        internal static bool Available => Target != null && RawOwnership.Available;
         public static bool Prepare() => Target != null;
         public static MethodBase TargetMethod() => Target;
         public static void Postfix(object __instance, Pawn __0, IntVec3 __1, bool __2, ref Job __result)
