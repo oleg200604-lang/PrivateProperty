@@ -300,7 +300,7 @@ namespace PrivateProperty
             var zone = map.zoneManager.ZoneAt(cell) as Zone_Growing;
             if (zone == null || Member(zone, "allowSow") is bool sow && !sow) return false;
             return map.fertilityGrid.FertilityAt(cell) >= crop.plant.fertilityMin &&
-                PlantUtility.GrowthSeasonNow(cell, map, true);
+                PlantUtility.GrowthSeasonNow(cell, map, crop);
         }
 
         internal static string DescribeFarm(PropertyArea area)
