@@ -439,4 +439,11 @@
   <PP_SowScannerChosen>job selected</PP_SowScannerChosen>
   <PP_SowScannerNoJob>no valid job</PP_SowScannerNoJob>
   <PP_SowSearchTrace>  Sow search / {0}: {1}; scanned property cells {2}; allowed {3}; reachable {4}; vanilla HasJob {5} @ {6}</PP_SowSearchTrace>
+  <PP_HireRoleDelivery>Delivery</PP_HireRoleDelivery>
+  <PP_HireTrace>Last selection @ {0}: {1}</PP_HireTrace>
+  <PP_HireTraceNotMatched>No contract signed</PP_HireTraceNotMatched>
+  <PP_HireTraceSelected>Hired: {0}</PP_HireTraceSelected>
+  <PP_HireTraceBudgetChanged>Shared payroll reserve changed; considering remaining applicants</PP_HireTraceBudgetChanged>
+  <PP_HireTraceCounts>Qualified applicants {0}; mutually acceptable affordable offers {1}; top 3 by employer score:</PP_HireTraceCounts>
+  <PP_HireCandidateScore>{0} — {1}; skill {2} {3}; speed ×{4}; passion {5}; wage {6}; employer score {7}; worker appeal {8}</PP_HireCandidateScore>
 </LanguageData>

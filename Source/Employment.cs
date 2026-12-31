@@ -59,6 +59,34 @@ namespace PrivateProperty
         public float marketWage = BaseWage;
         private int failedHires;
         private int layoffs;
+        // Last real recruitment round, not persisted and never used for decisions.
+        private sealed class RecruitmentTrace
+        {
+            internal Pawn owner;
+            internal int tick;
+            internal string shortlist, outcome;
+        }
+        private readonly Dictionary<PropertyArea, RecruitmentTrace> recruitmentTrace = new Dictionary<PropertyArea, RecruitmentTrace>();
+
+        internal void PruneRecruitmentTrace(IEnumerable<PropertyArea> live)
+        {
+            var set = new HashSet<PropertyArea>(live);
+            foreach (var old in recruitmentTrace.Keys.Where(a => !set.Contains(a)).ToList()) recruitmentTrace.Remove(old);
+        }
+        internal void RecordShortlist(PropertyArea area, string shortlist)
+        {
+            recruitmentTrace[area] = new RecruitmentTrace { owner = area.Owner, tick = Find.TickManager.TicksGame,
+                shortlist = shortlist, outcome = "PP_HireTraceNotMatched".Translate().ToString() };
+        }
+        internal void RecordHire(PropertyArea area, string outcome)
+        {
+            if (recruitmentTrace.TryGetValue(area, out var trace)) trace.outcome = outcome;
+        }
+        internal string LastRecruitment(PropertyArea area)
+        {
+            if (!recruitmentTrace.TryGetValue(area, out var t) || t.owner != area.Owner) return "";
+            return "\n  " + "PP_HireTrace".Translate(t.tick, t.outcome).ToString() + t.shortlist;
+        }
 
         public GameComponent_Labor(Game game) { }
 
@@ -320,8 +348,25 @@ namespace PrivateProperty
         {
             internal PropertyArea area;
             internal Pawn pawn;
-            internal int wage;
-            internal float utility;
+            internal int wage, business;
+            internal double utility, merit;
+            internal RecruitmentPlan.Assessment assessment;
+
+            internal string Describe() => "PP_HireCandidateScore".Translate(pawn.LabelShort,
+                assessment.fit.role, assessment.fit.skill.NullOrEmpty() ? "—" : assessment.fit.skill,
+                assessment.fit.level < 0 ? "—" : assessment.fit.level.ToString("0.#"),
+                assessment.fit.speed.ToString("0.00"), assessment.fit.passion.ToString("0.#"),
+                wage, merit.ToString("0.00"), utility.ToString("0.00")).ToString();
+        }
+
+        private static double ApplicantMerit(PropertyArea area, Pawn pawn, int wage,
+            RecruitmentPlan.Assessment assessment, float market)
+        {
+            double opinion = (area.Owner.relations?.OpinionOf(pawn) ?? 0) / 100d;
+            double past = (GameComponent_Reputation.Instance?.FormerLoyalty(pawn, area.Owner) ?? 0f) / 100d;
+            return HiringJudgment.EmployerMerit(assessment.marginal, wage, market,
+                EconomicBehavior.Factor(area.Owner, EconomicFactor.Wage), opinion,
+                EconomicBehavior.Factor(area.Owner, EconomicFactor.Social), past);
         }
 
         // All properties finish payroll first. Then everyone reviews wages; only then compare vacancies.
@@ -356,14 +401,16 @@ namespace PrivateProperty
         {
             var labor = GameComponent_Labor.Instance;
             if (labor == null) return;
-            var businesses = EmploymentPolicy.Businesses();
+            var businesses = EmploymentPolicy.Businesses().OrderBy(a => a.map.uniqueID).ThenBy(a => a.id).ToList();
             var plans = businesses.ToDictionary(a => a, RecruitmentPlan.Build);
+            labor.PruneRecruitmentTrace(businesses);
             bool backed = BankUtility.Backed(ThingDefOf.Silver);
             var activeOwners = new HashSet<Pawn>(plans.Where(kv => kv.Value.Count > 0).Select(kv => kv.Key.Owner));
             var offers = new List<HireOffer>();
             var affordableVacancies = new HashSet<PropertyArea>();
-            foreach (var area in businesses)
+            for (int business = 0; business < businesses.Count; business++)
             {
+                var area = businesses[business];
                 if (!Vacancy(area, plans[area]))
                 {
                     area.recruitmentPressure = Mathf.Max(0f, area.recruitmentPressure - .0125f);
@@ -374,6 +421,7 @@ namespace PrivateProperty
                 // Current workers are part of the same owner-wide reserve; new offers cannot double-spend it.
                 var candidates = area.map.mapPawns.FreeColonistsSpawned.Where(p => IsCandidate(p, area, true))
                     .Where(p => CanConsider(p, area)).Where(p => !activeOwners.Contains(p) && plans[area].Useful(p)).ToList();
+                var viable = new List<HireOffer>();
                 foreach (var pawn in candidates)
                 {
                     // Whole-silver rounding often makes 2.1 silver reservation
@@ -400,38 +448,67 @@ namespace PrivateProperty
                         if (old != null)
                             minimum = Mathf.Max(minimum, EmploymentRelations.OfferAppeal(pawn, previous, old.wagePerHour));
                     }
-                    offers.Add(new HireOffer { area = area, pawn = pawn, wage = wage,
+                    var assessment = plans[area].Evaluate(pawn);
+                    if (assessment == null) continue;
+                    viable.Add(new HireOffer { area = area, pawn = pawn, wage = wage, business = business,
+                        assessment = assessment, merit = ApplicantMerit(area, pawn, wage, assessment, labor.marketWage),
                         utility = EmploymentRelations.OfferAppeal(pawn, area, wage) / minimum });
                 }
+                offers.AddRange(viable);
+                labor.RecordShortlist(area, "\n  " + "PP_HireTraceCounts".Translate(candidates.Count, viable.Count).ToString() +
+                    string.Concat(viable.OrderByDescending(o => o.merit).ThenBy(o => o.pawn.thingIDNumber)
+                        .Take(3).Select(o => "\n    " + o.Describe())));
             }
             var hiredAreas = new HashSet<PropertyArea>();
             var moved = new HashSet<Pawn>();
-            foreach (var o in offers.OrderByDescending(o => o.utility).ThenBy(o => o.pawn.thingIDNumber)
-                .ThenBy(o => o.area.map.uniqueID).ThenBy(o => o.area.id))
+            // Employers propose to their best remaining candidate. A worker
+            // may decline in favour of a better actual offer; do not let the
+            // applicant's wage sensitivity alone select the employer's recruit.
+            // If shared payroll reserves prevent a matched hire, remove that
+            // failed offer and rematch the remaining candidates this round.
+            while (offers.Count > 0)
             {
-                if (hiredAreas.Contains(o.area) || moved.Contains(o.pawn) ||
-                    !Vacancy(o.area, plans[o.area]) || !plans[o.area].Useful(o.pawn) || !IsCandidate(o.pawn, o.area, true) ||
-                    o.wage < Reservation(o.pawn, o.area) || !CanSwitch(o.pawn, o.area, o.wage)) continue;
-                long payroll = EmploymentPolicy.DailyPayroll(businesses, o.area.Owner);
-                if (!EmploymentPolicy.CanAfford(o.area.Owner, payroll + (long)o.wage * EmploymentPolicy.ForecastHours(o.pawn, EmployerAreaOf(o.pawn)?.ContractOf(o.pawn)), backed)) continue;
-                var previous = EmployerAreaOf(o.pawn);
-                float recentHours = 0f;
-                if (previous != null)
+                var matches = HiringJudgment.Match(offers, o => o.business, o => o.pawn.thingIDNumber,
+                    o => o.merit, o => o.utility);
+                if (matches.Count == 0) break;
+                foreach (var o in matches.OrderByDescending(o => o.merit).ThenBy(o => o.business)
+                    .ThenBy(o => o.pawn.thingIDNumber))
                 {
-                    var old = previous.ContractOf(o.pawn);
-                    if (old == null) continue;
-                    recentHours = old.recentDutyHours;
-                    Fire(previous, old, "PP_EmployeeSwitch");
+                    offers.Remove(o);
+                    if (hiredAreas.Contains(o.area) || moved.Contains(o.pawn) ||
+                        !Vacancy(o.area, plans[o.area]) || !plans[o.area].Useful(o.pawn) || !IsCandidate(o.pawn, o.area, true) ||
+                        o.wage < Reservation(o.pawn, o.area) || !CanSwitch(o.pawn, o.area, o.wage)) continue;
+                    long payroll = EmploymentPolicy.DailyPayroll(businesses, o.area.Owner);
+                    if (!EmploymentPolicy.CanAfford(o.area.Owner, payroll + (long)o.wage * EmploymentPolicy.ForecastHours(o.pawn, EmployerAreaOf(o.pawn)?.ContractOf(o.pawn)), backed))
+                    {
+                        labor.RecordHire(o.area, "PP_HireTraceBudgetChanged".Translate().ToString());
+                        continue;
+                    }
+                    var assessment = plans[o.area].Evaluate(o.pawn);
+                    if (assessment == null) continue;
+                    o.assessment = assessment;
+                    o.merit = ApplicantMerit(o.area, o.pawn, o.wage, assessment, labor.marketWage);
+                    var previous = EmployerAreaOf(o.pawn);
+                    float recentHours = 0f;
+                    if (previous != null)
+                    {
+                        var old = previous.ContractOf(o.pawn);
+                        if (old == null) continue;
+                        recentHours = old.recentDutyHours;
+                        Fire(previous, old, "PP_EmployeeSwitch");
+                    }
+                    int now = Find.TickManager.TicksGame;
+                    o.area.Employees.Add(new Contract { pawn = o.pawn, wagePerHour = o.wage, hiredTick = now,
+                        lastWorkSampleTick = now, recentDutyHours = recentHours, loyalty = GameComponent_Reputation.Instance?.FormerLoyalty(o.pawn, o.area.Owner) ?? 0f });
+                    o.area.map?.reachability.ClearCache();
+                    o.area.busyEma = .5f;
+                    hiredAreas.Add(o.area);
+                    moved.Add(o.pawn);
+                    labor.RecordHire(o.area, "PP_HireTraceSelected".Translate(o.Describe()).ToString());
+                    Messages.Message("PP_EmployeeHired".Translate(o.area.Owner.LabelShort, o.pawn.LabelShort, o.wage),
+                        new LookTargets(o.pawn), MessageTypeDefOf.PositiveEvent, false);
                 }
-                int now = Find.TickManager.TicksGame;
-                o.area.Employees.Add(new Contract { pawn = o.pawn, wagePerHour = o.wage, hiredTick = now,
-                    lastWorkSampleTick = now, recentDutyHours = recentHours, loyalty = GameComponent_Reputation.Instance?.FormerLoyalty(o.pawn, o.area.Owner) ?? 0f });
-                o.area.map?.reachability.ClearCache();
-                o.area.busyEma = .5f;
-                hiredAreas.Add(o.area);
-                moved.Add(o.pawn);
-                Messages.Message("PP_EmployeeHired".Translate(o.area.Owner.LabelShort, o.pawn.LabelShort, o.wage),
-                    new LookTargets(o.pawn), MessageTypeDefOf.PositiveEvent, false);
+                offers.RemoveAll(o => hiredAreas.Contains(o.area) || moved.Contains(o.pawn) || !Vacancy(o.area, plans[o.area]));
             }
             foreach (var area in businesses.Where(a => a.autoHire && (Vacancy(a, plans[a]) || hiredAreas.Contains(a))))
             {
@@ -452,12 +529,11 @@ namespace PrivateProperty
             }
         }
 
-        internal static string RecruitmentStatus(PropertyArea area)
+        internal static string RecruitmentStatus(PropertyArea area, RecruitmentPlan plan, HashSet<Pawn> activeOwners)
         {
-            var plan = RecruitmentPlan.Build(area);
             int covered = plan.Covered();
             int fit = area.map.mapPawns.FreeColonistsSpawned.Count(p => IsCandidate(p, area, true) &&
-                CanConsider(p, area) && plan.Useful(p));
+                CanConsider(p, area) && !activeOwners.Contains(p) && plan.Useful(p));
             int offer = GameComponent_Labor.Instance?.OfferFor(area) ?? 0;
             long payroll = EmploymentPolicy.DailyPayroll(EmploymentPolicy.Businesses(), area.Owner);
             string reason = !area.autoHire ? "PP_HireDisabled" :
@@ -467,7 +543,8 @@ namespace PrivateProperty
                 "PP_HireBudget" : "PP_HireSearching";
             return "PP_HireDiagnostics".Translate(area.label, area.Owner.LabelShort, area.Employees.Count,
                 area.maxEmployees, plan.Count, covered, plan.cooks, plan.raw, plan.deliveries, plan.hauling,
-                fit, offer, reason.Translate()).ToString();
+                fit, offer, reason.Translate()).ToString() +
+                (GameComponent_Labor.Instance?.LastRecruitment(area) ?? "");
         }
 
         private static bool CanConsider(Pawn p, PropertyArea target)

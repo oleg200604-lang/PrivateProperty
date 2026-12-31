@@ -9,7 +9,7 @@ cycle=read('GameComponent_PrivateProperty.cs')
 props=read('PropertyArea.cs')
 assert cycle.index('EmploymentUtility.Tick(area, hourly)') < cycle.index('EmploymentUtility.RunDaily()') < cycle.index('DailyUpdate()')
 assert emp.index('DailyPrepare(area)') < emp.index('EmploymentPolicy.Review(area, businesses, backed)') < emp.index('var offers = new List<HireOffer>()')
-assert 'offers.OrderByDescending(o => o.utility)' in emp and 'moved.Contains(o.pawn)' in emp
+assert 'HiringJudgment.Match(offers' in emp and 'moved.Contains(o.pawn)' in emp
 assert emp.count('o.area.Employees.Add(')==1 and 'CanConsider(p, area)' in emp
 assert 'c.workCreditTicks -= GenDate.TicksPerHour' in emp
 assert emp.index('c.workCreditTicks -= GenDate.TicksPerHour') < emp.index('bank.TryTransfer(owner, c.pawn')
@@ -38,7 +38,7 @@ assert not can_afford(100,20,16,16,reserve=3)
 # Payroll forecast grows with explicit or observed work, never below 8 hours, never over 24.
 def hours(explicit, observed):return min(24,max(8,explicit,math.ceil(observed)))
 assert hours(0,0)==8 and hours(12,6)==12 and hours(0,15.2)==16
-# Same pawn selects better effective offer, even when winning property is enumerated last.
+# Historical v35 example; v53 deferred acceptance is tested by executable C# tests.
 def match(offers):
     people,plots=set(),set(); result=[]
     for utility,pawn,area in sorted(offers,key=lambda x:(-x[0],x[1],x[2])):

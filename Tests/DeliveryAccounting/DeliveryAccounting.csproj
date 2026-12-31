@@ -15,6 +15,7 @@
       <Compile Include="../../Source/SupplyResponseRules.cs" Link="SupplyResponseRules.cs" />
     <Compile Include="../../Source/RawJobTargetRules.cs" Link="RawJobTargetRules.cs" />
     <Compile Include="../../Source/RawJobRetryGate.cs" Link="RawJobRetryGate.cs" />
+    <Compile Include="../../Source/HiringJudgment.cs" Link="HiringJudgment.cs" />
     <Compile Include="../../Source/HiringCapacity.cs" Link="HiringCapacity.cs" />
     <Compile Include="../../Source/AdmissionRules.cs" Link="AdmissionRules.cs" />
   </ItemGroup>
