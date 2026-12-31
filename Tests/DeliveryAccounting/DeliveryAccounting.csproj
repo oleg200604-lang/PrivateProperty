@@ -14,5 +14,7 @@
       <Compile Include="../../Source/WorkshopInputTiming.cs" Link="WorkshopInputTiming.cs" />
       <Compile Include="../../Source/SupplyResponseRules.cs" Link="SupplyResponseRules.cs" />
     <Compile Include="../../Source/RawJobRetryGate.cs" Link="RawJobRetryGate.cs" />
+    <Compile Include="../../Source/HiringCapacity.cs" Link="HiringCapacity.cs" />
+    <Compile Include="../../Source/AdmissionRules.cs" Link="AdmissionRules.cs" />
   </ItemGroup>
 </Project>

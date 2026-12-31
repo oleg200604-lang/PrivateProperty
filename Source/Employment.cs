@@ -117,7 +117,14 @@ namespace PrivateProperty
             if (p.timetable.CurrentAssignment == TimeAssignmentDefOf.Work) return true;
             // Ordinary vanilla Anything schedules are eligible for actual employer work as well.
             Job job = p.CurJob;
-            if (job?.workGiverDef == null) return false;
+            if (job?.def == null) return false;
+            // Direct contract delivery and output hauling are real employer work
+            // even when a mod-created job has no vanilla workGiverDef.
+            string name = job.def.defName;
+            if (job.workGiverDef == null)
+                return (name == "PP_DeliverOrder" || name == "PP_ResumeDelivery" ||
+                    name == "PP_ResumeCarriedDelivery" || name == "HaulToCell") &&
+                    EmployerTarget(p, area, job.targetB);
             return EmployerTarget(p, area, job.targetA) || EmployerTarget(p, area, job.targetB) || EmployerTarget(p, area, job.targetC);
         }
 
@@ -228,7 +235,8 @@ namespace PrivateProperty
             bool removed = area.Employees.RemoveAll(c => c == null || c.pawn == null || c.pawn.Dead || c.pawn.Destroyed ||
                 c.pawn.Faction != Faction.OfPlayer || c.pawn.IsPrisoner || c.pawn.IsSlaveOfColony) > 0;
             if (owner == null || owner.Dead || area.map == null) return removed;
-            if (area.type == PrivateZoneType.Residence || area.type == PrivateZoneType.Public)
+            if (area.type == PrivateZoneType.Residence ||
+                (area.type == PrivateZoneType.Public && !area.chargeAdmission))
             {
                 if (area.Employees.Count > 0) { EndAll(area); return true; }
                 return removed;
@@ -288,7 +296,8 @@ namespace PrivateProperty
                 labor?.NoteLayoff();
                 changed = true;
             }
-            if (area.Employees.Count > 0 && area.busyEma <= FireBusy && area.backlogEma < 1f)
+            if (area.Employees.Count > 0 && area.busyEma <= FireBusy && area.backlogEma < 1f &&
+                RecruitmentPlan.Build(area).Count == 0)
             {
                 Contract last = area.Employees[area.Employees.Count - 1];
                 if (now - last.hiredTick >= GenDate.TicksPerDay * 2)
@@ -301,9 +310,11 @@ namespace PrivateProperty
             return changed;
         }
 
-        private static bool Vacancy(PropertyArea area) => area.autoHire &&
-            area.Employees.Count < Math.Max(0, Math.Min(MaxEmployeesLimit, area.maxEmployees)) &&
-            area.backlogEma >= HireBacklog && (area.Employees.Count == 0 || area.busyEma >= HireBusy);
+        private static bool Vacancy(PropertyArea area, RecruitmentPlan plan) =>
+            HiringCapacity.Vacancy(area.autoHire, area.Employees.Count,
+                Math.Max(0, Math.Min(MaxEmployeesLimit, area.maxEmployees)), plan.Count, plan.Covered());
+
+        internal static bool RecruitmentDue(int now) => now % (GenDate.TicksPerHour * 2) == 0;
 
         private sealed class HireOffer
         {
@@ -337,22 +348,47 @@ namespace PrivateProperty
             foreach (var area in businesses.OrderBy(a => a.Owner.thingIDNumber).ThenBy(a => a.map.uniqueID).ThenBy(a => a.id))
                 EmploymentPolicy.Review(area, businesses, backed);
 
+        }
+
+        // Two-hour recruitment, daily wage reviews and layoff policy remain separate.
+        // Offers use one live plan per area and one common owner payroll reserve.
+        internal static void RunRecruitment()
+        {
+            var labor = GameComponent_Labor.Instance;
+            if (labor == null) return;
+            var businesses = EmploymentPolicy.Businesses();
+            var plans = businesses.ToDictionary(a => a, RecruitmentPlan.Build);
+            bool backed = BankUtility.Backed(ThingDefOf.Silver);
+            var activeOwners = new HashSet<Pawn>(plans.Where(kv => kv.Value.Count > 0).Select(kv => kv.Key.Owner));
             var offers = new List<HireOffer>();
             var affordableVacancies = new HashSet<PropertyArea>();
             foreach (var area in businesses)
             {
-                if (!Vacancy(area))
+                if (!Vacancy(area, plans[area]))
                 {
-                    area.recruitmentPressure = Mathf.Max(0f, area.recruitmentPressure - .15f);
+                    area.recruitmentPressure = Mathf.Max(0f, area.recruitmentPressure - .0125f);
                     continue;
                 }
-                int wage = labor.OfferFor(area);
+                int baseOffer = labor.OfferFor(area);
                 long payroll = EmploymentPolicy.DailyPayroll(businesses, area.Owner);
                 // Current workers are part of the same owner-wide reserve; new offers cannot double-spend it.
                 var candidates = area.map.mapPawns.FreeColonistsSpawned.Where(p => IsCandidate(p, area, true))
-                    .Where(p => CanConsider(p, area)).ToList();
+                    .Where(p => CanConsider(p, area)).Where(p => !activeOwners.Contains(p) && plans[area].Useful(p)).ToList();
                 foreach (var pawn in candidates)
                 {
+                    // Whole-silver rounding often makes 2.1 silver reservation
+                    // impossible at an integer 2 quote. Permit a modest, affordable
+                    // local counteroffer, not a colony-wide forced wage increase.
+                    int wage = Math.Max(baseOffer, Mathf.CeilToInt(Reservation(pawn, area)));
+                    int premium = Math.Max(1, Mathf.CeilToInt(baseOffer * .25f *
+                        Mathf.Clamp(EconomicBehavior.Factor(area.Owner, EconomicFactor.Generosity), .5f, 2f)));
+                    if (wage > Math.Min(EmploymentPolicy.MaxOffer, baseOffer + premium))
+                    {
+                        if (EmploymentPolicy.CanAfford(area.Owner, payroll + (long)baseOffer *
+                            EmploymentPolicy.ForecastHours(pawn, EmployerAreaOf(pawn)?.ContractOf(pawn)), backed))
+                            affordableVacancies.Add(area);
+                        continue;
+                    }
                     if (!EmploymentPolicy.CanAfford(area.Owner, payroll + (long)wage * EmploymentPolicy.ForecastHours(pawn, EmployerAreaOf(pawn)?.ContractOf(pawn)), backed)) continue;
                     affordableVacancies.Add(area);
                     if (wage < Reservation(pawn, area) || !CanSwitch(pawn, area, wage)) continue;
@@ -374,7 +410,7 @@ namespace PrivateProperty
                 .ThenBy(o => o.area.map.uniqueID).ThenBy(o => o.area.id))
             {
                 if (hiredAreas.Contains(o.area) || moved.Contains(o.pawn) ||
-                    !Vacancy(o.area) || !IsCandidate(o.pawn, o.area, true) ||
+                    !Vacancy(o.area, plans[o.area]) || !plans[o.area].Useful(o.pawn) || !IsCandidate(o.pawn, o.area, true) ||
                     o.wage < Reservation(o.pawn, o.area) || !CanSwitch(o.pawn, o.area, o.wage)) continue;
                 long payroll = EmploymentPolicy.DailyPayroll(businesses, o.area.Owner);
                 if (!EmploymentPolicy.CanAfford(o.area.Owner, payroll + (long)o.wage * EmploymentPolicy.ForecastHours(o.pawn, EmployerAreaOf(o.pawn)?.ContractOf(o.pawn)), backed)) continue;
@@ -397,23 +433,41 @@ namespace PrivateProperty
                 Messages.Message("PP_EmployeeHired".Translate(o.area.Owner.LabelShort, o.pawn.LabelShort, o.wage),
                     new LookTargets(o.pawn), MessageTypeDefOf.PositiveEvent, false);
             }
-            foreach (var area in businesses.Where(a => a.autoHire && (Vacancy(a) || hiredAreas.Contains(a))))
+            foreach (var area in businesses.Where(a => a.autoHire && (Vacancy(a, plans[a]) || hiredAreas.Contains(a))))
             {
                 if (hiredAreas.Contains(area))
-                    area.recruitmentPressure = Mathf.Max(0f, area.recruitmentPressure - .2f);
+                    area.recruitmentPressure = Mathf.Max(0f, area.recruitmentPressure - .2f / 12f);
                 else if (affordableVacancies.Contains(area))
                 {
                     // If the shared owner budget was spent on another vacancy, don't mistake poverty for labour scarcity.
                     long payroll = EmploymentPolicy.DailyPayroll(businesses, area.Owner);
                     if (EmploymentPolicy.CanAfford(area.Owner, payroll + (long)labor.OfferFor(area) * 8, backed))
                     {
-                        area.recruitmentPressure = Mathf.Min(1f, area.recruitmentPressure + .2f);
+                        area.recruitmentPressure = Mathf.Min(1f, area.recruitmentPressure + .2f / 12f);
                         labor.NoteFailedHire();
                     }
-                    else area.recruitmentPressure = Mathf.Max(0f, area.recruitmentPressure - .1f);
+                    else area.recruitmentPressure = Mathf.Max(0f, area.recruitmentPressure - .1f / 12f);
                 }
-                else area.recruitmentPressure = Mathf.Max(0f, area.recruitmentPressure - .1f);
+                else area.recruitmentPressure = Mathf.Max(0f, area.recruitmentPressure - .1f / 12f);
             }
+        }
+
+        internal static string RecruitmentStatus(PropertyArea area)
+        {
+            var plan = RecruitmentPlan.Build(area);
+            int covered = plan.Covered();
+            int fit = area.map.mapPawns.FreeColonistsSpawned.Count(p => IsCandidate(p, area, true) &&
+                CanConsider(p, area) && plan.Useful(p));
+            int offer = GameComponent_Labor.Instance?.OfferFor(area) ?? 0;
+            long payroll = EmploymentPolicy.DailyPayroll(EmploymentPolicy.Businesses(), area.Owner);
+            string reason = !area.autoHire ? "PP_HireDisabled" :
+                area.Employees.Count >= area.maxEmployees ? "PP_HireLimit" :
+                plan.Count <= covered ? "PP_HireCovered" : fit == 0 ? "PP_HireNoCandidate" :
+                !EmploymentPolicy.CanAfford(area.Owner, payroll + (long)offer * 8, BankUtility.Backed(ThingDefOf.Silver)) ?
+                "PP_HireBudget" : "PP_HireSearching";
+            return "PP_HireDiagnostics".Translate(area.label, area.Owner.LabelShort, area.Employees.Count,
+                area.maxEmployees, plan.Count, covered, plan.cooks, plan.raw, plan.deliveries, plan.hauling,
+                fit, offer, reason.Translate()).ToString();
         }
 
         private static bool CanConsider(Pawn p, PropertyArea target)

@@ -29,7 +29,8 @@ namespace PrivateProperty
         {
             if (area == null || pawn == null) return true;
             Pawn owner = area.Owner;
-            if (area.type == PrivateZoneType.Public || !AssetOwnership.ValidOwner(owner)) return true;      // без власника: вільно (тимчасове правило)
+            if (area.type == PrivateZoneType.Public) return PublicAdmission.CanAccess(area, pawn);
+            if (!AssetOwnership.ValidOwner(owner)) return true;      // без власника: вільно (тимчасове правило)
             if (!IsRestrictedPawn(pawn)) return true;
             if (pawn == owner || RetailCheck.AllowsArea(pawn, area)) return true;
             if (area.IsResident(pawn) || area.IsEmployee(pawn)) return true;             // резидент: постійний доступ

@@ -41,7 +41,8 @@ namespace PrivateProperty
             // Current enterprises with no transactions are shown as zero, not silently hidden.
             foreach (var area in MapComponent_Properties.Of(map)?.properties ?? new List<PropertyArea>())
             {
-                if (area.type != PrivateZoneType.Shop && area.type != PrivateZoneType.Workshop && area.type != PrivateZoneType.Service) continue;
+                if (area.type != PrivateZoneType.Shop && area.type != PrivateZoneType.Workshop && area.type != PrivateZoneType.Service &&
+                    area.type != PrivateZoneType.Public) continue;
                 int ownerId = area.Owner?.thingIDNumber ?? -1;
                 var key = (area.id, ownerId);
                 if (!totals.TryGetValue(key, out var aggregate))
@@ -72,7 +73,7 @@ namespace PrivateProperty
             Widgets.Label(new Rect(0, 68, r.width, 26), "PP_FinanceBank".Translate(bank.ColonySilver,
                 TransactionBudget.Available(null), bank.TotalClaims(ThingDefOf.Silver) - bank.ColonySilver, BankUtility.PhysicalCount(ThingDefOf.Silver)));
             Widgets.Label(new Rect(0, 96, r.width, 26), "PP_FinanceTrade".Translate(
-                history.Sum(d => d.retail), history.Sum(d => d.wholesale), history.Sum(d => d.imports), history.Sum(d => d.exports)));
+                history.Sum(d => d.retail), history.Sum(d => d.wholesale), history.Sum(d => d.imports), history.Sum(d => d.exports), history.Sum(d => d.admission)));
             Widgets.Label(new Rect(0, 124, r.width, 26), "PP_FinanceWages".Translate(
                 history.Sum(d => d.privateWages), history.Sum(d => d.publicWages), history.Sum(d => (long)d.unpaidPublicHours)));
             if (payroll != null)
@@ -108,7 +109,7 @@ namespace PrivateProperty
                 if (i % 2 == 0) Widgets.DrawAltRect(new Rect(0, y, width, rowH));
                 Rect label = new Rect(3, y + 3, nameW - 8, 30);
                 Widgets.Label(label, (a.name ?? "").Truncate(label.width));
-                TooltipHandler.TipRegion(label, "PP_FinanceDetails".Translate(a.retail, a.wholesale, a.export, a.procurement, a.imports));
+                TooltipHandler.TipRegion(label, "PP_FinanceDetails".Translate(a.retail, a.wholesale, a.export, a.procurement, a.imports, a.admission));
                 Widgets.Label(new Rect(nameW, y + 3, ownerW - 4, 30), (a.owner ?? "").Truncate(ownerW - 4));
                 long[] figures = { a.Income, a.procurement + a.imports, a.wages, a.Net };
                 for (int j = 0; j < figures.Length; j++)

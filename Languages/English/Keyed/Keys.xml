@@ -5,7 +5,7 @@
   <PP_NoOwner>No owner</PP_NoOwner>
   <PP_Type>Type</PP_Type>
   <PP_Type_Residence>Residence</PP_Type_Residence>
-  <PP_Type_Public>Public (parties, entry fee)</PP_Type_Public>
+  <PP_Type_Public>Public (admission)</PP_Type_Public>
   <PP_Type_Shop>Shop</PP_Type_Shop>
   <PP_Type_Workshop>Workshop</PP_Type_Workshop>
   <PP_Type_Service>Services</PP_Type_Service>
@@ -262,7 +262,7 @@
   <PP_FinancePeriod>{0} days</PP_FinancePeriod>
   <PP_FinancePeriodActive>Observed period: {0} days (including today)</PP_FinancePeriodActive>
   <PP_FinanceBank>Global bank: treasury {0} / free {1} · private claims {2} · physical silver {3}</PP_FinanceBank>
-  <PP_FinanceTrade>Local turnover: retail {0} · wholesale {1} · external imports {2} · exports {3}</PP_FinanceTrade>
+  <PP_FinanceTrade>Local turnover: retail {0} · wholesale {1} · external imports {2} · exports {3} · admission {4}</PP_FinanceTrade>
   <PP_FinanceWages>Wages paid: private {0} · public {1} · unpaid public hours {2}</PP_FinanceWages>
   <PP_PublicPayroll>Enable public work wages (all colonies)</PP_PublicPayroll>
   <PP_PublicWageRate>Per hour: {0}</PP_PublicWageRate>
@@ -273,7 +273,7 @@
   <PP_FinancePurchases>Purchases</PP_FinancePurchases>
   <PP_FinanceWageCost>Wages</PP_FinanceWageCost>
   <PP_FinanceNet>Net flow</PP_FinanceNet>
-  <PP_FinanceDetails>Retail {0}, wholesale {1}, exports {2}; local purchases {3}, imports {4}.</PP_FinanceDetails>
+  <PP_FinanceDetails>Retail {0}, wholesale {1}, exports {2}; local purchases {3}, imports {4}; admission {5}.</PP_FinanceDetails>
   <PP_FinanceEmpty>No businesses or recorded activity on this map.</PP_FinanceEmpty>
   <PP_DiagnosticsTitle>Diagnostics</PP_DiagnosticsTitle>
   <PP_DiagnosticsScope>Map {0}; game tick {1}</PP_DiagnosticsScope>
@@ -417,4 +417,17 @@
   <PP_StockExportSettingsReject>Definition and stack pass the filter, but vanilla storage settings reject this item</PP_StockExportSettingsReject>
   <PP_RawRetryTrace>  Raw jobs: {0} immediate failures/denied starts; last {1}, target {2}, reason {3} @ {4}; target cooldown {5} ticks</PP_RawRetryTrace>
   <PP_RawAccessDenied>Resource extraction permission denied</PP_RawAccessDenied>
+  <PP_AdmissionEnabled>Charge admission (per visit)</PP_AdmissionEnabled>
+  <PP_AdmissionAuto>Automatic private entry fee: {0} silver</PP_AdmissionAuto>
+  <PP_AdmissionManual>Colony entry fee: {0} silver</PP_AdmissionManual>
+  <PP_AdmissionHint>Use furniture and supplies during a visit. Leaving and re-entering is a new visit. Owner, staff and emergency access are free.</PP_AdmissionHint>
+  <PP_AdmissionDiagnostics>{0}: admission {1}; approved visits {2}, rejected {3}; ordinary beds {4}, unclaimed {5}</PP_AdmissionDiagnostics>
+  <PP_HireTitle>Labor and public venues</PP_HireTitle>
+  <PP_HireDiagnostics>{0} / {1}: staff {2}/{3}; work slots {4}, covered {5}; benches {6}, raw {7}, delivery {8}, other {9}; fitting candidates {10}; quote {11} — {12}</PP_HireDiagnostics>
+  <PP_HireDisabled>automatic recruitment disabled</PP_HireDisabled>
+  <PP_HireLimit>staff limit reached</PP_HireLimit>
+  <PP_HireCovered>current workforce covers measured work</PP_HireCovered>
+  <PP_HireNoCandidate>no suitable candidate</PP_HireNoCandidate>
+  <PP_HireBudget>not enough uncommitted payroll budget</PP_HireBudget>
+  <PP_HireSearching>recruitment possible; comparing wages and available applicants</PP_HireSearching>
 </LanguageData>

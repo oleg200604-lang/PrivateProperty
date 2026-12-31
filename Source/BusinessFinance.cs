@@ -11,14 +11,14 @@ namespace PrivateProperty
     {
         public int areaId, ownerId;
         public string name, owner;
-        public long retail, wholesale, export, procurement, imports, wages;
-        public long Income => retail + wholesale + export;
+        public long retail, wholesale, export, procurement, imports, wages, admission;
+        public long Income => retail + wholesale + export + admission;
         public long Expenses => procurement + imports + wages;
         public long Net => Income - Expenses;
         public void Add(BusinessCashRow other)
         {
             retail += other.retail; wholesale += other.wholesale; export += other.export;
-            procurement += other.procurement; imports += other.imports; wages += other.wages;
+            procurement += other.procurement; imports += other.imports; wages += other.wages; admission += other.admission;
         }
         public void ExposeData()
         {
@@ -27,6 +27,7 @@ namespace PrivateProperty
             Scribe_Values.Look(ref name, "name");
             Scribe_Values.Look(ref owner, "owner");
             Scribe_Values.Look(ref retail, "retail");
+            Scribe_Values.Look(ref admission, "admissionV50", 0L);
             Scribe_Values.Look(ref wholesale, "wholesale");
             Scribe_Values.Look(ref export, "export");
             Scribe_Values.Look(ref procurement, "procurement");
@@ -37,7 +38,7 @@ namespace PrivateProperty
 
     public sealed class CashFlowDay : IExposable
     {
-        public long retail, wholesale, exports, imports, privateWages, publicWages;
+        public long retail, wholesale, exports, imports, privateWages, publicWages, admission;
         public int unpaidPublicHours;
         public List<BusinessCashRow> businesses = new List<BusinessCashRow>();
         public BusinessCashRow Row(PropertyArea area)
@@ -57,6 +58,7 @@ namespace PrivateProperty
         public void ExposeData()
         {
             Scribe_Values.Look(ref retail, "retail");
+            Scribe_Values.Look(ref admission, "admissionV50", 0L);
             Scribe_Values.Look(ref wholesale, "wholesale");
             Scribe_Values.Look(ref exports, "exports");
             Scribe_Values.Look(ref imports, "imports");
@@ -97,6 +99,16 @@ namespace PrivateProperty
             if (scope.StartsWith("W:") && int.TryParse(scope.Substring(2), out int id))
                 return MapComponent_Properties.Of(map)?.properties.Find(a => a.id == id);
             return null;
+        }
+        internal void ObserveAdmissionCash(PropertyArea area, int amount)
+        {
+            if (area == null || amount <= 0) return;
+            ObserveCash(area.map, day =>
+            {
+                day.admission += amount;
+                var row = day.Row(area);
+                if (row != null) row.admission += amount;
+            });
         }
         internal void ObserveRetailCash(Map map, string store, int amount)
         {

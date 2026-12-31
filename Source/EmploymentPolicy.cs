@@ -22,7 +22,8 @@ namespace PrivateProperty
 
         internal static bool IsBusiness(PropertyArea area) =>
             area?.map != null && area.Owner != null && AssetOwnership.ValidOwner(area.Owner) &&
-            (area.type == PrivateZoneType.Shop || area.type == PrivateZoneType.Workshop || area.type == PrivateZoneType.Service);
+            (area.type == PrivateZoneType.Shop || area.type == PrivateZoneType.Workshop || area.type == PrivateZoneType.Service ||
+                (area.type == PrivateZoneType.Public && area.chargeAdmission));
 
         internal static List<PropertyArea> Businesses()
         {

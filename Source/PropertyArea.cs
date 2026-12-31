@@ -45,6 +45,15 @@ namespace PrivateProperty
         public Color color = DefaultColor;
         public List<IntVec3> cells = new List<IntVec3>();
 
+        // Public venues: private owners quote automatically; a colony venue
+        // remains free until its manual entry price is set.
+        public bool chargeAdmission = true;
+        public int colonyAdmissionFee;
+        public List<AdmissionVisit> admissionVisits = new List<AdmissionVisit>();
+        internal int admissionPriceTick = -1, cachedAdmissionPrice;
+        internal readonly Dictionary<int, (int tick, int fee, bool allowed)> admissionQuotes =
+            new Dictionary<int, (int, int, bool)>();
+
         public bool autoProduction = true;
         public bool autoRawSupply; // explicit opt-in: may designate natural resource extraction
         public float recruitmentPressure;
@@ -115,6 +124,9 @@ namespace PrivateProperty
             EmploymentUtility.EndAll(this);
             recruitmentPressure = 0f;
             payrollStressDays = 0;
+            admissionVisits.Clear();
+            admissionQuotes.Clear();
+            admissionPriceTick = -1;
             passes.Clear();
             owner = pawn;
             busyEma = 0.5f;
@@ -133,6 +145,9 @@ namespace PrivateProperty
             EmploymentUtility.EndAll(this);
             recruitmentPressure = 0f;
             payrollStressDays = 0;
+            admissionVisits.Clear();
+            admissionQuotes.Clear();
+            admissionPriceTick = -1;
             passes.Clear();
             type = value;
             map?.reachability.ClearCache();
@@ -263,6 +278,9 @@ namespace PrivateProperty
             Scribe_Values.Look(ref autoHire, "autoHire", true);
             Scribe_Values.Look(ref recruitmentPressure, "recruitmentPressureV35", 0f);
             Scribe_Values.Look(ref payrollStressDays, "payrollStressDaysV35", 0);
+            Scribe_Values.Look(ref chargeAdmission, "chargeAdmissionV50", true);
+            Scribe_Values.Look(ref colonyAdmissionFee, "colonyAdmissionFeeV50", 0);
+            Scribe_Collections.Look(ref admissionVisits, "admissionVisitsV50", LookMode.Deep);
             Scribe_Values.Look(ref autoProduction, "autoProduction", true);
             Scribe_Values.Look(ref autoRawSupply, "autoRawSupply", false);
             Scribe_Values.Look(ref maxEmployees, "maxEmployees", 2);
@@ -271,6 +289,9 @@ namespace PrivateProperty
             Scribe_Collections.Look(ref employees, "employees", LookMode.Deep);
             if (Scribe.mode == LoadSaveMode.PostLoadInit)
             {
+                if (admissionVisits == null) admissionVisits = new List<AdmissionVisit>();
+                admissionVisits.RemoveAll(v => v == null || v.pawn == null);
+                colonyAdmissionFee = Mathf.Clamp(colonyAdmissionFee, 0, 1000);
                 if (cells == null) cells = new List<IntVec3>();
                 if (passes == null) passes = new List<GuestPass>();
                 if (residents == null) residents = new List<Pawn>();

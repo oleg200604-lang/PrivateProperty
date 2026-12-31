@@ -25,7 +25,8 @@ foreach (var h in m.TypeDefinitions)
     if (name != "GenRecipe" && name != "Toils_Recipe" && name != "ThingMaker" &&
         name != "WorkGiver_GrowerHarvest" && name != "WorkGiver_GrowerSow" && name != "WorkGiver_Scanner" &&
         name != "WorkGiver_PlantsCut" && name != "WorkGiver_Miner" && name != "JobDriver" && name != "Pawn_JobTracker" &&
-        name != "ThinkResult" && name != "ZoneManager") continue;
+        name != "ThinkResult" && name != "ZoneManager" && name != "Thing" && name != "Pawn_PathFollower" &&
+        name != "Bill" && name != "Bill_Production") continue;
     foreach (var mh in t.GetMethods())
     {
         var method = m.GetMethodDefinition(mh);
@@ -33,7 +34,8 @@ foreach (var h in m.TypeDefinitions)
         if (n != "MakeRecipeProducts" && n != "PostProcessProduct" &&
             n != "FinishRecipeAndStartStoringProduct" && n != "MakeThing" &&
             n != "HasJobOnCell" && n != "JobOnCell" && n != "HasJobOnThing" && n != "JobOnThing" &&
-            n != "EndJobWith" && n != "EndCurrentJob" && n != "get_Job" && n != "ZoneAt") continue;
+            n != "EndJobWith" && n != "EndCurrentJob" && n != "get_Job" && n != "ZoneAt" &&
+            n != "set_Position" && n != "TryEnterNextPathCell" && n != "StopDead" && n != "PawnAllowedToStartAnew" && n != "ShouldDoNow") continue;
         Console.WriteLine(name + "." + n + "(" + string.Join(", ", method.GetParameters()
             .Select(ph => m.GetParameter(ph)).Where(p => p.SequenceNumber != 0)
             .OrderBy(p => p.SequenceNumber).Select(p => m.GetString(p.Name))) + ")");
