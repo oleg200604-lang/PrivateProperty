@@ -76,7 +76,8 @@ namespace PrivateProperty
             if (!(__args[0] is IntVec3 c) || !(__args[1] is Map map)) return;
             Pawn carrier = System.Linq.Enumerable.FirstOrDefault(System.Linq.Enumerable.OfType<Pawn>(__args));
             Thing item = System.Linq.Enumerable.FirstOrDefault(System.Linq.Enumerable.OfType<Thing>(__args), t => !(t is Pawn));
-            if (StorageRoles.RoleOf(c.GetSlotGroup(map)?.parent) == StorageRole.Bank || !RawSupply.AllowsExportRouting(item, c, map) || !ProductionRouting.AllowsStore(item, c, map) || !ProductionRecovery.AllowsExportRouting(item, c, map)) { __result = false; return; }
+            if (!PublicAdmission.AllowsHauling(item, c, map, carrier) ||
+                StorageRoles.RoleOf(c.GetSlotGroup(map)?.parent) == StorageRole.Bank || !RawSupply.AllowsExportRouting(item, c, map) || !ProductionRouting.AllowsStore(item, c, map) || !ProductionRecovery.AllowsExportRouting(item, c, map)) { __result = false; return; }
             ShopStore retail = StorageRoles.ShopAt(c, map);
             if (retail != null && retail.IsOpen && item != null && AssetOwnership.OwnerOf(item) != retail.Owner)
             { __result = false; return; }

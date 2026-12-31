@@ -82,6 +82,9 @@ namespace PrivateProperty
             Map map = organizer?.MapHeld ?? Find.CurrentMap;
             PropertyArea area = PrivateZoneUtility.GetAt(spot.Value, map);
             if (area == null || area.Owner == null) return;
+            // Paid venues do not issue blanket free party passes to paying guests.
+            // Explicit invitations from a player/owner remain valid.
+            if (PublicAdmission.Venue(area) && PublicAdmission.Fee(area) > 0) return;
 
             foreach (Pawn c in map.mapPawns.FreeColonists)
                 if (c != area.Owner && !area.IsResident(c)) area.Invite(c, PartyPassTicks);

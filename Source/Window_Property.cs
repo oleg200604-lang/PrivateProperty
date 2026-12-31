@@ -55,7 +55,8 @@ namespace PrivateProperty
             if (p.map == null || p.map != Find.CurrentMap ||
                 MapComponent_Properties.Of(p.map)?.properties.Contains(p) != true) { Close(); return; }
             float w = inRect.width - 18f;
-            float contentHeight = 930f + 48f * Math.Max(1, p.Employees.Count);
+            float contentHeight = 980f + 48f * Math.Max(1, p.Employees.Count) +
+                (p.type == PrivateZoneType.Public ? 105f : 0f);
             Widgets.BeginScrollView(inRect, ref scroll, new Rect(0f, 0f, w, contentHeight));
             float y = 0f;
 
@@ -76,6 +77,26 @@ namespace PrivateProperty
             Widgets.Label(new Rect(0f, y, 90f, 28f), "PP_Type".Translate());
             if (Widgets.ButtonText(new Rect(95f, y, w - 95f, 28f), ("PP_Type_" + p.type).Translate().ToString())) OpenTypeMenu();
             y += 40f;
+
+            if (p.type == PrivateZoneType.Public)
+            {
+                Widgets.CheckboxLabeled(new Rect(0f, y, w, 24f), "PP_AdmissionEnabled".Translate(), ref p.chargeAdmission);
+                y += 28f;
+                if (p.Owner != null)
+                {
+                    Widgets.Label(new Rect(0f, y, w, 26f), "PP_AdmissionAuto".Translate(PublicAdmission.Fee(p)));
+                    y += 28f;
+                }
+                else
+                {
+                    Widgets.Label(new Rect(0f, y, w - 105f, 26f), "PP_AdmissionManual".Translate(p.colonyAdmissionFee));
+                    if (Widgets.ButtonText(new Rect(w - 100f, y, 45f, 24f), "-")) p.colonyAdmissionFee = Math.Max(0, p.colonyAdmissionFee - 1);
+                    if (Widgets.ButtonText(new Rect(w - 50f, y, 45f, 24f), "+")) p.colonyAdmissionFee = Math.Min(1000, p.colonyAdmissionFee + 1);
+                    y += 28f;
+                }
+                Widgets.Label(new Rect(0f, y, w, 38f), "PP_AdmissionHint".Translate());
+                y += 42f;
+            }
 
             // --- колір ---
             for (int i = 0; i < Presets.Length; i++)

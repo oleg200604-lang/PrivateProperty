@@ -275,6 +275,7 @@ namespace PrivateProperty
                 PropertyArea a = PrivateZoneUtility.GetAt(t.Position, t.Map);
                 if (a?.Owner == owner)
                 {
+                    if (a.type == PrivateZoneType.Public) return PublicAdmission.CanAccess(a, pawn);
                     if (a.IsResident(pawn) || a.IsEmployee(pawn)) return true;
                     // Guests may use furnishings, but may not take merchandise or resources.
                     if (t.def.category == ThingCategory.Building && a.HasValidPass(pawn)) return true;

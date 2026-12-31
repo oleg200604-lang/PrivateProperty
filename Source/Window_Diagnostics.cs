@@ -81,6 +81,18 @@ namespace PrivateProperty
                 lines.AddRange(inputScan.lines);
                 lines.Add("");
             }
+            if (map != null)
+            {
+                lines.Add("PP_HireTitle".Translate());
+                foreach (var area in EmploymentPolicy.Businesses().Where(a => a.map == map))
+                {
+                    try { lines.Add(EmploymentUtility.RecruitmentStatus(area)); }
+                    catch (Exception e) { lines.Add(area.label + ": " + e.GetBaseException().Message); }
+                }
+                foreach (var area in (MapComponent_Properties.Of(map)?.properties ?? new List<PropertyArea>()).Where(PublicAdmission.Venue))
+                    lines.Add(PublicAdmission.Describe(area));
+                lines.Add("");
+            }
             lines.Add("PP_DiagnosticsHooks".Translate());
             Type[] expected = {
                 typeof(Patch_IsForbidden_Thing), typeof(Patch_InAllowedArea), typeof(Patch_IsGoodStoreCell),
@@ -90,7 +102,8 @@ namespace PrivateProperty
                 typeof(Patch_GetFood_PreferShop), typeof(Patch_OptimizeApparel_Shopping), typeof(Patch_JobGiver_Work_PreferEmployer),
                 typeof(Patch_Demand_Ingested), typeof(Patch_Demand_RecipeConsumption), typeof(Patch_Demand_Construction),
                 typeof(ProductionIngredients), typeof(Patch_ProductionBillJob), typeof(Patch_RawDriver), typeof(Patch_RawProduct), typeof(RawSow), typeof(Patch_RawHasCell), typeof(Patch_RawJobCell),
-                typeof(Patch_RawHasThing), typeof(Patch_RawJobThing), typeof(Patch_RawImmediateFailure)
+                typeof(Patch_RawHasThing), typeof(Patch_RawJobThing), typeof(Patch_RawImmediateFailure),
+                typeof(Patch_PublicAdmissionPosition), typeof(Patch_PublicAdmissionStep)
             };
             try
             {

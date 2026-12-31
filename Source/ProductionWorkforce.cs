@@ -66,7 +66,6 @@ namespace PrivateProperty
                 detail = "PP_WorkforceNoWorker".Translate().ToString();
                 return false;
             }
-            var types = WorkTypes(bench, recipe).ToList();
             var workers = Workers(area).Where(p => IsWorker(p, area)).Distinct().ToList();
             if (workers.Count == 0)
             {
@@ -76,35 +75,46 @@ namespace PrivateProperty
             var reasons = new List<string>();
             foreach (Pawn pawn in workers)
             {
-                var deficits = new List<string>();
-                if (recipe.skillRequirements != null)
-                    foreach (var requirement in recipe.skillRequirements)
-                    {
-                        if (requirement?.skill == null) continue;
-                        var skill = pawn.skills?.GetSkill(requirement.skill);
-                        if (!RecipeLaborRules.MeetsMinimum(skill?.Level ?? -1, requirement.minLevel, skill == null || skill.TotallyDisabled))
-                            deficits.Add(requirement.skill.LabelCap + " " + (skill?.Level ?? 0) + "/" + requirement.minLevel);
-                    }
-                if (recipe.workSkill != null)
-                {
-                    var skill = pawn.skills?.GetSkill(recipe.workSkill);
-                    if (skill == null || skill.TotallyDisabled)
-                        deficits.Add(recipe.workSkill.LabelCap.ToString());
-                }
-                if (deficits.Count > 0)
-                {
-                    reasons.Add("PP_WorkforceSkills".Translate(pawn.LabelShort, string.Join(", ", deficits)).ToString());
-                    continue;
-                }
-                if (types.Count > 0 && !types.Any(w => !pawn.WorkTypeIsDisabled(w) && pawn.workSettings.WorkIsActive(w)))
-                {
-                    reasons.Add("PP_WorkforceWorkType".Translate(pawn.LabelShort, string.Join(", ", types.Select(w => w.LabelCap.ToString()))).ToString());
-                    continue;
-                }
-                return true;
+                if (PawnCanMake(area, bench, recipe, pawn, out string why)) return true;
+                reasons.Add(why);
             }
             detail = string.Join("; ", reasons);
             return false;
+        }
+
+        // Candidate qualification is the same check as an existing authorized worker.
+        // The applicant is not granted access until the actual contract is signed.
+        internal static bool PawnCanMake(PropertyArea area, Building_WorkTable bench, RecipeDef recipe, Pawn pawn, out string detail)
+        {
+            detail = "PP_WorkforceNoWorker".Translate().ToString();
+            if (area == null || bench == null || recipe == null || !IsWorker(pawn, area)) return false;
+            var deficits = new List<string>();
+            if (recipe.skillRequirements != null)
+                foreach (var requirement in recipe.skillRequirements)
+                {
+                    if (requirement?.skill == null) continue;
+                    var skill = pawn.skills?.GetSkill(requirement.skill);
+                    if (!RecipeLaborRules.MeetsMinimum(skill?.Level ?? -1, requirement.minLevel, skill == null || skill.TotallyDisabled))
+                        deficits.Add(requirement.skill.LabelCap + " " + (skill?.Level ?? 0) + "/" + requirement.minLevel);
+                }
+            if (recipe.workSkill != null)
+            {
+                var skill = pawn.skills?.GetSkill(recipe.workSkill);
+                if (skill == null || skill.TotallyDisabled) deficits.Add(recipe.workSkill.LabelCap.ToString());
+            }
+            if (deficits.Count > 0)
+            {
+                detail = "PP_WorkforceSkills".Translate(pawn.LabelShort, string.Join(", ", deficits)).ToString();
+                return false;
+            }
+            var types = WorkTypes(bench, recipe).ToList();
+            if (types.Count > 0 && !types.Any(w => !pawn.WorkTypeIsDisabled(w) && pawn.workSettings.WorkIsActive(w)))
+            {
+                detail = "PP_WorkforceWorkType".Translate(pawn.LabelShort, string.Join(", ", types.Select(w => w.LabelCap.ToString()))).ToString();
+                return false;
+            }
+            detail = null;
+            return true;
         }
 
         // Used to inspect only the exact automatically installed bills, never arbitrary player bills.

@@ -294,6 +294,36 @@ namespace PrivateProperty
                 new List<ISlotGroupParent>();
             return normal.Count == 0 || normal.Contains(destination.GetSlotGroup(map)?.parent);
         }
+        internal static IEnumerable<(string workType, int tasks)> RecruitmentWork(PropertyArea area)
+        {
+            if (!Enabled(area)) yield break;
+            var orders = GameComponent_Orders.Instance?.Orders.Where(o => o.rawProduction &&
+                o.status == OrderStatus.Accepted && o.Supplier() == area && o.ready < o.Remaining).ToList();
+            if (orders == null || orders.Count == 0) yield break;
+            var crops = new HashSet<IntVec3>();
+            var cutting = new HashSet<IntVec3>();
+            var mining = new HashSet<IntVec3>();
+            foreach (var o in orders)
+            {
+                foreach (var c in o.rawGrowCells)
+                    if (c.InBounds(area.map) && !c.Fogged(area.map) && PrivateZoneUtility.GetAt(c, area.map) == area &&
+                        !area.map.thingGrid.ThingsListAt(c).OfType<Plant>().Any()) crops.Add(c);
+                foreach (var mark in o.rawMarks)
+                {
+                    var t = mark.target;
+                    if (t == null || !t.Spawned || t.Map != area.map || PrivateZoneUtility.GetAt(t.Position, area.map) != area) continue;
+                    if (t is Mineable) mining.Add(t.Position);
+                    else if (t is Plant && mark.def == DesignationDefOf.CutPlant) cutting.Add(t.Position);
+                    else if (t is Plant p && Ripe(p)) crops.Add(t.Position);
+                }
+                foreach (var g in Growing(area).Where(g => g.Value.plant.harvestedThingDef == o.def))
+                    if (area.map.thingGrid.ThingsListAt(g.Key).OfType<Plant>().Any(p => p.def == g.Value && Ripe(p))) crops.Add(g.Key);
+            }
+            if (crops.Count > 0) yield return ("Growing", crops.Count);
+            if (cutting.Count > 0) yield return ("PlantCutting", cutting.Count);
+            if (mining.Count > 0) yield return ("Mining", mining.Count);
+        }
+
         internal static float Backlog(PropertyArea area)
         {
             if (!Enabled(area)) return 0f;

@@ -31,6 +31,7 @@ namespace PrivateProperty
                     {
                         if (area.Owner != null && !AssetOwnership.ValidOwner(area.Owner)) { area.SetOwner(null); changed = true; }
                         if (area.PruneExpired()) changed = true;
+                        if (PublicAdmission.Venue(area)) PublicAdmission.Prune(area);
                         if (ResidentUtility.Tick(area)) changed = true;
                         if (hourly && FriendInviteUtility.Tick(area)) changed = true;
                         if (EmploymentUtility.Tick(area, hourly)) changed = true;
@@ -48,9 +49,15 @@ namespace PrivateProperty
 
             if (daily)
             {
-                EmploymentUtility.RunDaily();
-                GameComponent_Labor.Instance?.DailyUpdate();
+                try { EmploymentUtility.RunDaily(); }
+                catch (System.Exception e) { Log.Warning("[PrivateProperty] Daily labor review failed: " + e.GetBaseException().Message); }
             }
+            if (EmploymentUtility.RecruitmentDue(Find.TickManager.TicksGame))
+            {
+                try { EmploymentUtility.RunRecruitment(); }
+                catch (System.Exception e) { Log.Warning("[PrivateProperty] Recruitment scan failed: " + e.GetBaseException().Message); }
+            }
+            if (daily) GameComponent_Labor.Instance?.DailyUpdate();
         }
     }
 }

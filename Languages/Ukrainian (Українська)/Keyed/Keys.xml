@@ -5,7 +5,7 @@
   <PP_NoOwner>Без власника</PP_NoOwner>
   <PP_Type>Тип</PP_Type>
   <PP_Type_Residence>Житло</PP_Type_Residence>
-  <PP_Type_Public>Громадська (вечірки, вхід)</PP_Type_Public>
+  <PP_Type_Public>Громадська (вхід)</PP_Type_Public>
   <PP_Type_Shop>Магазин</PP_Type_Shop>
   <PP_Type_Workshop>Виробництво</PP_Type_Workshop>
   <PP_Type_Service>Послуги</PP_Type_Service>
@@ -262,7 +262,7 @@
   <PP_FinancePeriod>{0} днів</PP_FinancePeriod>
   <PP_FinancePeriodActive>Період: {0} днів (включно із сьогодні)</PP_FinancePeriodActive>
   <PP_FinanceBank>Банк (усі карти): скарбниця {0} / вільно {1} · приватні рахунки {2} · резерв {3}</PP_FinanceBank>
-  <PP_FinanceTrade>Оборот на карті: роздріб {0} · опт {1} · імпорт {2} · експорт {3}</PP_FinanceTrade>
+  <PP_FinanceTrade>Оборот на карті: роздріб {0} · опт {1} · імпорт {2} · експорт {3} · вхід {4}</PP_FinanceTrade>
   <PP_FinanceWages>Виплачено зарплати: приватні {0} · громадські {1} · неоплачені громадські години {2}</PP_FinanceWages>
   <PP_PublicPayroll>Оплата громадської праці (усі колонії)</PP_PublicPayroll>
   <PP_PublicWageRate>За годину: {0}</PP_PublicWageRate>
@@ -273,7 +273,7 @@
   <PP_FinancePurchases>Закупівлі</PP_FinancePurchases>
   <PP_FinanceWageCost>Зарплати</PP_FinanceWageCost>
   <PP_FinanceNet>Чистий потік</PP_FinanceNet>
-  <PP_FinanceDetails>Роздріб {0}, опт {1}, експорт {2}; місцеві закупівлі {3}, імпорт {4}.</PP_FinanceDetails>
+  <PP_FinanceDetails>Роздріб {0}, опт {1}, експорт {2}; місцеві закупівлі {3}, імпорт {4}; вхід {5}.</PP_FinanceDetails>
   <PP_FinanceEmpty>На цій карті немає підприємств чи записаної активності.</PP_FinanceEmpty>
   <PP_DiagnosticsTitle>Діагностика</PP_DiagnosticsTitle>
   <PP_DiagnosticsScope>Карта {0}; ігровий тік {1}</PP_DiagnosticsScope>
@@ -417,4 +417,17 @@
   <PP_StockExportSettingsReject>Тип і стопка проходять фільтр, але ванільні налаштування складу відхиляють предмет</PP_StockExportSettingsReject>
   <PP_RawRetryTrace>  Сировинні роботи: {0} миттєвих збоїв/відхилених запусків; останнє {1}, ціль {2}, причина {3} @ {4}; пауза цілі {5} тіків</PP_RawRetryTrace>
   <PP_RawAccessDenied>Немає права видобувати ресурс на території</PP_RawAccessDenied>
+  <PP_AdmissionEnabled>Плата за вхід (за відвідування)</PP_AdmissionEnabled>
+  <PP_AdmissionAuto>Автоматична плата приватника: {0} срібла</PP_AdmissionAuto>
+  <PP_AdmissionManual>Плата колонії за вхід: {0} срібла</PP_AdmissionManual>
+  <PP_AdmissionHint>Під час візиту доступні меблі та ресурси. Новий вхід — нова оплата. Власник, працівники й екстрений доступ безкоштовні.</PP_AdmissionHint>
+  <PP_AdmissionDiagnostics>{0}: вхід {1}; дозволено візитів {2}, відхилено {3}; звичайних ліжок {4}, незакріплених {5}</PP_AdmissionDiagnostics>
+  <PP_HireTitle>Працевлаштування та громадські заклади</PP_HireTitle>
+  <PP_HireDiagnostics>{0} / {1}: штат {2}/{3}; робочих місць {4}, покрито {5}; верстати {6}, сировина {7}, доставка {8}, інше {9}; придатних кандидатів {10}; ставка {11} — {12}</PP_HireDiagnostics>
+  <PP_HireDisabled>автоматичний найм вимкнено</PP_HireDisabled>
+  <PP_HireLimit>досягнуто межі штату</PP_HireLimit>
+  <PP_HireCovered>наявні працівники покривають виміряне навантаження</PP_HireCovered>
+  <PP_HireNoCandidate>немає придатного кандидата</PP_HireNoCandidate>
+  <PP_HireBudget>бракує вільних коштів для зарплати</PP_HireBudget>
+  <PP_HireSearching>можливий найм; порівняння ставок і кандидатів</PP_HireSearching>
 </LanguageData>

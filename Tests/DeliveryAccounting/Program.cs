@@ -163,4 +163,25 @@ Check(!issuance.TryIssue("A", 500), "same tick duplicate bounded even without fa
 Check(issuance.TryIssue("B", 500) && !issuance.TryIssue("C", 500), "distinct raw choices bounded");
 Check(issuance.TryIssue("A", 501), "issuance breaker resets immediately next tick");
 Console.WriteLine("17 executable raw job retry checks passed (no game engine).");
+// v50: a worker cannot cover two concurrent jobs; qualification can be reassigned.
+Check(HiringCapacity.Covered(new bool[,] {{true,true}})==1, "one owner cannot cook and haul concurrently");
+Check(HiringCapacity.Covered(new bool[,] {{true,true},{true,false}})==2, "specialist frees versatile worker");
+Check(HiringCapacity.Covered(new bool[,] {{true,false},{true,false}})==1, "two cooks cannot cover a hauling slot");
+Check(HiringCapacity.Covered(new bool[0,2])==0, "vacancy with no workers");
+Check(HiringCapacity.Covered(new bool[3,0])==0, "no invented work");
+Check(HiringCapacity.Vacancy(true,0,2,2,1), "real second task triggers hire");
+Check(!HiringCapacity.Vacancy(true,0,2,1,1), "covered task does not hire");
+Check(!HiringCapacity.Vacancy(false,0,2,2,1) && !HiringCapacity.Vacancy(true,2,2,3,1), "player limits respected");
+Check(HiringCapacity.RawSlots(0)==0 && HiringCapacity.RawSlots(1)==1 && HiringCapacity.RawSlots(9)==2 &&
+    HiringCapacity.RawSlots(100)==3, "bounded real crop work");
+Check(AdmissionRules.PrivatePrice(0,0,1)==1, "valid minimum admission");
+Check(AdmissionRules.PrivatePrice(1000,25,1)==3, "venue value and capacity");
+Check(AdmissionRules.PrivatePrice(10000000,1,2)==30, "bounded fee");
+Check(AdmissionRules.PrivatePrice(double.NaN,10,float.NaN)==1, "invalid stats safe");
+Check(AdmissionRules.MayUse(false,false,false,true), "prospective affordable guest can plan");
+Check(!AdmissionRules.MayUse(false,false,false,false), "unaffordable prospective guest rejected");
+Check(AdmissionRules.MayUse(true,true,true,false), "paid guest can use even after spending remaining balance");
+Check(!AdmissionRules.MayUse(true,true,false,true), "denied physical crossing does not grant use");
+Check(AdmissionRules.MayUse(true,false,false,false), "no retroactive fee for initial occupant");
+Console.WriteLine("18 executable hiring and admission checks passed (no game engine).");
 record Food(string Name, bool Affordable, bool Feasible);
