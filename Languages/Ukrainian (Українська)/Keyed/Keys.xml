@@ -439,4 +439,11 @@
   <PP_SowScannerChosen>завдання обрано</PP_SowScannerChosen>
   <PP_SowScannerNoJob>немає придатного завдання</PP_SowScannerNoJob>
   <PP_SowSearchTrace>  Пошук посіву / {0}: {1}; перевірено клітинок власності {2}; дозволено {3}; досяжні {4}; ванільний HasJob {5} @ {6}</PP_SowSearchTrace>
+  <PP_HireRoleDelivery>Доставка</PP_HireRoleDelivery>
+  <PP_HireTrace>Останній відбір @ {0}: {1}</PP_HireTrace>
+  <PP_HireTraceNotMatched>Контракт не укладено</PP_HireTraceNotMatched>
+  <PP_HireTraceSelected>Найнято: {0}</PP_HireTraceSelected>
+  <PP_HireTraceBudgetChanged>Спільний резерв зарплат змінився; розглядаються інші кандидати</PP_HireTraceBudgetChanged>
+  <PP_HireTraceCounts>Придатних кандидатів {0}; прийнятних для обох сторін доступних пропозицій {1}; 3 найкращі за оцінкою роботодавця:</PP_HireTraceCounts>
+  <PP_HireCandidateScore>{0} — {1}; навичка {2} {3}; швидкість ×{4}; пристрасть {5}; ставка {6}; оцінка керівника {7}; привабливість для працівника {8}</PP_HireCandidateScore>
 </LanguageData>

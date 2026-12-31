@@ -55,7 +55,7 @@ namespace PrivateProperty
             var bank = GameComponent_Bank.Instance;
             var market = GameComponent_Market.Instance;
             var sample = market?.StatusFor(map);
-            lines.Add("PrivateProperty v52");
+            lines.Add("PrivateProperty v53");
             lines.Add("PP_DiagnosticsScope".Translate(map?.uniqueID ?? -1, Find.TickManager.TicksGame));
             lines.Add("PP_DiagnosticsBank".Translate(BankUtility.AllVaults().Count,
                 BankUtility.PhysicalCount(ThingDefOf.Silver), bank?.TotalClaims(ThingDefOf.Silver) ?? 0L,
@@ -96,10 +96,17 @@ namespace PrivateProperty
                 }
                 lines.Add("");
                 lines.Add("PP_HireTitle".Translate());
+                var plans = new Dictionary<PropertyArea, RecruitmentPlan>();
                 foreach (var area in EmploymentPolicy.Businesses().Where(a => a.map == map))
                 {
-                    try { lines.Add(EmploymentUtility.RecruitmentStatus(area)); }
+                    try { plans[area] = RecruitmentPlan.Build(area); }
                     catch (Exception e) { lines.Add(area.label + ": " + e.GetBaseException().Message); }
+                }
+                var busyOwners = new HashSet<Pawn>(plans.Where(kv => kv.Value.Count > 0).Select(kv => kv.Key.Owner));
+                foreach (var kv in plans)
+                {
+                    try { lines.Add(EmploymentUtility.RecruitmentStatus(kv.Key, kv.Value, busyOwners)); }
+                    catch (Exception e) { lines.Add(kv.Key.label + ": " + e.GetBaseException().Message); }
                 }
                 foreach (var area in (MapComponent_Properties.Of(map)?.properties ?? new List<PropertyArea>()).Where(PublicAdmission.Venue))
                     lines.Add(PublicAdmission.Describe(area));

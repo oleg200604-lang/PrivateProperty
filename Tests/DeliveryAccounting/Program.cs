@@ -198,4 +198,62 @@ var candidates = new[] { (job: "Harvest", target: false, plant: false),
 Check(candidates.First(c => RawJobTargetRules.Valid(c.job,c.target,c.plant)).job == "Sow",
     "search continues past phantom harvest to sow");
 Console.WriteLine("9 executable raw target and search progression checks passed (no game engine).");
+// v53: actual role quality, staffing coverage and two-sided preferences.
+Check(HiringJudgment.Quality(16, 0, 1) > HiringJudgment.Quality(3, 0, 1), "relevant specialist preferred");
+Check(HiringJudgment.Quality(8, 2, 1) > HiringJudgment.Quality(8, 0, 1), "passion improves training potential");
+Check(HiringJudgment.Quality(8, 0, 1.5) > HiringJudgment.Quality(8, 0, .5), "actual speed matters");
+Check(HiringJudgment.Quality(-1, 0, 1) == 1, "unskilled role gets neutral skill factor");
+Check(HiringJudgment.Quality(8, 0, double.NaN) == HiringJudgment.Quality(8, 0, 1), "missing stat neutral");
+Check(HiringJudgment.EmployerMerit(1.7,3,2,1,0,1,0) > HiringJudgment.EmployerMerit(.9,2,2,1,0,1,0),
+    "real skill advantage outweighs modest higher wages");
+Check(HiringJudgment.EmployerMerit(1,2,2,1,0,1,0) > HiringJudgment.EmployerMerit(1,3,2,1,0,1,0),
+    "equal productivity favors lower cost");
+Check(HiringJudgment.EmployerMerit(1,3,2,.5,0,1,0) < HiringJudgment.EmployerMerit(1,3,2,2,0,1,0),
+    "cost-sensitive owner weighs salary more");
+Check(HiringJudgment.EmployerMerit(1,2,2,1,.8,1,0) > HiringJudgment.EmployerMerit(1,2,2,1,-.8,1,0),
+    "social preference breaks near ties");
+var best = HiringCapacity.Best(new double[,] {{2,1.5},{1.6,0}},1);
+Check(best.covered == 2 && Math.Abs(best.quality-3.1)<1e-8 && best.focusSlot==0,
+    "specialist fills first slot, versatile owner covers second");
+best = HiringCapacity.Best(new double[,] {{5,.1},{.1,0}},1);
+Check(best.covered==2 && Math.Abs(best.quality-.2)<1e-8, "coverage dominates raw quality");
+best = HiringCapacity.Best(new double[,] {{0,0},{0,0}},1);
+Check(best.covered==0 && best.focusSlot==-1, "ineligible edges never fill vacancies");
+best = HiringCapacity.Best(new double[,] {{1,1},{1,2},{2,0}},2);
+Check(best.covered==2 && best.quality==4 && best.focusSlot==0, "more workers than slots with optimal assignment");
+// Exhaustive oracle for small random matrices, including many impossible edges.
+var random = new Random(53);
+for (int iteration=0; iteration<180; iteration++)
+{
+    int n=random.Next(0,5), m=random.Next(0,6);
+    var matrix=new double[n,m];
+    for(int w=0;w<n;w++) for(int k=0;k<m;k++) matrix[w,k]=random.Next(0,5)*.25;
+    (int count,double score) Brute(int row,int mask)
+    {
+        if(row==n)return (0,0);
+        var chosen=Brute(row+1,mask);
+        for(int k=0;k<m;k++) if(matrix[row,k]>0 && (mask&(1<<k))==0)
+        {
+            var next=Brute(row+1,mask|(1<<k));
+            next=(next.count+1,next.score+matrix[row,k]);
+            if(next.count>chosen.count || next.count==chosen.count && next.score>chosen.score)chosen=next;
+        }
+        return chosen;
+    }
+    var expected=Brute(0,0); var actual=HiringCapacity.Best(matrix);
+    Check(actual.covered==expected.count && Math.Abs(actual.quality-expected.score)<1e-8, "weighted assignment equals exhaustive oracle");
+}
+var bids = new[] {
+    (firm:0,person:0,merit:3d,appeal:1d), (firm:0,person:1,merit:1d,appeal:4d),
+    (firm:1,person:0,merit:3d,appeal:2d), (firm:1,person:2,merit:1d,appeal:1d)
+};
+var winners=HiringJudgment.Match(bids,b=>b.firm,b=>b.person,b=>b.merit,b=>b.appeal);
+Check(winners.Count==2 && winners.Any(b=>b.firm==1 && b.person==0) && winners.Any(b=>b.firm==0 && b.person==1),
+    "worker accepts better employer, rejected employer proposes to next candidate");
+Check(winners.SequenceEqual(HiringJudgment.Match(bids.Reverse(),b=>b.firm,b=>b.person,b=>b.merit,b=>b.appeal)),
+    "matching independent of input order");
+var chosen=HiringJudgment.Match(bids.Where(b=>b.firm==0),b=>b.firm,b=>b.person,b=>b.merit,b=>b.appeal);
+Check(chosen.Count==1 && chosen[0].person==0, "manager picks better candidate, not highest worker appeal");
+Check(winners.Select(b=>b.person).Distinct().Count()==winners.Count, "no double hiring");
+Console.WriteLine("v53: 197 executable quality, optimal assignment and two-sided matching checks passed (no game engine).");
 record Food(string Name, bool Affordable, bool Feasible);
