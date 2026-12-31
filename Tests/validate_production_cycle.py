@@ -12,7 +12,7 @@ assert 'o.maxPerUnit = o.offerPerUnit = price;' in a
 assert 'o.automatic && o.status == OrderStatus.Cancelled' in a
 assert 'RawSupply.FarmStock(t, area, cropDefs)' in o and 'RawSupply.FarmStock(t, area, planning.FarmCrops(area))' in m
 assert 'area.autoRawSupply && export != null && Product(t) == o.def' in r
-assert '!area.autoRawSupply || !RawSow.Available || forced' in r
+assert 'return Authorized(area, pawn) && PrivateZoneUtility.CanAccess(area, pawn);' in r
 assert 'Mathf.Max(demand, unmet)' in s and 'solventUnmetV36' in m
 assert 'AutoProduction.Units(ing, def, recipe, bill)' in m
 assert 'planningReason.Translate()' in read('Window_Orders.cs')

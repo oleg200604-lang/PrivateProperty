@@ -14,7 +14,7 @@ namespace PrivateProperty
         static PPInit()
         {
             new Harmony("you.privateproperty").PatchAll(typeof(PPInit).Assembly);
-            Log.Message("[PrivateProperty] Harmony patches applied.");
+            Log.Message("[PrivateProperty v51] Harmony patches applied.");
         }
     }
 

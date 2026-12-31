@@ -55,6 +55,7 @@ namespace PrivateProperty
             var bank = GameComponent_Bank.Instance;
             var market = GameComponent_Market.Instance;
             var sample = market?.StatusFor(map);
+            lines.Add("PrivateProperty v51");
             lines.Add("PP_DiagnosticsScope".Translate(map?.uniqueID ?? -1, Find.TickManager.TicksGame));
             lines.Add("PP_DiagnosticsBank".Translate(BankUtility.AllVaults().Count,
                 BankUtility.PhysicalCount(ThingDefOf.Silver), bank?.TotalClaims(ThingDefOf.Silver) ?? 0L,
@@ -83,6 +84,17 @@ namespace PrivateProperty
             }
             if (map != null)
             {
+                lines.Add("PP_FarmDiagnosticsTitle".Translate());
+                foreach (var area in MapComponent_Properties.Of(map)?.properties ?? new List<PropertyArea>())
+                {
+                    try
+                    {
+                        string farm = RawSupply.DescribeFarm(area);
+                        if (farm != null) lines.Add(farm);
+                    }
+                    catch (Exception e) { lines.Add(area.label + ": " + e.GetBaseException().Message); }
+                }
+                lines.Add("");
                 lines.Add("PP_HireTitle".Translate());
                 foreach (var area in EmploymentPolicy.Businesses().Where(a => a.map == map))
                 {

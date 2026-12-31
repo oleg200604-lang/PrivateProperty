@@ -182,7 +182,7 @@
   <PP_AutoProcure>Автопоповнення</PP_AutoProcure>
   <PP_AutoProduction>Автономне виробництво та закупівлі</PP_AutoProduction>
   <PP_OrderWorkshop>Майстерня: {0}</PP_OrderWorkshop>
-  <PP_AutoRawSupply>Автономне отримання сировини</PP_AutoRawSupply>
+  <PP_AutoRawSupply>Автоматичний видобуток сировини (копальні та дикі рослини)</PP_AutoRawSupply>
   <PP_DemandInternal>Внутр.</PP_DemandInternal>
   <PP_OrderInternal>Внутрішнє</PP_OrderInternal>
   <PP_ExternalTitle>Зацікавленість караванів</PP_ExternalTitle>
@@ -430,4 +430,6 @@
   <PP_HireNoCandidate>немає придатного кандидата</PP_HireNoCandidate>
   <PP_HireBudget>бракує вільних коштів для зарплати</PP_HireBudget>
   <PP_HireSearching>можливий найм; порівняння ставок і кандидатів</PP_HireSearching>
+  <PP_FarmDiagnosticsTitle>Грядки (ванільний посів, без вимоги замовлення)</PP_FarmDiagnosticsTitle>
+  <PP_FarmDiagnostics>{0} / {1}: {2}; клітинок грядок {3}; посів дозволено {4}; засіяно {5}; достигло {6}; орієнтовних робіт {7}; власник/працівники з увімкненим рослинництвом {8}; активних сировинних контрактів {9}</PP_FarmDiagnostics>
 </LanguageData>

@@ -18,6 +18,6 @@ assert "EmergencyField == null ||" in e and "!IsRaw(job)" in w
 assert "EndCurrentJob(JobCondition.Incompletable, false)" in r
 assert "RawWorkSafety.RecordFailure" in r and "RawWorkSafety.Describe(pawn)" in d
 assert "Cooldown = 120" in g and "MaxFailuresPerTick = 3" in g and "times >= 2" in g
-assert "if (forced) return true" in g and "zoneManager.ZoneAt(cell)" in sow
+assert "if (forced) return true" in g and "return Authorized(area, pawn) && PrivateZoneUtility.CanAccess(area, pawn);" in sow
 assert "GameComponent" in w and "ExposeData" not in w
 print("v49 raw job candidate rights, actual failed-job backoff, final issuance breaker and diagnostics checked.")
