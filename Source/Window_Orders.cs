@@ -113,7 +113,7 @@ namespace PrivateProperty
                 if (o.status == OrderStatus.Open || o.status == OrderStatus.Accepted)
                 {
                     if (Widgets.ButtonText(new Rect(viewW - 110f, row.y + 1f, 100f, RowH - 2f), "PP_OrderCancel".Translate()))
-                        OrderUtility.Cancel(o);
+                        OrderUtility.Cancel(o, playerRequested: true);
                 }
                 else
                 {

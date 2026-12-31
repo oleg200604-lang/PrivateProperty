@@ -53,6 +53,8 @@ namespace PrivateProperty
         public List<IntVec3> rawGrowCells = new List<IntVec3>();
         public int buyerMapId = -1, buyerAreaId = -1, parentOrderId = -1, lastProgressTick;
         public int rearmCount, lastRearmTick = -1;
+        public int lastInputAttemptTick = -1;
+        public bool cancelledByPlayer;
         public long producedOutputUnits;
         public int lastOutputTick = -1;
         public string sourceStoreKey;
@@ -110,6 +112,9 @@ namespace PrivateProperty
             Scribe_Values.Look(ref lastProgressTick, "lastProgressTick");
             Scribe_Values.Look(ref rearmCount, "rearmCountV43", 0);
             Scribe_Values.Look(ref lastRearmTick, "lastRearmTickV43", -1);
+            Scribe_Values.Look(ref lastInputAttemptTick, "lastInputAttemptTickV46", -1);
+            // Old saves cannot distinguish why an order was cancelled: retain their slow backoff.
+            Scribe_Values.Look(ref cancelledByPlayer, "cancelledByPlayerV46", true);
             Scribe_Values.Look(ref producedOutputUnits, "producedOutputUnitsV44", 0L);
             Scribe_Values.Look(ref lastOutputTick, "lastOutputTickV44", -1);
             Scribe_Values.Look(ref sourceStoreKey, "sourceStoreKey");
@@ -139,6 +144,7 @@ namespace PrivateProperty
     {
         private List<ProductionOrder> orders = new List<ProductionOrder>();
         private int nextId = 1;
+        internal readonly Dictionary<int, AutoProduction.InputScanStatus> InputScans = new Dictionary<int, AutoProduction.InputScanStatus>();
         public bool HasReady;   // є готове до забору (швидка перевірка для робочого завдання)
 
         public GameComponent_Orders(Game game) { }
@@ -179,7 +185,7 @@ namespace PrivateProperty
             {
                 if (!OrderUtility.BuyerStoreValid(o))
                 { OrderUtility.Cancel(o); continue; }
-                if (hourly)
+                if (hourly && !AutoProduction.FastWorkshopOrder(o))
                 {
                     if (o.automatic)
                     {
@@ -190,6 +196,23 @@ namespace PrivateProperty
                 }
                 if (daily && !o.internalTransfer && o.status == OrderStatus.Open && o.offerPerUnit < o.maxPerUnit)
                     o.offerPerUnit = Mathf.Min(o.maxPerUnit, Mathf.Max(o.offerPerUnit + 1, Mathf.RoundToInt(o.offerPerUnit * 1.05f)));
+            }
+            // The retail order accepted above may have installed a new bill this
+            // very tick. Check its ingredient deficit before waiting for a new market sample.
+            if (WorkshopInputTiming.ScanDue(now))
+            {
+                try { AutoProduction.RefreshWorkshopInputs(this, now); }
+                catch (Exception e) { Log.Warning("[PrivateProperty] v46 input scheduler failed: " + e.GetBaseException().Message); }
+                foreach (ProductionOrder o in orders.Where(o => o.status == OrderStatus.Open &&
+                    AutoProduction.FastWorkshopOrder(o) && WorkshopInputTiming.AttemptDue(now, o.lastInputAttemptTick)).ToList())
+                {
+                    if (!AutoProduction.BuyerEnabled(o) || (o.parentOrderId >= 0 &&
+                        !AutoProduction.Active(orders.Find(p => p.id == o.parentOrderId))))
+                    { OrderUtility.Cancel(o); continue; }
+                    o.lastInputAttemptTick = now;
+                    try { AutoProduction.TryAccept(o); }
+                    catch (Exception e) { OrderUtility.Cancel(o); Log.Warning("[PrivateProperty] v46 input order planning failed: " + e.GetBaseException().Message); }
+                }
             }
             OrderUtility.Reallocate(this);
         }
@@ -412,12 +435,13 @@ namespace PrivateProperty
                 if (o.Supplier() == area || BuyerShopArea(o) == area) Cancel(o);
         }
 
-        public static void Cancel(ProductionOrder order)
+        public static void Cancel(ProductionOrder order, bool playerRequested = false)
         {
             if (order.status == OrderStatus.Delivered || order.status == OrderStatus.Cancelled) return;
             RemoveBills(order);
             RawSupply.ClearMarks(order);
             order.status = OrderStatus.Cancelled;
+            order.cancelledByPlayer = playerRequested;
             if (order.InTransit)
             {
                 order.Trace("PP_DeliveryCancelledPaid");
@@ -429,7 +453,7 @@ namespace PrivateProperty
             var comp = GameComponent_Orders.Instance;
             if (comp != null)
                 foreach (ProductionOrder child in comp.Orders.Where(x => x.automatic && x.parentOrderId == order.id).ToList())
-                    Cancel(child);
+                    Cancel(child, playerRequested);
         }
 
         // ---------- Готове на експорті ----------

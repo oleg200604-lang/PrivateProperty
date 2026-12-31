@@ -101,4 +101,21 @@ Check(OutputOwnershipRules.Choose(OutputOwnerMode.Colonist, "seller", "cook", "o
 Check(OutputOwnershipRules.Choose(OutputOwnerMode.Colonist, "seller", "cook", (string)null) == "seller", "invalid nominee fallback");
 Check(OutputOwnershipRules.Choose(OutputOwnerMode.Worker, (string)null, "cook", "other") == "cook", "explicit self-employment from public bench");
 Console.WriteLine("14 executable output-ownership rule checks passed (no game engine).");
+// v46: same live input cadence and exact backoff arithmetic used by the order scheduler.
+Check(WorkshopInputTiming.ScanDue(87500), "hourly acceptance immediately scans inputs");
+Check(!WorkshopInputTiming.ScanDue(88430) && WorkshopInputTiming.ScanDue(88500), "next fast scan, not six hours");
+Check(WorkshopInputTiming.AttemptDue(88500, -1), "first input bid immediate");
+Check(!WorkshopInputTiming.AttemptDue(89000, 88500), "blocked bid rate limited");
+Check(WorkshopInputTiming.AttemptDue(89500, 88500), "retry after 1000 ticks");
+Check(WorkshopInputTiming.Missing(40, 10, 0) == 30, "kitchen missing rice");
+Check(WorkshopInputTiming.Missing(40, 10, 20) == 10, "partial incoming batch");
+Check(WorkshopInputTiming.Missing(40, 10, 30) == 0, "incoming covers recipe");
+Check(WorkshopInputTiming.Missing(10, 20, 0) == 0, "surplus never orders");
+Check(WorkshopInputTiming.Missing(40, 0, 60) == 0, "oversupply never negative");
+Check(WorkshopInputTiming.CancelCooldown(88500, 88000, 15000, true, false, true), "short same-contract backoff");
+Check(!WorkshopInputTiming.CancelCooldown(89000, 88000, 15000, true, false, true), "auto input retry before six hours");
+Check(!WorkshopInputTiming.CancelCooldown(88500, 88000, 15000, true, false, false), "new confirmed contract not blocked by old cancelled order");
+Check(WorkshopInputTiming.CancelCooldown(89000, 88000, 15000, true, true, false), "player cancellation respected");
+Check(WorkshopInputTiming.CancelCooldown(89000, 88000, 15000, false, false, true), "slow retail backoff unchanged");
+Console.WriteLine("15 executable workshop input timing and shortage checks passed (no game engine).");
 record Food(string Name, bool Affordable, bool Feasible);

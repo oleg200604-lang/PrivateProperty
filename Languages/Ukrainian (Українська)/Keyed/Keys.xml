@@ -396,4 +396,11 @@
   <PP_OutputNoBills>Завдань немає. Додайте їх у ванільній вкладці завдань.</PP_OutputNoBills>
   <PP_OutputContractLocked>Ринкове замовлення: {0} (захищено)</PP_OutputContractLocked>
   <PP_OutputContractTip>Продукція прийнятого замовлення належить постачальнику до оплати. Перевизначення заблоковане.</PP_OutputContractTip>
+  <PP_InputLiveSummary>Оперативна закупівля сировини: тік {0}; виробничих контрактів {1}; нестача без активної закупівлі {2}; створено замовлень {3}</PP_InputLiveSummary>
+  <PP_InputLiveDetail>  #{0} / {1} / {2}: бракує на складі {3}; в дорозі/замовлено {4}; залишок нестачі {5} — {6}</PP_InputLiveDetail>
+  <PP_InputLiveNoStore>Немає сумісного вхідного складу або вільного місця</PP_InputLiveNoStore>
+  <PP_InputLiveLimit>Досягнуто ліміту одночасних замовлень</PP_InputLiveLimit>
+  <PP_InputLiveOrdered>Вже замовлено; очікується доставка</PP_InputLiveOrdered>
+  <PP_InputLiveCooldown>Очікується повторна спроба після скасування</PP_InputLiveCooldown>
+  <PP_InputLiveCreated>Створено закупівлю #{0}, {1} одиниць</PP_InputLiveCreated>
 </LanguageData>
