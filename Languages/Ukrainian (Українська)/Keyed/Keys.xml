@@ -432,4 +432,11 @@
   <PP_HireSearching>можливий найм; порівняння ставок і кандидатів</PP_HireSearching>
   <PP_FarmDiagnosticsTitle>Грядки (ванільний посів, без вимоги замовлення)</PP_FarmDiagnosticsTitle>
   <PP_FarmDiagnostics>{0} / {1}: {2}; клітинок грядок {3}; посів дозволено {4}; засіяно {5}; достигло {6}; орієнтовних робіт {7}; власник/працівники з увімкненим рослинництвом {8}; активних сировинних контрактів {9}</PP_FarmDiagnostics>
+  <PP_RawInvalidTarget>Відсутня або некоректна ціль сировинної роботи</PP_RawInvalidTarget>
+  <PP_RawCandidateBlocked>Ціль відхилено через доступ, стан або захист від повторів</PP_RawCandidateBlocked>
+  <PP_RawRejectedTrace>  Сировинні кандидати відхилені до запуску: {0}; останнє {1}, причина {2} @ {3}</PP_RawRejectedTrace>
+  <PP_SowScannerSkipped>ванільний пошук пропущено</PP_SowScannerSkipped>
+  <PP_SowScannerChosen>завдання обрано</PP_SowScannerChosen>
+  <PP_SowScannerNoJob>немає придатного завдання</PP_SowScannerNoJob>
+  <PP_SowSearchTrace>  Пошук посіву / {0}: {1}; перевірено клітинок власності {2}; дозволено {3}; досяжні {4}; ванільний HasJob {5} @ {6}</PP_SowSearchTrace>
 </LanguageData>

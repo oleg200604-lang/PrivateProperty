@@ -432,4 +432,11 @@
   <PP_HireSearching>recruitment possible; comparing wages and available applicants</PP_HireSearching>
   <PP_FarmDiagnosticsTitle>Growing zones (vanilla sowing; no contract required)</PP_FarmDiagnosticsTitle>
   <PP_FarmDiagnostics>{0} / {1}: {2}; plot cells {3}; sowing enabled {4}; planted {5}; ripe {6}; estimated crop tasks {7}; owner/employees with growing enabled {8}; active raw contracts {9}</PP_FarmDiagnostics>
+  <PP_RawInvalidTarget>Missing or invalid raw work target</PP_RawInvalidTarget>
+  <PP_RawCandidateBlocked>Access, target or retry guard denied candidate</PP_RawCandidateBlocked>
+  <PP_RawRejectedTrace>  Raw candidates rejected before start: {0}; last {1}, reason {2} @ {3}</PP_RawRejectedTrace>
+  <PP_SowScannerSkipped>vanilla scanner skipped</PP_SowScannerSkipped>
+  <PP_SowScannerChosen>job selected</PP_SowScannerChosen>
+  <PP_SowScannerNoJob>no valid job</PP_SowScannerNoJob>
+  <PP_SowSearchTrace>  Sow search / {0}: {1}; scanned property cells {2}; allowed {3}; reachable {4}; vanilla HasJob {5} @ {6}</PP_SowSearchTrace>
 </LanguageData>

@@ -55,7 +55,7 @@ namespace PrivateProperty
             var bank = GameComponent_Bank.Instance;
             var market = GameComponent_Market.Instance;
             var sample = market?.StatusFor(map);
-            lines.Add("PrivateProperty v51");
+            lines.Add("PrivateProperty v52");
             lines.Add("PP_DiagnosticsScope".Translate(map?.uniqueID ?? -1, Find.TickManager.TicksGame));
             lines.Add("PP_DiagnosticsBank".Translate(BankUtility.AllVaults().Count,
                 BankUtility.PhysicalCount(ThingDefOf.Silver), bank?.TotalClaims(ThingDefOf.Silver) ?? 0L,

@@ -358,6 +358,9 @@ namespace PrivateProperty
         internal static float Backlog(PropertyArea area)
         {
             if (!Enabled(area)) return 0f;
+            // A standing vanilla field can have real work even when no customer
+            // has placed a raw contract. This also lets its owner enter FindJob.
+            if (Growing(area).Any(g => CropWork(g.Key, g.Value, area.map))) return 3f;
             var orders = GameComponent_Orders.Instance?.Orders;
             if (orders == null) return 0f;
             return orders.Any(o => o.rawProduction && o.status == OrderStatus.Accepted && AutoProduction.Active(o) &&
