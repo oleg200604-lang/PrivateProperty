@@ -78,7 +78,7 @@ namespace PrivateProperty
             Type[] expected = {
                 typeof(Patch_IsForbidden_Thing), typeof(Patch_InAllowedArea), typeof(Patch_IsGoodStoreCell),
                 typeof(Patch_DoorPawnCanOpen), typeof(Patch_AssetSplit), typeof(Patch_AssetCanStack),
-                typeof(Patch_AssetAbsorb), typeof(Patch_AssetSpawn), typeof(Patch_AssetDespawn), typeof(Patch_AssetRecipe),
+                typeof(Patch_AssetAbsorb), typeof(Patch_AssetSpawn), typeof(Patch_AssetDespawn), typeof(Patch_AssetRecipe), typeof(Patch_WorktableOutputGizmos),
                 typeof(Patch_GetFood_PreferShop), typeof(Patch_OptimizeApparel_Shopping), typeof(Patch_JobGiver_Work_PreferEmployer),
                 typeof(Patch_Demand_Ingested), typeof(Patch_Demand_RecipeConsumption), typeof(Patch_Demand_Construction),
                 typeof(ProductionIngredients), typeof(Patch_ProductionBillJob), typeof(Patch_RawDriver), typeof(Patch_RawProduct), typeof(RawSow)

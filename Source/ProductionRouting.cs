@@ -9,6 +9,20 @@ namespace PrivateProperty
     // Provenance is part of the existing physical asset record, not another stock ledger.
     internal static class ProductionRouting
     {
+        private static bool SignedManufacturing(ProductionOrder o) =>
+            o != null && o.status == OrderStatus.Accepted &&
+            !o.rawProduction && !o.stockOnly && o.sourceStoreKey == null;
+
+        // When a compatibility overload omits the bill, do not divert possible
+        // contract output. This does not attribute or tag a guessed order.
+        internal static bool HasContractOnBench(Thing bench, RecipeDef recipe)
+        {
+            if (bench == null || !bench.Spawned || recipe == null) return false;
+            return GameComponent_Orders.Instance?.Orders.Any(o => SignedManufacturing(o) &&
+                o.supplierMapId == bench.Map.uniqueID && o.benchIds.Contains(bench.thingIDNumber) &&
+                recipe.products?.Any(p => p.thingDef == o.def) == true) == true;
+        }
+
         internal static ProductionOrder ForBill(Thing bench, Bill bill, RecipeDef recipe)
         {
             if (bench == null || !bench.Spawned || bill == null || recipe == null ||
@@ -18,7 +32,7 @@ namespace PrivateProperty
             if (area == null || seller == null || area.Owner != seller) return null;
             string billId = bill.GetUniqueLoadID();
             return GameComponent_Orders.Instance?.Orders.FirstOrDefault(o =>
-                ProductionRecovery.Manufacturing(o) && o.supplierPawn == seller &&
+                SignedManufacturing(o) && (o.automatic ? o.supplierPawn == seller : OrderUtility.Seller(o) == seller) &&
                 o.supplierMapId == bench.Map.uniqueID && o.supplierAreaId == area.id &&
                 recipe.products?.Any(p => p.thingDef == o.def) == true &&
                 o.billIds.Select((id, i) => new { id, i }).Any(p =>
@@ -64,7 +78,7 @@ namespace PrivateProperty
 
         internal static void RecordOutput(Thing t, ProductionOrder o)
         {
-            if (o == null || t.def != o.def || AssetOwnership.OwnerOf(t) != o.supplierPawn ||
+            if (!ProductionRecovery.Manufacturing(o) || t == null || t.def != o.def || AssetOwnership.OwnerOf(t) != o.supplierPawn ||
                 AssetOwnership.OutputOrderId(t) == o.id) return;
             AssetOwnership.SetOutputOrderId(t, o.id);
             o.producedOutputUnits += t.stackCount;

@@ -377,4 +377,23 @@
   <PP_DiagnosticsProductionRecovery>  Unpaid {0}; allocated {1}; finished outside export/in hands {2}; bill restarts {3}; last restart tick {4}</PP_DiagnosticsProductionRecovery>
   <PP_DiagnosticsOutputRouting>  Actually attributed to this bill: {0}; last product tick {1}; tagged output in export {2}, elsewhere {3}; public stock (not attributed to this order) {4}</PP_DiagnosticsOutputRouting>
   <PP_DiagnosticsBillSuspended>Bill manually or automatically suspended; not restarted</PP_DiagnosticsBillSuspended>
+  <PP_OutputGizmo>Product ownership</PP_OutputGizmo>
+  <PP_OutputGizmoDesc>Choose who owns new products from this worktable and individual bills. Signed market orders are protected.</PP_OutputGizmoDesc>
+  <PP_OutputTitle>Product ownership — {0}</PP_OutputTitle>
+  <PP_OutputDefault>Default for this worktable</PP_OutputDefault>
+  <PP_OutputWorkbench>Worktable owner ({0})</PP_OutputWorkbench>
+  <PP_OutputColony>Colony (public property)</PP_OutputColony>
+  <PP_OutputWorker>Worker who makes the product</PP_OutputWorker>
+  <PP_OutputColonistLabel>Colonist: {0}</PP_OutputColonistLabel>
+  <PP_OutputRecipientUnavailable>Recipient unavailable — worktable owner</PP_OutputRecipientUnavailable>
+  <PP_OutputInherit>Use worktable default</PP_OutputInherit>
+  <PP_OutputInheritedLabel>Default: {0}</PP_OutputInheritedLabel>
+  <PP_OutputChooseColonist>Choose a colonist…</PP_OutputChooseColonist>
+  <PP_OutputNoColonists>No eligible colonists on this map</PP_OutputNoColonists>
+  <PP_OutputStorageHint>Applies only to new products. Select a compatible destination in the vanilla bill settings; property access is unchanged.</PP_OutputStorageHint>
+  <PP_OutputBill>Bill / recipe</PP_OutputBill>
+  <PP_OutputBillOwner>Product owner</PP_OutputBillOwner>
+  <PP_OutputNoBills>No bills. Add one using the normal Bills tab.</PP_OutputNoBills>
+  <PP_OutputContractLocked>Market order: {0} (locked)</PP_OutputContractLocked>
+  <PP_OutputContractTip>Signed orders produce property of the supplier until payment. This override cannot be changed.</PP_OutputContractTip>
 </LanguageData>

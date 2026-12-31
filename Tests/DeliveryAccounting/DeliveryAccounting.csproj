@@ -10,5 +10,6 @@
     <Compile Include="../../Source/JobRetryGate.cs" Link="JobRetryGate.cs" />
     <Compile Include="../../Source/ProductionRecoveryMath.cs" Link="ProductionRecoveryMath.cs" />
     <Compile Include="../../Source/ReadMemo.cs" Link="ReadMemo.cs" />
+      <Compile Include="../../Source/OutputOwnershipRules.cs" Link="OutputOwnershipRules.cs" />
   </ItemGroup>
 </Project>
