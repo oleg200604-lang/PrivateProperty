@@ -314,7 +314,13 @@ namespace PrivateProperty
             if (!Enabled(area) || !area.autoRawSupply || !RawSow.Available || forced) return true;
             var order = GameComponent_Orders.Instance?.Orders.FirstOrDefault(o => o.rawProduction && AutoProduction.Active(o) &&
                 o.status == OrderStatus.Accepted && o.Supplier() == area && o.rawGrowCells.Contains(cell));
-            return order != null && Growing(area).Any(g => g.Key == cell && g.Value.plant.harvestedThingDef == order.def);
+            if (order == null || !cell.InBounds(area.map) || cell.Fogged(area.map)) return false;
+            var zone = area.map.zoneManager.ZoneAt(cell) as Zone_Growing;
+            if (zone == null) return false;
+            ThingDef crop = Crop(zone);
+            bool allowed = !(Member(zone, "allowSow") is bool sow) || sow;
+            return crop?.plant?.harvestedThingDef == order.def &&
+                (allowed || area.map.thingGrid.ThingsListAt(cell).OfType<Plant>().Any());
         }
         internal static void NoteSown(Pawn pawn, IntVec3 cell, ThingDef crop)
         {

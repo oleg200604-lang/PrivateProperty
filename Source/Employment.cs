@@ -585,5 +585,13 @@ namespace PrivateProperty
             __result = new ThinkResult(job, __instance);
             return false;
         }
+
+        // Last line of defense for vanilla/modded work givers not covered by the
+        // raw scanners. Never interfere with emergency jobs or non-resource work.
+        public static void Postfix(JobGiver_Work __instance, Pawn pawn, ref ThinkResult __result)
+        {
+            if (EmergencyField == null || (bool)EmergencyField.GetValue(__instance)) return;
+            if (!RawWorkSafety.TryIssue(pawn, __result.Job)) __result = ThinkResult.NoJob;
+        }
     }
 }

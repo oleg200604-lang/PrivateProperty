@@ -13,5 +13,6 @@
       <Compile Include="../../Source/OutputOwnershipRules.cs" Link="OutputOwnershipRules.cs" />
       <Compile Include="../../Source/WorkshopInputTiming.cs" Link="WorkshopInputTiming.cs" />
       <Compile Include="../../Source/SupplyResponseRules.cs" Link="SupplyResponseRules.cs" />
+    <Compile Include="../../Source/RawJobRetryGate.cs" Link="RawJobRetryGate.cs" />
   </ItemGroup>
 </Project>

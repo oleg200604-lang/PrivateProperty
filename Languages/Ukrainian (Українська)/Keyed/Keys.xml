@@ -415,4 +415,6 @@
   <PP_StockExportNoSettings>Експортний склад не має налаштувань зберігання</PP_StockExportNoSettings>
   <PP_StockExportDefFilter>Фільтр експорту не дозволяє цей тип товару</PP_StockExportDefFilter>
   <PP_StockExportSettingsReject>Тип і стопка проходять фільтр, але ванільні налаштування складу відхиляють предмет</PP_StockExportSettingsReject>
+  <PP_RawRetryTrace>  Сировинні роботи: {0} миттєвих збоїв/відхилених запусків; останнє {1}, ціль {2}, причина {3} @ {4}; пауза цілі {5} тіків</PP_RawRetryTrace>
+  <PP_RawAccessDenied>Немає права видобувати ресурс на території</PP_RawAccessDenied>
 </LanguageData>
