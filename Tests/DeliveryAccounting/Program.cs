@@ -118,4 +118,24 @@ Check(!WorkshopInputTiming.CancelCooldown(88500, 88000, 15000, true, false, fals
 Check(WorkshopInputTiming.CancelCooldown(89000, 88000, 15000, true, true, false), "player cancellation respected");
 Check(WorkshopInputTiming.CancelCooldown(89000, 88000, 15000, false, false, true), "slow retail backoff unchanged");
 Console.WriteLine("15 executable workshop input timing and shortage checks passed (no game engine).");
+// v48: quick physical fallback only when no stock is allocated or in transit;
+ // staple replenishment stays budgeted but does not wait a six-hour cycle.
+Check(!SupplyResponseRules.MayReplaceRaw(90000, 89900, 5000, true, 55, 0, false), "allow recent raw promise a short grace");
+Check(SupplyResponseRules.MayReplaceRaw(90000, 89500, 5000, true, 55, 0, false), "switch stalled input to other physical stock");
+Check(!SupplyResponseRules.MayReplaceRaw(90000, 89500, 5000, false, 55, 0, false), "routine raw wait unchanged");
+Check(!SupplyResponseRules.MayReplaceRaw(90000, 80000, 5000, true, 55, 1, false), "do not abandon allocated stock");
+Check(!SupplyResponseRules.MayReplaceRaw(90000, 80000, 5000, true, 55, 0, true), "do not abandon paid shipment");
+Check(!SupplyResponseRules.MayReplaceRaw(90000, 80000, 5000, true, 0, 0, false), "never reorder fully paid contract");
+Check(SupplyResponseRules.RetailPass(false, true) && SupplyResponseRules.RetailProduct(false, true), "hourly staple restock");
+Check(!SupplyResponseRules.RetailPass(false, false) && !SupplyResponseRules.RetailProduct(false, false), "ordinary goods retain schedule");
+Check(SupplyResponseRules.RetailPass(true, false) && SupplyResponseRules.RetailProduct(true, false), "normal full market pass");
+Check(SupplyResponseRules.Investment(.25f, true) == 1f, "basic shortage not reduced by investment trait");
+Check(SupplyResponseRules.Investment(.25f, false) == .25f, "ordinary investment factor retained");
+Check(SupplyResponseRules.MayAddRetailLot(true, 1, true, false, 3f), "remaining net staple demand can employ second kitchen");
+Check(!SupplyResponseRules.MayAddRetailLot(false, 1, true, false, 3f), "ordinary procurement keeps single active bid");
+Check(!SupplyResponseRules.MayAddRetailLot(true, 2, true, false, 3f), "bounded second lot");
+Check(!SupplyResponseRules.MayAddRetailLot(true, 1, false, false, 3f), "do not duplicate open or manual orders");
+Check(!SupplyResponseRules.MayAddRetailLot(true, 1, true, true, 3f), "do not double count paid shipment");
+Check(!SupplyResponseRules.MayAddRetailLot(true, 1, true, false, 0f), "outstanding demand already covered");
+Console.WriteLine("17 executable supply response checks passed (no game engine).");
 record Food(string Name, bool Affordable, bool Feasible);

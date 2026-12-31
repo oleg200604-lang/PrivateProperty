@@ -201,6 +201,8 @@ namespace PrivateProperty
             // very tick. Check its ingredient deficit before waiting for a new market sample.
             if (WorkshopInputTiming.ScanDue(now))
             {
+                try { AutoProduction.RefreshUrgentRawInputs(this, now); }
+                catch (Exception e) { Log.Warning("[PrivateProperty] v48 raw resourcing failed: " + e.GetBaseException().Message); }
                 try { AutoProduction.RefreshWorkshopInputs(this, now); }
                 catch (Exception e) { Log.Warning("[PrivateProperty] v46 input scheduler failed: " + e.GetBaseException().Message); }
                 foreach (ProductionOrder o in orders.Where(o => o.status == OrderStatus.Open &&
@@ -463,17 +465,35 @@ namespace PrivateProperty
             return (int)Math.Min(int.MaxValue, n);
         }
 
-        internal static bool ExportEligible(Thing t, PropertyArea area, ISet<ThingDef> cropDefs = null)
+        // A single eligibility check is shared by quotes, allocation and diagnostics.
+        // Never sell foreign, forbidden or filtered-out goods, even if they are visible.
+        internal static bool ExportEligible(Thing t, PropertyArea area, ISet<ThingDef> cropDefs = null) =>
+            ExportBlocker(t, area, cropDefs) == null;
+
+        internal static string ExportBlocker(Thing t, PropertyArea area, ISet<ThingDef> cropDefs = null)
         {
             if (t == null || !t.Spawned || area?.map == null || t.Map != area.map ||
                 area.type != PrivateZoneType.Workshop || !AssetOwnership.ValidOwner(area.Owner) ||
-                AssetOwnership.OwnerOf(t) != area.Owner || t.def.category != ThingCategory.Item ||
-                t.IsForbidden(Faction.OfPlayer) || BankUtility.IsInVault(t) ||
-                PrivateZoneUtility.GetAt(t.Position, t.Map) != area) return false;
+                t.def.category != ThingCategory.Item ||
+                PrivateZoneUtility.GetAt(t.Position, t.Map) != area) return "PP_StockOtherPlot";
+            if (AssetOwnership.OwnerOf(t) != area.Owner) return "PP_StockWrongOwner";
+            if (t.IsForbidden(Faction.OfPlayer) || BankUtility.IsInVault(t)) return "PP_StockForbidden";
             var store = t.Position.GetSlotGroup(t.Map)?.parent;
-            return (StorageRoles.RoleOf(store) == StorageRole.Export &&
-                store.GetSlotGroup()?.CellsList.All(c => PrivateZoneUtility.GetAt(c, t.Map) == area) == true &&
-                store.GetStoreSettings()?.AllowedToAccept(t) == true) || RawSupply.FarmStock(t, area, cropDefs);
+            if (StorageRoles.RoleOf(store) == StorageRole.Export)
+            {
+                if (store.GetSlotGroup()?.CellsList.All(c => PrivateZoneUtility.GetAt(c, t.Map) == area) != true)
+                    return "PP_StockExportBoundary";
+                if (store.GetStoreSettings()?.AllowedToAccept(t) != true)
+                {
+                    var settings = store.GetStoreSettings();
+                    if (settings == null) return "PP_StockExportNoSettings";
+                    if (settings.filter?.Allows(t.def) != true) return "PP_StockExportDefFilter";
+                    if (settings.filter?.Allows(t) != true) return "PP_StockExportFilter";
+                    return "PP_StockExportSettingsReject";
+                }
+                return null;
+            }
+            return RawSupply.FarmStock(t, area, cropDefs) ? null : "PP_StockNotOffered";
         }
 
         internal static IEnumerable<Thing> ExportThings(PropertyArea sup, ThingDef def, ISet<ThingDef> cropDefs = null)

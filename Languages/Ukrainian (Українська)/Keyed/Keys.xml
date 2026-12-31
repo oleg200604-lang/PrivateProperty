@@ -408,4 +408,11 @@
   <PP_RecipeOutputTrace>Тік {0}: {1} / працівник {2} / {3} ×{4}; має належати {5}; фактично {6}; замовлення #{7}; контекст {8}; предмет {9}</PP_RecipeOutputTrace>
   <PP_RecipeOutputSpawn>  Тік {0}: перша поява {1} (предмет {2}); очікуваний власник {3}; фактичний {4}</PP_RecipeOutputSpawn>
   <PP_RecipeOutputUnresolved>Тік {0}: не визначено контекст власності рецепта — {1} / {2}</PP_RecipeOutputUnresolved>
+  <PP_StockExportBoundary>Експортний склад перетинає межу власності</PP_StockExportBoundary>
+  <PP_StockExportFilter>Фільтр експортного складу не дозволяє цю стопку</PP_StockExportFilter>
+  <PP_StockAlternativeEligible>Доступний експорт іншого постачальника (до перевірки бронювань та ціни)</PP_StockAlternativeEligible>
+  <PP_DeliveryResourced>Перепризначено постачальнику з готовим запасом</PP_DeliveryResourced>
+  <PP_StockExportNoSettings>Експортний склад не має налаштувань зберігання</PP_StockExportNoSettings>
+  <PP_StockExportDefFilter>Фільтр експорту не дозволяє цей тип товару</PP_StockExportDefFilter>
+  <PP_StockExportSettingsReject>Тип і стопка проходять фільтр, але ванільні налаштування складу відхиляють предмет</PP_StockExportSettingsReject>
 </LanguageData>

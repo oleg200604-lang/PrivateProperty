@@ -12,5 +12,6 @@
     <Compile Include="../../Source/ReadMemo.cs" Link="ReadMemo.cs" />
       <Compile Include="../../Source/OutputOwnershipRules.cs" Link="OutputOwnershipRules.cs" />
       <Compile Include="../../Source/WorkshopInputTiming.cs" Link="WorkshopInputTiming.cs" />
+      <Compile Include="../../Source/SupplyResponseRules.cs" Link="SupplyResponseRules.cs" />
   </ItemGroup>
 </Project>
