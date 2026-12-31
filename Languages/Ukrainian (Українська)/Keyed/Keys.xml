@@ -403,4 +403,9 @@
   <PP_InputLiveOrdered>Вже замовлено; очікується доставка</PP_InputLiveOrdered>
   <PP_InputLiveCooldown>Очікується повторна спроба після скасування</PP_InputLiveCooldown>
   <PP_InputLiveCreated>Створено закупівлю #{0}, {1} одиниць</PP_InputLiveCreated>
+  <PP_RecipeOutputTitle>Остання фактична продукція рецептів (до складування / перша поява)</PP_RecipeOutputTitle>
+  <PP_RecipeOutputNoTrace>У поточній сесії ще не зафіксовано вироблених товарів.</PP_RecipeOutputNoTrace>
+  <PP_RecipeOutputTrace>Тік {0}: {1} / працівник {2} / {3} ×{4}; має належати {5}; фактично {6}; замовлення #{7}; контекст {8}; предмет {9}</PP_RecipeOutputTrace>
+  <PP_RecipeOutputSpawn>  Тік {0}: перша поява {1} (предмет {2}); очікуваний власник {3}; фактичний {4}</PP_RecipeOutputSpawn>
+  <PP_RecipeOutputUnresolved>Тік {0}: не визначено контекст власності рецепта — {1} / {2}</PP_RecipeOutputUnresolved>
 </LanguageData>

@@ -3,15 +3,18 @@ from pathlib import Path
 s = Path("Source")
 a = (s / "AssetOwnership.cs").read_text()
 r = (s / "ProductionRouting.cs").read_text()
+ctx = (s / "RecipeOutputContext.cs").read_text()
 p = (s / "Patches.cs").read_text()
 o = (s / "Orders.cs").read_text()
 w = (s / "Employment.cs").read_text()
 recovery = (s / "ProductionRecovery.cs").read_text()
-for token in ["outputOrderIdV44", "RuntimeHelpers.GetHashCode", "worker?.CurJob?.targetA.Thing",
-              "p.CurJob.bill.recipe == recipe", "ProductionRouting.ForBill(bench, bill, recipe)",
-              "AssetOwnership.SetOwner(t, owner)", "ProductionRouting.RecordOutput(t, order)",
+for token in ["outputOrderIdV44", "RuntimeHelpers.GetHashCode",
               "AssetOwnership.SetOutputOrderId(__result, __state.outputOrderId)"]:
     assert token in a, token
+for token in ["job.targetA.Thing is Building_WorkTable table", "job.bill.recipe != recipe",
+              "ProductionRouting.ForBill(bench, bill, recipe)", "AssetOwnership.SetOwner(t, context.owner)",
+              "ProductionRouting.RecordOutput(t, context.order)"]:
+    assert token in ctx, token
 assert a.count("ProductionRouting.CanStack(__instance, __0)") == 2
 assert "TargetMethods() => Targets()" in a and "TargetMethods() => Targets()" in p
 assert "ProductionRouting.AllowsStore(item, c, map)" in p

@@ -86,6 +86,7 @@ namespace PrivateProperty
                 typeof(Patch_IsForbidden_Thing), typeof(Patch_InAllowedArea), typeof(Patch_IsGoodStoreCell),
                 typeof(Patch_DoorPawnCanOpen), typeof(Patch_AssetSplit), typeof(Patch_AssetCanStack),
                 typeof(Patch_AssetAbsorb), typeof(Patch_AssetSpawn), typeof(Patch_AssetDespawn), typeof(Patch_AssetRecipe), typeof(Patch_WorktableOutputGizmos),
+                typeof(Patch_RecipeFinishToil), typeof(Patch_RecipeEarlyProduct), typeof(Patch_RecipePostProcessProduct),
                 typeof(Patch_GetFood_PreferShop), typeof(Patch_OptimizeApparel_Shopping), typeof(Patch_JobGiver_Work_PreferEmployer),
                 typeof(Patch_Demand_Ingested), typeof(Patch_Demand_RecipeConsumption), typeof(Patch_Demand_Construction),
                 typeof(ProductionIngredients), typeof(Patch_ProductionBillJob), typeof(Patch_RawDriver), typeof(Patch_RawProduct), typeof(RawSow)
@@ -105,6 +106,11 @@ namespace PrivateProperty
                     lines.Add((installed.Contains(t) ? "PP_DiagnosticsOK" : "PP_DiagnosticsCheck").Translate() + "  " + t.Name);
             }
             catch (Exception e) { lines.Add("PP_DiagnosticsInspectionFailed".Translate(e.GetBaseException().Message)); }
+            lines.Add("");
+            lines.Add("PP_RecipeOutputTitle".Translate());
+            var recipeTrace = GameComponent_Assets.Instance?.RecipeTrace(map).ToList();
+            if (recipeTrace == null || recipeTrace.Count == 0) lines.Add("PP_RecipeOutputNoTrace".Translate());
+            else lines.AddRange(recipeTrace);
             lines.Add("");
             lines.Add("PP_DiagnosticsPawnWorkTitle".Translate());
             if (map != null)
