@@ -415,4 +415,6 @@
   <PP_StockExportNoSettings>Export store has no storage settings</PP_StockExportNoSettings>
   <PP_StockExportDefFilter>Export filter rejects this item definition</PP_StockExportDefFilter>
   <PP_StockExportSettingsReject>Definition and stack pass the filter, but vanilla storage settings reject this item</PP_StockExportSettingsReject>
+  <PP_RawRetryTrace>  Raw jobs: {0} immediate failures/denied starts; last {1}, target {2}, reason {3} @ {4}; target cooldown {5} ticks</PP_RawRetryTrace>
+  <PP_RawAccessDenied>Resource extraction permission denied</PP_RawAccessDenied>
 </LanguageData>

@@ -61,7 +61,10 @@ namespace PrivateProperty
             if (!RawSupply.PrivatePlot(area)) return true;
             if (!RawSupply.Authorized(area, pawn))
             {
-                pawn.jobs.EndCurrentJob(JobCondition.Incompletable);
+                RawWorkSafety.RecordFailure(pawn, job, "PP_RawAccessDenied".Translate().ToString());
+                // Access changed after issue. Let the tracker find work on the next
+                // tick instead of recursively issuing another denied job now.
+                pawn.jobs.EndCurrentJob(JobCondition.Incompletable, false);
                 return false;
             }
             // Do not stop a previously issued valid sow just because the next snapshot changed.

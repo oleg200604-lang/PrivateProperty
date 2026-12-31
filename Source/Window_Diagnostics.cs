@@ -89,7 +89,8 @@ namespace PrivateProperty
                 typeof(Patch_RecipeFinishToil), typeof(Patch_RecipeEarlyProduct), typeof(Patch_RecipePostProcessProduct),
                 typeof(Patch_GetFood_PreferShop), typeof(Patch_OptimizeApparel_Shopping), typeof(Patch_JobGiver_Work_PreferEmployer),
                 typeof(Patch_Demand_Ingested), typeof(Patch_Demand_RecipeConsumption), typeof(Patch_Demand_Construction),
-                typeof(ProductionIngredients), typeof(Patch_ProductionBillJob), typeof(Patch_RawDriver), typeof(Patch_RawProduct), typeof(RawSow)
+                typeof(ProductionIngredients), typeof(Patch_ProductionBillJob), typeof(Patch_RawDriver), typeof(Patch_RawProduct), typeof(RawSow), typeof(Patch_RawHasCell), typeof(Patch_RawJobCell),
+                typeof(Patch_RawHasThing), typeof(Patch_RawJobThing), typeof(Patch_RawImmediateFailure)
             };
             try
             {
@@ -115,7 +116,11 @@ namespace PrivateProperty
             lines.Add("PP_DiagnosticsPawnWorkTitle".Translate());
             if (map != null)
                 foreach (Pawn pawn in map.mapPawns.FreeColonistsSpawned.OrderBy(p => p.thingIDNumber))
-                    lines.AddRange(WorkDecisionTrace.Describe(pawn));
+                    {
+                        lines.AddRange(WorkDecisionTrace.Describe(pawn));
+                        string raw = RawWorkSafety.Describe(pawn);
+                        if (raw != null) lines.Add(raw);
+                    }
             lines.Add("");
             lines.Add("PP_OrdersTitle".Translate());
             foreach (var o in (GameComponent_Orders.Instance?.Orders ?? new List<ProductionOrder>()).Where(o =>

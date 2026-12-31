@@ -22,13 +22,18 @@ foreach (var h in m.TypeDefinitions)
     if (name == "Pawn")
         Console.WriteLine("Pawn declared interfaces: " + string.Join(", ",
             t.GetInterfaceImplementations().Select(i => Name(m.GetInterfaceImplementation(i).Interface))));
-    if (name != "GenRecipe" && name != "Toils_Recipe" && name != "ThingMaker") continue;
+    if (name != "GenRecipe" && name != "Toils_Recipe" && name != "ThingMaker" &&
+        name != "WorkGiver_GrowerHarvest" && name != "WorkGiver_GrowerSow" && name != "WorkGiver_Scanner" &&
+        name != "WorkGiver_PlantsCut" && name != "WorkGiver_Miner" && name != "JobDriver" && name != "Pawn_JobTracker" &&
+        name != "ThinkResult" && name != "ZoneManager") continue;
     foreach (var mh in t.GetMethods())
     {
         var method = m.GetMethodDefinition(mh);
         string n = m.GetString(method.Name);
         if (n != "MakeRecipeProducts" && n != "PostProcessProduct" &&
-            n != "FinishRecipeAndStartStoringProduct" && n != "MakeThing") continue;
+            n != "FinishRecipeAndStartStoringProduct" && n != "MakeThing" &&
+            n != "HasJobOnCell" && n != "JobOnCell" && n != "HasJobOnThing" && n != "JobOnThing" &&
+            n != "EndJobWith" && n != "EndCurrentJob" && n != "get_Job" && n != "ZoneAt") continue;
         Console.WriteLine(name + "." + n + "(" + string.Join(", ", method.GetParameters()
             .Select(ph => m.GetParameter(ph)).Where(p => p.SequenceNumber != 0)
             .OrderBy(p => p.SequenceNumber).Select(p => m.GetString(p.Name))) + ")");
