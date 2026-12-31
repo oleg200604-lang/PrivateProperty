@@ -130,13 +130,14 @@ namespace PrivateProperty
 
         internal static float FoodOfferValue(Pawn pawn, Thing t, ShopStore shop)
         {
+            if (shop == null && ProductionRecovery.ReservedFood(t, pawn)) return 0f;
             using (RetailCheck.Enter(pawn, shop, t)) return FoodValue(pawn, t);
         }
 
         private static bool IsFreeFood(Pawn pawn, Thing t)
         {
             if (t == null || t.Destroyed || FoodValue(pawn, t) <= 0f ||
-                !AssetOwnership.CanUse(t, pawn)) return false;
+                !AssetOwnership.CanUse(t, pawn) || ProductionRecovery.ReservedFood(t, pawn)) return false;
             if (!t.Spawned) return pawn.inventory?.innerContainer.Contains(t) == true;
             return t.Map == pawn.Map && !t.IsForbidden(pawn) && !ShopUtility.BlockOrdinaryUse(t, pawn) &&
                 !BankUtility.IsInVault(t) && pawn.CanReserve(t) && pawn.CanReach(t, PathEndMode.Touch, Danger.Some);

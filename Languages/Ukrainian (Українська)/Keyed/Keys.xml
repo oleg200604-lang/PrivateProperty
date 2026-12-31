@@ -371,4 +371,9 @@
   <PP_DiagnosticsPawnWork>{0}: робота {1}; тривалість {2} тіків; клітинка {3}; несе {4}; ситість {5}%; відпочинок {6}%</PP_DiagnosticsPawnWork>
   <PP_DiagnosticsPawnSearch>  Остання додаткова робота: {0} / {1} @ {2}; останній перехід до ванільного пошуку @ {3}</PP_DiagnosticsPawnSearch>
   <PP_DiagnosticsPawnWorkIssue>  {0}: {1} @ {2}; пауза {3} тіків</PP_DiagnosticsPawnWorkIssue>
+  <PP_OrderWaitingOutputRouting>Готовий товар ще не на експортному складі</PP_OrderWaitingOutputRouting>
+  <PP_OrderRearmedProduction>Бракує продукції: виробниче завдання відновлено</PP_OrderRearmedProduction>
+  <PP_OrderRecoveryError>Помилка звірки виробничого замовлення</PP_OrderRecoveryError>
+  <PP_DiagnosticsProductionRecovery>  Не оплачено {0}; виділено {1}; готовий поза експортом/у руках {2}; відновлень завдання {3}; останнє в тік {4}</PP_DiagnosticsProductionRecovery>
+  <PP_DiagnosticsBillSuspended>Завдання призупинене; не відновлюється автоматично</PP_DiagnosticsBillSuspended>
 </LanguageData>

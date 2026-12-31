@@ -14,7 +14,7 @@ namespace PrivateProperty
     {
         internal const int MaxChain = 3;
         private const int MaxBatch = 60;
-        private const int MaxRuns = 10;
+        internal const int MaxRuns = 10;
         private const int Interval = GenDate.TicksPerHour * 6;
         private const int Timeout = GenDate.TicksPerDay * 3;
         private const int RetryDelay = GenDate.TicksPerHour * 6;

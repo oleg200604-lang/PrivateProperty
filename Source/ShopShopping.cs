@@ -31,13 +31,20 @@ namespace PrivateProperty
         }
         [HarmonyTargetMethod]
         public static MethodBase TargetMethod() => FindTarget();
+        public static void Prefix(Pawn __0, out Pawn __state) => __state = ContractFoodSearch.Enter(__0);
+        public static Exception Finalizer(Exception __exception, Pawn __state)
+        {
+            ContractFoodSearch.Restore(__state);
+            return __exception;
+        }
+
         [HarmonyPriority(Priority.Last)]
         public static void Postfix(Pawn __0, ref Job __result)
         {
             Job job = ShopConsumer.FoodJob(__0, __result);
             if (job != null) __result = job;
             else if (__result?.def == JobDefOf.Ingest &&
-                ShopUtility.BlockOrdinaryUse(__result.targetA.Thing, __0))
+                (ShopUtility.BlockOrdinaryUse(__result.targetA.Thing, __0) || ProductionRecovery.ReservedFood(__result.targetA.Thing, __0)))
                 __result = null; // a desperate vanilla food search must not bypass retail payment
         }
     }
