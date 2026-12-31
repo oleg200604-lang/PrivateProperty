@@ -26,8 +26,8 @@ namespace PrivateProperty
             if (area?.map == null || seller == null) return 0;
             var map = area.map;
             long loose = map.listerThings.ThingsOfDef(o.def).Where(t => t.Spawned &&
-                PrivateZoneUtility.GetAt(t.Position, map) == area &&
-                StorageRoles.RoleOf(t.Position.GetSlotGroup(map)?.parent) != StorageRole.Export &&
+                (PrivateZoneUtility.GetAt(t.Position, map) == area || ProductionRouting.ForOutput(t) == o) &&
+                !ProductionRouting.IsExport(o, t.Position, map, t) &&
                 !BankUtility.IsInVault(t) && OutputMatches(o, t, seller)).Sum(t => (long)t.stackCount);
             long carried = map.mapPawns.FreeColonistsSpawned.Where(p => p == seller || area.IsEmployee(p))
                 .Select(p => p.carryTracker?.CarriedThing).Where(t => OutputMatches(o, t, seller))
@@ -112,6 +112,7 @@ namespace PrivateProperty
             if (pawn?.needs?.food == null || pawn.Faction != Faction.OfPlayer ||
                 pawn.needs.food.CurLevelPercentage <= .30f || item == null || !item.Spawned ||
                 !FoodPriority.IsFood(item.def) || !AssetOwnership.CanUse(item, pawn)) return false;
+            if (ProductionRouting.ForOutput(item) != null) return true;
             var area = PrivateZoneUtility.GetAt(item.Position, item.Map);
             if (area?.Owner == null || area.Owner != AssetOwnership.OwnerOf(item) || !AutoProduction.Enabled(area)) return false;
             if (PendingLoose(item, area)) return true;

@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Reflection;
+using System.Runtime.CompilerServices;
 using HarmonyLib;
 using RimWorld;
 using Verse;
@@ -14,17 +15,26 @@ namespace PrivateProperty
     {
         public Thing thing;
         public Pawn owner;
+        public int outputOrderId = -1;
         public void ExposeData()
         {
             Scribe_References.Look(ref thing, "thing");
             Scribe_References.Look(ref owner, "owner");
+            Scribe_Values.Look(ref outputOrderId, "outputOrderIdV44", -1);
         }
     }
 
     public sealed class GameComponent_Assets : GameComponent
     {
         private List<AssetRecord> saved = new List<AssetRecord>();
-        private readonly Dictionary<Thing, AssetRecord> records = new Dictionary<Thing, AssetRecord>();
+        // Thing identity must remain stable across PostMake, SpawnSetup and carrying.
+        private sealed class ThingReferenceComparer : IEqualityComparer<Thing>
+        {
+            public bool Equals(Thing a, Thing b) => ReferenceEquals(a, b);
+            public int GetHashCode(Thing t) => RuntimeHelpers.GetHashCode(t);
+        }
+        private readonly Dictionary<Thing, AssetRecord> records =
+            new Dictionary<Thing, AssetRecord>(new ThingReferenceComparer());
         private bool migrated;
         public GameComponent_Assets(Game game) { }
         public static GameComponent_Assets Instance => Current.Game?.GetComponent<GameComponent_Assets>();
@@ -149,6 +159,18 @@ namespace PrivateProperty
 
         public static void SetOwner(Thing t, Pawn owner) => GameComponent_Assets.Instance?.Set(t, owner);
 
+        internal static int OutputOrderId(Thing t)
+        {
+            var registry = GameComponent_Assets.Instance;
+            return registry != null && registry.TryGet(t, out var r) ? r.outputOrderId : -1;
+        }
+
+        internal static void SetOutputOrderId(Thing t, int id)
+        {
+            var registry = GameComponent_Assets.Instance;
+            if (registry != null && registry.TryGet(t, out var r)) r.outputOrderId = id;
+        }
+
         public static void Remember(Thing t)
         {
             var registry = GameComponent_Assets.Instance;
@@ -227,14 +249,16 @@ namespace PrivateProperty
         }
         [HarmonyTargetMethods]
         public static IEnumerable<MethodBase> TargetMethods() => AssetPatchTargets.Methods("SplitOff", typeof(Thing), typeof(int));
-        public static void Prefix(Thing __instance, out Pawn __state)
+        public static void Prefix(Thing __instance, out (Pawn owner, int outputOrderId) __state)
         {
             AssetOwnership.Remember(__instance);
-            __state = AssetOwnership.OwnerOf(__instance);
+            __state = (AssetOwnership.OwnerOf(__instance), AssetOwnership.OutputOrderId(__instance));
         }
-        public static void Postfix(Thing __result, Pawn __state)
+        public static void Postfix(Thing __result, (Pawn owner, int outputOrderId) __state)
         {
-            if (Scribe.mode == LoadSaveMode.Inactive) AssetOwnership.SetOwner(__result, __state);
+            if (Scribe.mode != LoadSaveMode.Inactive) return;
+            AssetOwnership.SetOwner(__result, __state.owner);
+            AssetOwnership.SetOutputOrderId(__result, __state.outputOrderId);
         }
     }
 
@@ -252,7 +276,7 @@ namespace PrivateProperty
         public static IEnumerable<MethodBase> TargetMethods() => AssetPatchTargets.Methods("CanStackWith", typeof(bool), typeof(Thing));
         public static void Postfix(Thing __instance, Thing __0, ref bool __result)
         {
-            if (__result && !AssetOwnership.SameOwner(__instance, __0)) __result = false;
+            if (__result && (!AssetOwnership.SameOwner(__instance, __0) || !ProductionRouting.CanStack(__instance, __0))) __result = false;
         }
     }
 
@@ -270,7 +294,7 @@ namespace PrivateProperty
         public static IEnumerable<MethodBase> TargetMethods() => AssetPatchTargets.Methods("TryAbsorbStack", typeof(bool), typeof(Thing));
         public static bool Prefix(Thing __instance, Thing __0, ref bool __result)
         {
-            if (AssetOwnership.SameOwner(__instance, __0)) return true;
+            if (AssetOwnership.SameOwner(__instance, __0) && ProductionRouting.CanStack(__instance, __0)) return true;
             __result = false;
             return false;
         }
@@ -300,28 +324,41 @@ namespace PrivateProperty
     [HarmonyPatch]
     public static class Patch_AssetRecipe
     {
-        private static MethodInfo Target() => typeof(GenRecipe).GetMethods(BindingFlags.Public | BindingFlags.Static)
-            .FirstOrDefault(m => m.Name == "MakeRecipeProducts" && m.ReturnType == typeof(IEnumerable<Thing>));
+        private static IEnumerable<MethodBase> Targets() => typeof(GenRecipe)
+            .GetMethods(BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Static)
+            .Where(m => m.Name == "MakeRecipeProducts" && m.ReturnType == typeof(IEnumerable<Thing>));
         [HarmonyPrepare]
         public static bool Prepare()
         {
-            if (Target() != null) return true;
+            if (Targets().Any()) return true;
             Log.Warning("[PrivateProperty] Recipe ownership hook unavailable.");
             return false;
         }
-        [HarmonyTargetMethod]
-        public static MethodBase TargetMethod() => Target();
+        [HarmonyTargetMethods]
+        public static IEnumerable<MethodBase> TargetMethods() => Targets();
         public static void Postfix(object[] __args, ref IEnumerable<Thing> __result)
         {
+            if (__result == null || Scribe.mode != LoadSaveMode.Inactive) return;
+            RecipeDef recipe = __args.OfType<RecipeDef>().FirstOrDefault();
+            Pawn worker = __args.OfType<Pawn>().FirstOrDefault(p => p.CurJob?.def?.defName == "DoBill" &&
+                p.CurJob.bill != null && p.CurJob.bill.recipe == recipe);
             Thing bench = __args.OfType<Thing>().FirstOrDefault(t => t is IBillGiver);
-            if (bench == null || __result == null || !AssetOwnership.Trackable(bench)) return;
-            __result = Assign(__result, AssetOwnership.OwnerOf(bench));
+            Thing jobBench = worker?.CurJob?.targetA.Thing;
+            // Some 1.7 recipe calls no longer pass a physical IBillGiver.
+            // Use the executing bill and its actual worktable, never the drop cell.
+            if (bench == null && jobBench is Building_WorkTable) bench = jobBench;
+            if (bench == null || !AssetOwnership.Trackable(bench)) return;
+            Bill bill = __args.OfType<Bill>().FirstOrDefault() ??
+                (bench == jobBench ? worker?.CurJob?.bill : null);
+            var order = ProductionRouting.ForBill(bench, bill, recipe);
+            __result = Assign(__result, AssetOwnership.OwnerOf(bench), order);
         }
-        private static IEnumerable<Thing> Assign(IEnumerable<Thing> products, Pawn owner)
+        private static IEnumerable<Thing> Assign(IEnumerable<Thing> products, Pawn owner, ProductionOrder order)
         {
             foreach (Thing t in products)
             {
                 AssetOwnership.SetOwner(t, owner);
+                ProductionRouting.RecordOutput(t, order);
                 yield return t;
             }
         }
