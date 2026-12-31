@@ -184,4 +184,18 @@ Check(AdmissionRules.MayUse(true,true,true,false), "paid guest can use even afte
 Check(!AdmissionRules.MayUse(true,true,false,true), "denied physical crossing does not grant use");
 Check(AdmissionRules.MayUse(true,false,false,false), "no retroactive fee for initial occupant");
 Console.WriteLine("18 executable hiring and admission checks passed (no game engine).");
+// v52: a rejected phantom Harvest cannot be the selection that prevents Sow.
+Check(!RawJobTargetRules.Valid("Harvest",false,false), "empty harvest target rejected");
+Check(!RawJobTargetRules.Valid("Harvest",true,false), "harvest needs a real plant, not empty soil");
+Check(RawJobTargetRules.Valid("Harvest",true,true), "real plant target accepted");
+Check(!RawJobTargetRules.Valid("HarvestDesignated",true,false), "designated harvest needs plant");
+Check(!RawJobTargetRules.Valid("CutPlant",true,false), "cutting needs plant");
+Check(RawJobTargetRules.Valid("Sow",true,false), "valid sow cell permitted");
+Check(!RawJobTargetRules.Valid("Sow",false,false), "invalid sow rejected");
+Check(RawJobTargetRules.Valid("Mine",true,false), "mine cell preserved");
+var candidates = new[] { (job: "Harvest", target: false, plant: false),
+    (job: "Harvest", target: true, plant: false), (job: "Sow", target: true, plant: false) };
+Check(candidates.First(c => RawJobTargetRules.Valid(c.job,c.target,c.plant)).job == "Sow",
+    "search continues past phantom harvest to sow");
+Console.WriteLine("9 executable raw target and search progression checks passed (no game engine).");
 record Food(string Name, bool Affordable, bool Feasible);

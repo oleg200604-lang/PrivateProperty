@@ -17,5 +17,5 @@ assert "orders.Count == 0" not in work and "CropWork(g.Key, g.Value, area.map)" 
 assert "PlantUtility.GrowthSeasonNow" in r and "fertilityMin" in r
 assert "AssetOwnership.SetOwner(__result, c.owner)" in (s/"RawOwnership.cs").read_text()
 assert "RawWorkSafety.TryIssue" in (s/"Employment.cs").read_text()
-assert 'lines.Add("PrivateProperty v51")' in (s/"Window_Diagnostics.cs").read_text()
+assert 'lines.Add("PrivateProperty v52")' in (s/"Window_Diagnostics.cs").read_text()
 print("v51 standing vanilla crop instruction, independent farm workload, rights, forecast cleanup and build stamp checked.")

@@ -528,7 +528,13 @@ namespace PrivateProperty
             {
                 WorkGiver_Scanner scanner = givers[i] as WorkGiver_Scanner;
                 // Contract deliveries have their own scoped path/reservation check above this search.
-                if (scanner == null || scanner is WorkGiver_DeliverOrders || scanner.ShouldSkip(pawn, false)) continue;
+                if (scanner == null || scanner is WorkGiver_DeliverOrders) continue;
+                bool sowing = RawScannerTargets.IsGrowerSow(scanner);
+                if (scanner.ShouldSkip(pawn, false))
+                {
+                    if (sowing) RawWorkSafety.NoteSowSearch(pawn, area, true, 0, 0, 0, 0, false);
+                    continue;
+                }
 
                 if (scanner.def.scanThings)
                 {
@@ -546,24 +552,36 @@ namespace PrivateProperty
                             if (!scanner.AllowUnreachable && !pawn.CanReach(t, scanner.PathEndMode, scanner.MaxPathDanger(pawn))) continue;
                             if (!scanner.HasJobOnThing(pawn, t, false)) continue;
                             Job job = scanner.JobOnThing(pawn, t, false);
-                            if (job != null) { if (job.workGiverDef == null) job.workGiverDef = scanner.def; return job; }
+                            if (job != null && RawWorkSafety.CandidateAllowed(pawn, job))
+                            { if (job.workGiverDef == null) job.workGiverDef = scanner.def; return job; }
                         }
                 }
 
+                int scoped = 0, allowed = 0, reachable = 0, available = 0;
                 if (scanner.def.scanCells)
                 {
                     IEnumerable<IntVec3> cells = scanner.PotentialWorkCellsGlobal(pawn);
                     if (cells != null)
                         foreach (IntVec3 c in cells.ToList())
                         {
-                            if (!c.InBounds(pawn.Map) || PrivateZoneUtility.GetAt(c, pawn.Map) != area ||
-                                !ForbidUtility.InAllowedArea(c, pawn)) continue;
+                            if (!c.InBounds(pawn.Map) || PrivateZoneUtility.GetAt(c, pawn.Map) != area) continue;
+                            scoped++;
+                            if (!ForbidUtility.InAllowedArea(c, pawn)) continue;
+                            allowed++;
                             if (!scanner.AllowUnreachable && !pawn.CanReach(c, scanner.PathEndMode, scanner.MaxPathDanger(pawn))) continue;
+                            reachable++;
                             if (!scanner.HasJobOnCell(pawn, c, false)) continue;
+                            available++;
                             Job job = scanner.JobOnCell(pawn, c, false);
-                            if (job != null) { if (job.workGiverDef == null) job.workGiverDef = scanner.def; return job; }
+                            // Do not stop scanning at a phantom Harvest (no target)
+                            // or another invalid/blocked raw candidate.
+                            if (job == null || !RawWorkSafety.CandidateAllowed(pawn, job)) continue;
+                            if (job.workGiverDef == null) job.workGiverDef = scanner.def;
+                            if (sowing) RawWorkSafety.NoteSowSearch(pawn, area, false, scoped, allowed, reachable, available, true);
+                            return job;
                         }
                 }
+                if (sowing) RawWorkSafety.NoteSowSearch(pawn, area, false, scoped, allowed, reachable, available, false);
             }
             return null;
         }
