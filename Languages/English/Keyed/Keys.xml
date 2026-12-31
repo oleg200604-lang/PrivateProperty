@@ -396,4 +396,11 @@
   <PP_OutputNoBills>No bills. Add one using the normal Bills tab.</PP_OutputNoBills>
   <PP_OutputContractLocked>Market order: {0} (locked)</PP_OutputContractLocked>
   <PP_OutputContractTip>Signed orders produce property of the supplier until payment. This override cannot be changed.</PP_OutputContractTip>
+  <PP_InputLiveSummary>Live workshop inputs: tick {0}; contracts {1}; shortages without incoming order {2}; orders created {3}</PP_InputLiveSummary>
+  <PP_InputLiveDetail>  #{0} / {1} / {2}: missing from stock {3}; incoming {4}; still missing {5} — {6}</PP_InputLiveDetail>
+  <PP_InputLiveNoStore>No compatible input store or no room</PP_InputLiveNoStore>
+  <PP_InputLiveLimit>Concurrent order limit reached</PP_InputLiveLimit>
+  <PP_InputLiveOrdered>Already ordered; waiting for delivery</PP_InputLiveOrdered>
+  <PP_InputLiveCooldown>Waiting for retry after cancellation</PP_InputLiveCooldown>
+  <PP_InputLiveCreated>Input order #{0} created, {1} units</PP_InputLiveCreated>
 </LanguageData>

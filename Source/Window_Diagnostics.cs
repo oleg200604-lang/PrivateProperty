@@ -74,6 +74,13 @@ namespace PrivateProperty
             }
             if (market?.ProcurementError != null) lines.Add("PP_DiagnosticsProcurement".Translate(market.ProcurementError));
             lines.Add("");
+            var orderComponent = GameComponent_Orders.Instance;
+            if (map != null && orderComponent != null && orderComponent.InputScans.TryGetValue(map.uniqueID, out var inputScan))
+            {
+                lines.Add("PP_InputLiveSummary".Translate(inputScan.tick, inputScan.contracts, inputScan.shortages, inputScan.created));
+                lines.AddRange(inputScan.lines);
+                lines.Add("");
+            }
             lines.Add("PP_DiagnosticsHooks".Translate());
             Type[] expected = {
                 typeof(Patch_IsForbidden_Thing), typeof(Patch_InAllowedArea), typeof(Patch_IsGoodStoreCell),

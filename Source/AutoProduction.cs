@@ -167,11 +167,14 @@ namespace PrivateProperty
                             // Existing snapshots already subtract inventory/order commitments. Additionally
                             // suppress duplicate orders and newly delivered goods waiting to be hauled.
                             int max = RetailCeiling(shop, row.def);
-                            TryCreate(comp, shop.Owner, shop.parent, null, null, row, max, now);
+                            TryCreate(comp, shop.Owner, shop.parent, null, null, row, max, now, out _);
                         }
                     }
                     foreach (PropertyArea area in OrderUtility.Enterprises().Where(a => a.map == map && Enabled(a)).OrderBy(a => a.id))
                     {
+                        // Active automatic manufacturing has its own live-input pass
+                        // below. Do not issue a second order against a stale hourly row.
+                        if (comp.Orders.Any(o => ProductionRecovery.Manufacturing(o) && o.Supplier() == area)) continue;
                         ProductionOrder parent = comp.Orders.Where(o => Active(o) && o.status == OrderStatus.Accepted &&
                             o.Supplier() == area && !o.stockOnly && !o.rawProduction).OrderBy(o => o.id).FirstOrDefault();
                         foreach (DemandRow row in rows.Where(r => r.scope == "W:" + area.id)
@@ -181,13 +184,90 @@ namespace PrivateProperty
                             var store = OrderUtility.StoresIn(area, StorageRole.None).FirstOrDefault(p =>
                                 p.GetStoreSettings()?.filter.Allows(row.def) == true && HasRoom(p, row.def));
                             if (store == null) continue;
-                            TryCreate(comp, area.Owner, store, area, parent, row, InputCeiling(area, row.def), now);
+                            TryCreate(comp, area.Owner, store, area, parent, row, InputCeiling(area, row.def), now, out _);
                         }
                     }
                 }
             }
             catch (Exception e) { Log.Warning("[PrivateProperty] v23 procurement scan failed: " + e.GetBaseException().Message); }
         }
+        internal sealed class InputScanStatus
+        {
+            internal int tick, contracts, shortages, created;
+            internal readonly List<string> lines = new List<string>();
+        }
+
+        internal static bool FastWorkshopOrder(ProductionOrder o) =>
+            o != null && o.automatic && o.buyerAreaId >= 0;
+
+        // Only signed production contracts are checked on the fast path.
+        // Retail targets, prices, forecasts and ordinary speculative procurement
+        // keep their old cadence. One physical pool is shared across contracts.
+        internal static void RefreshWorkshopInputs(GameComponent_Orders comp, int now)
+        {
+            if (GameComponent_Bank.Instance == null || GameComponent_Market.Instance == null) return;
+            comp.InputScans.Clear();
+            foreach (Map map in Find.Maps.Where(m => m.IsPlayerHome))
+                comp.InputScans[map.uniqueID] = new InputScanStatus { tick = now };
+            var parents = comp.Orders.Where(ProductionRecovery.Manufacturing)
+                .Where(o => OrderUtility.SourceValid(o) && BuyerEnabled(o) && Enabled(o.Supplier()))
+                .OrderBy(o => o.id).GroupBy(o => o.Supplier()).ToList();
+            foreach (var group in parents)
+            {
+                var area = group.Key;
+                if (area?.map == null || !comp.InputScans.TryGetValue(area.map.uniqueID, out var report)) continue;
+                try
+                {
+                    var pool = InputThings(area).Where(t => !BankUtility.IsInVault(t)).ToDictionary(t => t, t => t.stackCount);
+                    var stores = OrderUtility.StoresIn(area, StorageRole.None);
+                    foreach (var parent in group)
+                    {
+                        report.contracts++;
+                        foreach (var row in DemandSampler.ContractInputShortages(parent, pool)
+                            .OrderByDescending(r => r.procurement).ThenBy(r => r.def.defName))
+                        {
+                            if (InChain(comp, parent, row.def)) continue;
+                            long need = (long)Math.Ceiling(row.procurement);
+                            // Existing live child orders (including already-paid physical
+                            // shipments) block duplicates across all input stores.
+                            var existing = comp.Orders.Where(o => Active(o) && o.def == row.def &&
+                                o.buyerMapId == area.map.uniqueID && o.buyerAreaId == area.id).ToList();
+                            long incoming = existing.Sum(o => (long)o.Remaining + o.shipmentCount);
+                            long missing = WorkshopInputTiming.Missing(need, 0, incoming);
+                            string detail;
+                            if (missing <= 0 || existing.Count > 0)
+                                detail = "PP_InputLiveOrdered".Translate().ToString();
+                            else
+                            {
+                                report.shortages++;
+                                row.procurement = missing;
+                                var store = stores.FirstOrDefault(p => p.GetStoreSettings()?.filter.Allows(row.def) == true && HasRoom(p, row.def));
+                                if (store == null) detail = "PP_InputLiveNoStore".Translate().ToString();
+                                else
+                                {
+                                    var child = TryCreate(comp, area.Owner, store, area, parent, row,
+                                        InputCeiling(area, row.def), now, out string why);
+                                    if (child != null)
+                                    {
+                                        report.created++;
+                                        detail = "PP_InputLiveCreated".Translate(child.id, child.quantity).ToString();
+                                    }
+                                    else detail = (why ?? "PP_OrderBlockedInputs").Translate().ToString();
+                                }
+                            }
+                            if (report.lines.Count < 20) report.lines.Add("PP_InputLiveDetail".Translate(
+                                parent.id, area.label, row.def.LabelCap, need, incoming, missing, detail).ToString());
+                        }
+                    }
+                }
+                catch (Exception e)
+                {
+                    if (report.lines.Count < 20) report.lines.Add("PP_DiagnosticsInspectionFailed".Translate(e.GetBaseException().Message));
+                    Log.Warning("[PrivateProperty] v46 live input scan failed: " + e.GetBaseException().Message);
+                }
+            }
+        }
+
         private static bool ObsoleteBabyFoodForecast(ProductionOrder o)
         {
             if (o.buyerAreaId >= 0 || o.parentOrderId >= 0 || o.delivered > 0 ||
@@ -218,23 +298,32 @@ namespace PrivateProperty
                     things.Any(t => t.def == def && t.stackCount < def.stackLimit);
             });
         }
-        private static void TryCreate(GameComponent_Orders comp, Pawn buyer, ISlotGroupParent store, PropertyArea area,
-            ProductionOrder parent, DemandRow row, int ceiling, int now)
+        private static ProductionOrder TryCreate(GameComponent_Orders comp, Pawn buyer, ISlotGroupParent store, PropertyArea area,
+            ProductionOrder parent, DemandRow row, int ceiling, int now, out string why)
         {
+            why = null;
             string key = StorageRoles.KeyOf(store);
-            if (key == null || !HasRoom(store, row.def) || !AssetOwnership.ValidOwner(buyer)) return;
-            if (comp.Orders.Count(o => Active(o) && o.automatic && o.destKey == key) >= 4) return;
+            if (key == null || !HasRoom(store, row.def) || !AssetOwnership.ValidOwner(buyer))
+            { why = "PP_InputLiveNoStore"; return null; }
+            if (comp.Orders.Count(o => Active(o) && o.automatic && o.destKey == key) >= 4)
+            { why = "PP_InputLiveLimit"; return null; }
             Map map = StorageRoles.MapOf(store);
-            if (map == null || area == null && !HasBabyFoodDemand(map, key, row.def)) return;
-            if (comp.Orders.Any(o => o.def == row.def && (o.destKey == key || area != null &&
-                o.buyerMapId == map.uniqueID && o.buyerAreaId == area.id) &&
-                (Active(o) || o.automatic && o.status == OrderStatus.Cancelled && now - Math.Max(o.createdTick, o.lastProgressTick) < RetryDelay))) return;
+            if (map == null || area == null && !HasBabyFoodDemand(map, key, row.def))
+            { why = "PP_InputLiveNoStore"; return null; }
+            bool signedInput = area != null && ProductionRecovery.Manufacturing(parent);
+            var same = comp.Orders.Where(o => o.def == row.def && (o.destKey == key || area != null &&
+                o.buyerMapId == map.uniqueID && o.buyerAreaId == area.id)).ToList();
+            if (same.Any(Active)) { why = "PP_InputLiveOrdered"; return null; }
+            if (same.Any(o => o.automatic && o.status == OrderStatus.Cancelled &&
+                WorkshopInputTiming.CancelCooldown(now, Math.Max(o.createdTick, o.lastProgressTick), RetryDelay,
+                    signedInput, o.cancelledByPlayer, parent != null && o.parentOrderId == parent.id)))
+            { why = "PP_InputLiveCooldown"; return null; }
             // Do not order while purchased stock is in transit / loose in the buyer's plot.
             PropertyArea plot = area ?? new ShopStore(store).Shop;
             if (area == null && plot != null && plot.cells.Where(c => c.InBounds(map))
                 .SelectMany(c => map.thingGrid.ThingsListAt(c)).Distinct().Where(t => t.def == row.def &&
                     AssetOwnership.OwnerOf(t) == buyer && StorageRoles.RoleOf(t.Position.GetSlotGroup(map)?.parent) == StorageRole.None)
-                .Sum(t => (long)t.stackCount) >= Math.Ceiling(row.procurement)) return;
+                .Sum(t => (long)t.stackCount) >= Math.Ceiling(row.procurement)) { why = "PP_InputLiveOrdered"; return null; }
             bool preferInternal = !comp.Orders.Any(o => o.internalTransfer && o.status == OrderStatus.Cancelled &&
                 o.destKey == key && o.def == row.def && now - Math.Max(o.createdTick, o.lastProgressTick) < Timeout) &&
                 HasOwnSupply(comp, map, plot, buyer, row.def);
@@ -244,7 +333,7 @@ namespace PrivateProperty
             float investment = parent != null || preferInternal ? 1f :
                 Mathf.Clamp(EconomicBehavior.Factor(buyer, EconomicFactor.Investment), .25f, 1f);
             int quantity = (int)Math.Min(MaxBatch, Math.Min(Math.Max(0, Math.Ceiling(row.procurement * investment)), capacity));
-            if (quantity <= 0) return;
+            if (quantity <= 0) { why = "PP_OrderBlockedBudget"; return null; }
             var order = comp.Create(row.def, quantity, buyer, key);
             order.automatic = true;
             order.buyerMapId = map.uniqueID;
@@ -253,6 +342,7 @@ namespace PrivateProperty
             order.internalTransfer = preferInternal;
             order.offerPerUnit = order.maxPerUnit = preferInternal ? 0 : ceiling;
             order.lastProgressTick = now;
+            return order;
         }
         private static int AvailableExport(GameComponent_Orders comp, PropertyArea area, ProductionOrder order)
         {

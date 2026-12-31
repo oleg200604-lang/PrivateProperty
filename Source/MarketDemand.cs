@@ -747,11 +747,37 @@ namespace PrivateProperty
                 .ToDictionary(t => t, t => availableUnits.TryGetValue(t, out int left) ? left : t.stackCount);
             SampleBills(day, "W:" + area.id, OrderUtility.BenchesIn(area), remaining);
         }
-        private static void SampleBills(DemandDay day, string scope, IEnumerable<Building_WorkTable> benches, Dictionary<Thing, int> remaining)
+        // A temporary view of the same shortage calculation used by the market UI.
+        // Only the precisely identified signed bills are included. Never commit a
+        // new observation or mutate MarketDemand history from the fast scheduler.
+        internal static List<DemandRow> ContractInputShortages(ProductionOrder order, Dictionary<Thing, int> pool)
+        {
+            var area = order.Supplier();
+            if (area?.map == null) return new List<DemandRow>();
+            var bills = ProductionWorkforce.ContractBills(order).ToList();
+            var allowed = new HashSet<Bill>(bills.Select(b => (Bill)b.bill));
+            // An ingredient already being carried for this exact bill is not a new
+            // shortage. Count it once, never a worker's personal inventory.
+            foreach (var pawn in area.map.mapPawns.FreeColonistsSpawned)
+            {
+                if (pawn.CurJob?.def?.defName != "DoBill" || !allowed.Contains(pawn.CurJob.bill)) continue;
+                Thing carried = pawn.carryTracker?.CarriedThing;
+                if (carried != null && !carried.Destroyed && AssetOwnership.OwnerOf(carried) == area.Owner &&
+                    !pool.ContainsKey(carried)) pool[carried] = carried.stackCount;
+            }
+            string scope = "W:" + area.id;
+            var scratch = new DemandDay();
+            SampleBills(scratch, scope, bills.Select(b => b.bench).Distinct(), pool, allowed);
+            return scratch.rows.Where(r => r.scope == scope && r.def != null && r.procurement > 0).ToList();
+        }
+
+        private static void SampleBills(DemandDay day, string scope, IEnumerable<Building_WorkTable> benches, Dictionary<Thing, int> remaining,
+            ISet<Bill> only = null)
         {
             foreach (Building_WorkTable bench in benches.OrderBy(b => b.thingIDNumber))
                 foreach (Bill_Production bill in bench.BillStack.Bills.OfType<Bill_Production>())
                 {
+                    if (only != null && !only.Contains(bill)) continue;
                     RecipeDef recipe = bill.recipe;
                     if (recipe == null || !recipe.AvailableNow || bill.suspended || !bill.ShouldDoNow() || recipe.ingredients == null) continue;
                     // One next cycle per active bill; count mode forecasts at most 10.
