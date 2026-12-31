@@ -8,6 +8,7 @@
     <Compile Include="../../Source/FoodSelection.cs" Link="FoodSelection.cs" />
     <Compile Include="../../Source/RecipeLaborRules.cs" Link="RecipeLaborRules.cs" />
     <Compile Include="../../Source/JobRetryGate.cs" Link="JobRetryGate.cs" />
+    <Compile Include="../../Source/ProductionRecoveryMath.cs" Link="ProductionRecoveryMath.cs" />
     <Compile Include="../../Source/ReadMemo.cs" Link="ReadMemo.cs" />
   </ItemGroup>
 </Project>

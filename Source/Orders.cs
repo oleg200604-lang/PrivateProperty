@@ -52,6 +52,7 @@ namespace PrivateProperty
         public List<RawDesignation> rawMarks = new List<RawDesignation>();
         public List<IntVec3> rawGrowCells = new List<IntVec3>();
         public int buyerMapId = -1, buyerAreaId = -1, parentOrderId = -1, lastProgressTick;
+        public int rearmCount, lastRearmTick = -1;
         public string sourceStoreKey;
         public bool quotedVariant;
         public ThingDef quotedStuff;
@@ -105,6 +106,8 @@ namespace PrivateProperty
             Scribe_Values.Look(ref buyerAreaId, "buyerAreaId", -1);
             Scribe_Values.Look(ref parentOrderId, "parentOrderId", -1);
             Scribe_Values.Look(ref lastProgressTick, "lastProgressTick");
+            Scribe_Values.Look(ref rearmCount, "rearmCountV43", 0);
+            Scribe_Values.Look(ref lastRearmTick, "lastRearmTickV43", -1);
             Scribe_Values.Look(ref sourceStoreKey, "sourceStoreKey");
             Scribe_Values.Look(ref quotedVariant, "quotedVariantV30");
             Scribe_Defs.Look(ref quotedStuff, "quotedStuffV30");
@@ -521,9 +524,20 @@ namespace PrivateProperty
                     if (remaining <= 0) break;
                 }
                 if (o.InTransit) { o.ready = 0; continue; }
+                int previousReady = o.ready;
                 o.ready = o.Remaining - remaining;
+                if (o.ready > previousReady && o.automatic) o.lastProgressTick = Find.TickManager.TicksGame;
                 o.planningReason = o.ready > 0 ? "PP_OrderReadyStock" : o.rawProduction ? "PP_OrderWaitingCrop" :
                     o.stockOnly ? "PP_OrderWaitingStock" : "PP_OrderWaitingProduction";
+                // A finished repeat-count bill is not a fulfilled contract: meals can
+                // be eaten, destroyed or lost before the buyer collects them.
+                if (ProductionRecovery.Manufacturing(o))
+                    try { ProductionRecovery.Reconcile(o, Find.TickManager.TicksGame); }
+                    catch (Exception e)
+                    {
+                        o.planningReason = "PP_OrderRecoveryError";
+                        o.planningDetail = e.GetBaseException().Message;
+                    }
                 if (o.ready > 0)
                 {
                     if (o.payBlockedUntil > Find.TickManager.TicksGame) continue;

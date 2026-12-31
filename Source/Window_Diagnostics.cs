@@ -134,6 +134,9 @@ namespace PrivateProperty
                 }
                 if (!o.rawProduction && !o.stockOnly)
                 {
+                    if (ProductionRecovery.Manufacturing(o))
+                        lines.Add("PP_DiagnosticsProductionRecovery".Translate(o.Remaining, o.ready,
+                            ProductionRecovery.PendingOutput(o), o.rearmCount, o.lastRearmTick));
                     var bills = ProductionWorkforce.ContractBills(o).ToList();
                     if (bills.Count == 0 && o.ready == 0)
                         lines.Add("  " + "PP_WorkforceMissingBill".Translate());
@@ -142,6 +145,7 @@ namespace PrivateProperty
                         bool ok = ProductionWorkforce.CanMake(o.Supplier(), b.bench, b.bill.recipe, out string why);
                         lines.Add("PP_DiagnosticsBill".Translate(b.bench.LabelCap, b.bill.recipe.LabelCap,
                             b.bill.repeatCount, ok ? "PP_WorkforceQualified".Translate().ToString() : why));
+                        if (b.bill.suspended) lines.Add("  " + "PP_DiagnosticsBillSuspended".Translate());
                     }
                 }
                 if (o.ready == 0 || o.rawProduction)

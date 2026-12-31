@@ -371,4 +371,9 @@
   <PP_DiagnosticsPawnWork>{0}: job {1}; age {2} ticks; cell {3}; carrying {4}; food {5}%; rest {6}%</PP_DiagnosticsPawnWork>
   <PP_DiagnosticsPawnSearch>  Last optional job: {0} / {1} @ {2}; last vanilla fallback @ {3}</PP_DiagnosticsPawnSearch>
   <PP_DiagnosticsPawnWorkIssue>  {0}: {1} @ {2}; cooldown {3} ticks</PP_DiagnosticsPawnWorkIssue>
+  <PP_OrderWaitingOutputRouting>Finished output not yet in export storage</PP_OrderWaitingOutputRouting>
+  <PP_OrderRearmedProduction>Missing output: original production bill restarted</PP_OrderRearmedProduction>
+  <PP_OrderRecoveryError>Production reconciliation error</PP_OrderRecoveryError>
+  <PP_DiagnosticsProductionRecovery>  Unpaid {0}; allocated {1}; finished outside export/in hands {2}; bill restarts {3}; last restart tick {4}</PP_DiagnosticsProductionRecovery>
+  <PP_DiagnosticsBillSuspended>Bill manually or automatically suspended; not restarted</PP_DiagnosticsBillSuspended>
 </LanguageData>

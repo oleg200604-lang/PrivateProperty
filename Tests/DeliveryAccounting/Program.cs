@@ -73,4 +73,16 @@ Check(running.Allow("cook:A", 200, 95), "long-running real job is not blocked");
 running.Fail(201);
 Check(!running.CanTry(202) && running.CanTry(451), "exception temporarily disables only optional stage");
 Console.WriteLine("10 executable job retry checks passed (no game engine).");
+// v42 reproduction: two cooked units eaten, no delivery; rearm precisely two.
+Check(ProductionRecoveryMath.MissingRuns(2, 0, 0, 1, 10) == 2, "two consumed meals need two replacements");
+Check(ProductionRecoveryMath.MissingRuns(2, 1, 0, 1, 10) == 1, "one allocated meal is not duplicated");
+Check(ProductionRecoveryMath.MissingRuns(2, 1, 1, 1, 10) == 0, "one on export and one still hauling");
+Check(ProductionRecoveryMath.MissingRuns(2, 0, 2, 1, 10) == 0, "finished loose output is not manufactured again");
+Check(ProductionRecoveryMath.MissingRuns(0, 0, 0, 1, 10) == 0, "paid order needs no replacement");
+Check(ProductionRecoveryMath.MissingRuns(5, 1, 1, 4, 10) == 1, "round up multi-output recipe once");
+Check(ProductionRecoveryMath.MissingRuns(60, 0, 0, 1, 10) == 10, "same bounded batch size");
+Check(ProductionRecoveryMath.MissingRuns(int.MaxValue, 0, long.MaxValue, 1, 10) == 0, "large pending stock safe");
+Check(ProductionRecoveryMath.MissingRuns(2, 0, 0, 0, 10) == 0, "invalid recipe never creates runs");
+Check(ProductionRecoveryMath.MissingRuns(2, 0, 0, 1, 0) == 0, "no batch capacity");
+Console.WriteLine("10 executable production recovery checks passed (no game engine).");
 record Food(string Name, bool Affordable, bool Feasible);
