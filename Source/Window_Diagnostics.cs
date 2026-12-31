@@ -212,7 +212,14 @@ namespace PrivateProperty
                     var owner = AssetOwnership.OwnerOf(t);
                     var store = t.Position.GetSlotGroup(map)?.parent;
                     string reason;
-                    if (owner != seller) reason = "PP_StockWrongOwner";
+                    // Report eligibility of the stock's own enterprise first,
+                    // even when a contract is currently assigned to another farmer.
+                    string ownExport = plot?.type == PrivateZoneType.Workshop && owner == plot.Owner
+                        ? OrderUtility.ExportBlocker(t, plot) : null;
+                    if (ownExport != null) reason = ownExport;
+                    else if (owner != seller && plot?.type == PrivateZoneType.Workshop && owner == plot.Owner)
+                        reason = OrderUtility.AcceptsActual(o, t) ? "PP_StockAlternativeEligible" : "PP_StockDestinationFilter";
+                    else if (owner != seller) reason = "PP_StockWrongOwner";
                     else if (t.IsForbidden(Faction.OfPlayer) || BankUtility.IsInVault(t)) reason = "PP_StockForbidden";
                     else if (o.sourceStoreKey == null && plot != supplier) reason = "PP_StockOtherPlot";
                     else if (!offered.Contains(t)) reason = "PP_StockNotOffered";

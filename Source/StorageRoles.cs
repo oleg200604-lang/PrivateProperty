@@ -271,7 +271,8 @@ namespace PrivateProperty
                 else if (role == StorageRole.Export)
                 {
                     s.Priority = StoragePriority.Normal;
-                    s.filter.SetDisallowAll(); // приймає лише те, що замовлено (див. OrderUtility.TryAccept)
+                    // Retain the already chosen vanilla filter. Turning a stocked store
+                    // into an export offer must not silently make every item unsellable.
                 }
                 else if (cur == StorageRole.Bank || cur == StorageRole.Export) s.Priority = StoragePriority.Normal;
             }

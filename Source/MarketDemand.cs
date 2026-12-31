@@ -226,7 +226,7 @@ namespace PrivateProperty
             }
             ObserveExternalCash(map, silver, importing, scope);
         }
-        private void SampleDemand(int now)
+        internal void SampleDemand(int now)
         {
             if (lastDemandSample == now) return;
             lastDemandSample = now;

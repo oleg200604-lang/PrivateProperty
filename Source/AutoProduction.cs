@@ -118,15 +118,22 @@ namespace PrivateProperty
                     now - Math.Max(o.createdTick, o.lastProgressTick) >= (WaitingForRaw(comp, o) ? RawSupply.Timeout : Timeout))
                     OrderUtility.Cancel(o);
             }
-            if (now % Interval != 0 || GameComponent_Market.Instance == null || GameComponent_Bank.Instance == null) return;
+            var market = GameComponent_Market.Instance;
+            if (market == null || GameComponent_Bank.Instance == null) return;
+            bool regular = now % Interval == 0;
+            // Sample once per hour even if Orders ticks before Market. The latter's
+            // existing same-tick guard prevents a second global sample.
             // Unbacked silver blocks purchases, but never a same-owner physical transfer.
             try
             {
+                market.SampleDemand(now);
                 foreach (Map map in Find.Maps.Where(m => m.IsPlayerHome).OrderBy(m => m.uniqueID))
                 {
-                    var allRows = GameComponent_Market.Instance.CurrentDemand(map).Where(r => r.def != null).ToList();
-                    List<DemandRow> rows = allRows.Where(r => r.procurement > 0).ToList();
-                    bool basicsFirst = GameComponent_Market.Instance.StatusFor(map)?.food?.basicFoodFirst ?? true;
+                    bool basicsFirst = market.StatusFor(map)?.food?.basicFoodFirst ?? true;
+                    if (!SupplyResponseRules.RetailPass(regular, basicsFirst)) continue;
+                    var allRows = market.CurrentDemand(map).Where(r => r.def != null).ToList();
+                    List<DemandRow> rows = allRows.Where(r => r.procurement > 0 &&
+                        SupplyResponseRules.RetailProduct(regular, FoodPriority.Basic(r.def))).ToList();
                     foreach (ShopStore shop in StorageRoles.ShopStores(map).Where(Enabled).OrderBy(s => s.Key))
                     {
                         // One feasibility cache per shop, per procurement pass.
@@ -147,7 +154,8 @@ namespace PrivateProperty
 
                         foreach (var old in comp.Orders.Where(o => o.automatic && o.status == OrderStatus.Open &&
                             o.destKey == shop.Key && o.buyerAreaId < 0 && o.parentOrderId < 0 && o.delivered == 0 &&
-                            o.def.IsNutritionGivingIngestible && !o.def.IsDrug).ToList())
+                            o.def.IsNutritionGivingIngestible && !o.def.IsDrug &&
+                            (regular || FoodPriority.Basic(o.def) || needBasic && FoodPriority.Premium(o.def))).ToList())
                         {
                             if (CanFood(old.def) && !(needBasic && FoodPriority.Premium(old.def))) continue;
                             if (!(needBasic && FoodPriority.Premium(old.def)) && !shopRows.Any(r => r.def != old.def && r.def.IsNutritionGivingIngestible &&
@@ -170,6 +178,7 @@ namespace PrivateProperty
                             TryCreate(comp, shop.Owner, shop.parent, null, null, row, max, now, out _);
                         }
                     }
+                    if (!regular) continue; // ordinary workshop forecasts retain their cadence
                     foreach (PropertyArea area in OrderUtility.Enterprises().Where(a => a.map == map && Enabled(a)).OrderBy(a => a.id))
                     {
                         // Active automatic manufacturing has its own live-input pass
@@ -313,7 +322,16 @@ namespace PrivateProperty
             bool signedInput = area != null && ProductionRecovery.Manufacturing(parent);
             var same = comp.Orders.Where(o => o.def == row.def && (o.destKey == key || area != null &&
                 o.buyerMapId == map.uniqueID && o.buyerAreaId == area.id)).ToList();
-            if (same.Any(Active)) { why = "PP_InputLiveOrdered"; return null; }
+            bool necessaryFood = area == null && FoodPriority.Basic(row.def) &&
+                GameComponent_Market.Instance?.StatusFor(map)?.food?.basicFoodFirst == true;
+            if (same.Any(Active))
+            {
+                var active = same.Where(Active).ToList();
+                if (!SupplyResponseRules.MayAddRetailLot(necessaryFood, active.Count,
+                    active.All(o => o.automatic && o.status == OrderStatus.Accepted),
+                    active.Any(o => o.InTransit), row.procurement))
+                { why = "PP_InputLiveOrdered"; return null; }
+            }
             if (same.Any(o => o.automatic && o.status == OrderStatus.Cancelled &&
                 WorkshopInputTiming.CancelCooldown(now, Math.Max(o.createdTick, o.lastProgressTick), RetryDelay,
                     signedInput, o.cancelledByPlayer, parent != null && o.parentOrderId == parent.id)))
@@ -330,8 +348,8 @@ namespace PrivateProperty
             bool backed = BankUtility.PhysicalCount(ThingDefOf.Silver) >= GameComponent_Bank.Instance.TotalClaims(ThingDefOf.Silver);
             long capacity = preferInternal ? MaxBatch : backed ? FreeBudget(comp, buyer) / Math.Max(1, ceiling) : 0;
             // Do not inflate measured procurement, or suppress inputs for an accepted order.
-            float investment = parent != null || preferInternal ? 1f :
-                Mathf.Clamp(EconomicBehavior.Factor(buyer, EconomicFactor.Investment), .25f, 1f);
+            float investment = parent != null || preferInternal ? 1f : SupplyResponseRules.Investment(
+                Mathf.Clamp(EconomicBehavior.Factor(buyer, EconomicFactor.Investment), .25f, 1f), necessaryFood);
             int quantity = (int)Math.Min(MaxBatch, Math.Min(Math.Max(0, Math.Ceiling(row.procurement * investment)), capacity));
             if (quantity <= 0) { why = "PP_OrderBlockedBudget"; return null; }
             var order = comp.Create(row.def, quantity, buyer, key);
@@ -749,11 +767,27 @@ namespace PrivateProperty
         private static int InputCeiling(PropertyArea buyer, ThingDef def)
             => ExpectedInputPrice(buyer, def);
 
-        internal static bool TryReplaceStalledRaw(GameComponent_Orders comp, ProductionOrder o)
+        // Urgent child inputs should switch to a real alternative export without
+        // waiting an arbitrary two hours for a forecast crop.
+        internal static void RefreshUrgentRawInputs(GameComponent_Orders comp, int now)
+        {
+            foreach (var o in comp.Orders.Where(o => o.automatic && o.rawProduction &&
+                o.status == OrderStatus.Accepted && o.buyerAreaId >= 0 && o.parentOrderId >= 0 &&
+                !o.InTransit && o.ready == 0).OrderBy(o => o.id).ToList())
+            {
+                var parent = comp.Orders.Find(p => p.id == o.parentOrderId);
+                if (!ProductionRecovery.Manufacturing(parent)) continue;
+                try { TryReplaceStalledRaw(comp, o, urgent: true); }
+                catch (Exception e) { Log.Warning("[PrivateProperty] v48 urgent raw quote failed: " + e.GetBaseException().Message); }
+            }
+        }
+
+        internal static bool TryReplaceStalledRaw(GameComponent_Orders comp, ProductionOrder o, bool urgent = false)
         {
             if (o == null || !o.automatic || !o.rawProduction || o.status != OrderStatus.Accepted ||
-                o.InTransit || o.ready != 0 || o.Remaining <= 0 || !BuyerEnabled(o) ||
-                Find.TickManager.TicksGame - Math.Max(o.createdTick, o.lastProgressTick) < GenDate.TicksPerHour * 2)
+                !BuyerEnabled(o) || !SupplyResponseRules.MayReplaceRaw(Find.TickManager.TicksGame,
+                    Math.Max(o.createdTick, o.lastProgressTick), GenDate.TicksPerHour * 2, urgent,
+                    o.Remaining, o.ready, o.InTransit))
                 return false;
             var current = o.Supplier();
             Map map = StorageRoles.MapOf(StorageRoles.FindByKey(o.destKey));
@@ -809,6 +843,7 @@ namespace PrivateProperty
             Accept(replacement, map, best.area, best.area.Owner, best.units, best.price, true);
             SupplierCompetition.Bind(replacement, best.item);
             OrderUtility.NoteParentProgress(replacement);
+            replacement.Trace("PP_DeliveryResourced");
             return true;
         }
 
