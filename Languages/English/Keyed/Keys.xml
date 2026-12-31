@@ -403,4 +403,9 @@
   <PP_InputLiveOrdered>Already ordered; waiting for delivery</PP_InputLiveOrdered>
   <PP_InputLiveCooldown>Waiting for retry after cancellation</PP_InputLiveCooldown>
   <PP_InputLiveCreated>Input order #{0} created, {1} units</PP_InputLiveCreated>
+  <PP_RecipeOutputTitle>Recent real recipe outputs (before storage / first spawn)</PP_RecipeOutputTitle>
+  <PP_RecipeOutputNoTrace>No recipe products observed in this session yet.</PP_RecipeOutputNoTrace>
+  <PP_RecipeOutputTrace>Tick {0}: {1} / worker {2} / {3} ×{4}; intended owner {5}; actual {6}; order #{7}; context {8}; thing {9}</PP_RecipeOutputTrace>
+  <PP_RecipeOutputSpawn>  Tick {0}: first spawn {1} (thing {2}); expected {3}; actual {4}</PP_RecipeOutputSpawn>
+  <PP_RecipeOutputUnresolved>Tick {0}: recipe ownership context missed — {1} / {2}</PP_RecipeOutputUnresolved>
 </LanguageData>

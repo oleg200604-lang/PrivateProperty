@@ -1,7 +1,7 @@
 name: RimWorld 1.7 compile and static checks
 on:
   push:
-    branches: [v46-workshop-inputs]
+    branches: [v47-recipe-ownership]
   workflow_dispatch:
 permissions:
   contents: read
@@ -20,6 +20,11 @@ jobs:
       - run: for test in Tests/validate_*.py; do python "$test" || exit 1; done
       - run: dotnet run --project Tests/DeliveryAccounting/DeliveryAccounting.csproj -c Release
       - run: dotnet build Source/PrivateProperty.csproj -c Release -p:RimWorldVersion=1.7
+      - name: Inspect exact recipe API metadata
+        run: |
+          ref="$(find "$HOME/.nuget/packages/krafs.rimworld.ref" -name Assembly-CSharp.dll -print -quit)"
+          test -n "$ref"
+          dotnet run --project Tests/RecipeApiProbe/RecipeApiProbe.csproj -c Release -- "$ref"
       - name: Verify mod assembly
         run: |
           test -f 1.7/Assemblies/PrivateProperty.dll
@@ -56,6 +61,6 @@ jobs:
       - name: Upload installable 1.7 mod
         uses: actions/upload-artifact@v4
         with:
-          name: PrivateProperty-v46-RimWorld-1.7
+          name: PrivateProperty-v47-RimWorld-1.7
           path: dist/
           if-no-files-found: error

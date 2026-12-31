@@ -43,6 +43,60 @@ namespace PrivateProperty
         }
         private readonly Dictionary<Thing, AssetRecord> records =
             new Dictionary<Thing, AssetRecord>(new ThingReferenceComparer());
+        // A small bounded runtime trace survives order completion (not a stock ledger).
+        private readonly Dictionary<int, Queue<string>> recipeTrace = new Dictionary<int, Queue<string>>();
+        private sealed class RecipeOutputStamp
+        {
+            internal Pawn owner;
+            internal bool spawned;
+        }
+        private readonly ConditionalWeakTable<Thing, RecipeOutputStamp> tracedOutputs =
+            new ConditionalWeakTable<Thing, RecipeOutputStamp>();
+
+        private void AddRecipeTrace(Map map, string line)
+        {
+            if (map == null) return;
+            if (!recipeTrace.TryGetValue(map.uniqueID, out var queue))
+                recipeTrace[map.uniqueID] = queue = new Queue<string>();
+            while (queue.Count >= 12) queue.Dequeue();
+            queue.Enqueue(line);
+        }
+
+        internal IEnumerable<string> RecipeTrace(Map map) =>
+            map != null && recipeTrace.TryGetValue(map.uniqueID, out var queue) ? queue : Enumerable.Empty<string>();
+
+        internal void RecordRecipeOutput(RecipeOutputContext.Context context, Thing product)
+        {
+            if (context?.map == null || product == null || tracedOutputs.TryGetValue(product, out _)) return;
+            tracedOutputs.Add(product, new RecipeOutputStamp { owner = context.owner, spawned = product.Spawned });
+            string OwnerLabel(Pawn p) => p?.LabelShort.ToString() ?? "PP_AssetColony".Translate().ToString();
+            AddRecipeTrace(context.map, "PP_RecipeOutputTrace".Translate(Find.TickManager.TicksGame,
+                context.bench.LabelCap, context.worker?.LabelShort.ToString() ?? "—",
+                product.def.LabelCap, product.stackCount, OwnerLabel(context.owner),
+                OwnerLabel(AssetOwnership.OwnerOf(product)), context.order?.id.ToString() ?? "—", context.source, product.thingIDNumber).ToString());
+        }
+
+        internal void RecordRecipeSpawn(Thing product)
+        {
+            if (product == null || !product.Spawned || !tracedOutputs.TryGetValue(product, out var stamp) || stamp.spawned) return;
+            stamp.spawned = true;
+            Pawn actual = AssetOwnership.OwnerOf(product);
+            string OwnerLabel(Pawn p) => p?.LabelShort.ToString() ?? "PP_AssetColony".Translate().ToString();
+            AddRecipeTrace(product.Map, "PP_RecipeOutputSpawn".Translate(Find.TickManager.TicksGame,
+                product.def.LabelCap, product.thingIDNumber, OwnerLabel(stamp.owner), OwnerLabel(actual)).ToString());
+        }
+
+        internal void RecordUnresolvedRecipe(object[] args)
+        {
+            if (args == null || Scribe.mode != LoadSaveMode.Inactive) return;
+            var pawn = args.OfType<Pawn>().FirstOrDefault(p => p.Faction == Faction.OfPlayer &&
+                p.CurJob?.targetA.Thing is Building_WorkTable);
+            var bench = args.OfType<Building_WorkTable>().FirstOrDefault() ?? pawn?.CurJob?.targetA.Thing as Building_WorkTable;
+            if (bench?.Map == null) return; // not a worktable recipe
+            AddRecipeTrace(bench.Map, "PP_RecipeOutputUnresolved".Translate(Find.TickManager.TicksGame, bench.LabelCap,
+                args.OfType<RecipeDef>().FirstOrDefault()?.LabelCap.ToString() ?? "—").ToString());
+        }
+
         private bool migrated;
         public GameComponent_Assets(Game game) { }
         public static GameComponent_Assets Instance => Current.Game?.GetComponent<GameComponent_Assets>();
@@ -327,6 +381,7 @@ namespace PrivateProperty
             // inherit the plot owner. Recipe products are assigned before placement.
             if (!r.TryGet(__instance, out _))
                 r.Set(__instance, __instance.def.category == ThingCategory.Building ? AssetOwnership.LegacyOwner(__instance) : null);
+            r.RecordRecipeSpawn(__instance);
         }
     }
 
@@ -346,35 +401,30 @@ namespace PrivateProperty
         }
         [HarmonyTargetMethods]
         public static IEnumerable<MethodBase> TargetMethods() => Targets();
-        public static void Postfix(object[] __args, ref IEnumerable<Thing> __result)
+        public sealed class Scope
         {
-            if (__result == null || Scribe.mode != LoadSaveMode.Inactive) return;
-            RecipeDef recipe = __args.OfType<RecipeDef>().FirstOrDefault();
-            Pawn worker = __args.OfType<Pawn>().FirstOrDefault(p => p.CurJob?.def?.defName == "DoBill" &&
-                p.CurJob.bill != null && p.CurJob.bill.recipe == recipe);
-            Thing bench = __args.OfType<Thing>().FirstOrDefault(t => t is IBillGiver);
-            Thing jobBench = worker?.CurJob?.targetA.Thing;
-            // Some 1.7 recipe calls no longer pass a physical IBillGiver.
-            // Use the executing bill and its actual worktable, never the drop cell.
-            if (bench == null && jobBench is Building_WorkTable) bench = jobBench;
-            if (bench == null || !AssetOwnership.Trackable(bench)) return;
-            Bill bill = __args.OfType<Bill>().FirstOrDefault() ??
-                (bench == jobBench ? worker?.CurJob?.bill : null);
-            var order = ProductionRouting.ForBill(bench, bill, recipe);
-            // Use the provided worker when the actual recipe call has no DoBill job
-            // (compatibility with modded worktables). Never use a worker to guess the bench.
-            Pawn actualWorker = worker ?? __args.OfType<Pawn>().FirstOrDefault();
-            Pawn outputOwner = OutputOwnership.Resolve(bench, bill, recipe, actualWorker, order);
-            __result = Assign(__result, outputOwner, order);
+            internal RecipeOutputContext.Context previous, current;
         }
-        private static IEnumerable<Thing> Assign(IEnumerable<Thing> products, Pawn owner, ProductionOrder order)
+
+        public static void Prefix(object[] __args, out Scope __state)
         {
-            foreach (Thing t in products)
-            {
-                AssetOwnership.SetOwner(t, owner);
-                ProductionRouting.RecordOutput(t, order);
-                yield return t;
-            }
+            __state = new Scope { previous = RecipeOutputContext.Generator,
+                current = RecipeOutputContext.Resolve(__args) };
+            RecipeOutputContext.Generator = __state.current;
+            if (__state.current == null)
+                GameComponent_Assets.Instance?.RecordUnresolvedRecipe(__args);
+        }
+
+        public static void Postfix(ref IEnumerable<Thing> __result, Scope __state)
+        {
+            if (__result != null && __state?.current != null)
+                __result = RecipeOutputContext.Wrap(__result, __state.current);
+        }
+
+        public static Exception Finalizer(Exception __exception, Scope __state)
+        {
+            RecipeOutputContext.Generator = __state?.previous;
+            return __exception;
         }
     }
 }
