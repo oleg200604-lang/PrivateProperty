@@ -375,5 +375,6 @@
   <PP_OrderRearmedProduction>Missing output: original production bill restarted</PP_OrderRearmedProduction>
   <PP_OrderRecoveryError>Production reconciliation error</PP_OrderRecoveryError>
   <PP_DiagnosticsProductionRecovery>  Unpaid {0}; allocated {1}; finished outside export/in hands {2}; bill restarts {3}; last restart tick {4}</PP_DiagnosticsProductionRecovery>
+  <PP_DiagnosticsOutputRouting>  Actually attributed to this bill: {0}; last product tick {1}; tagged output in export {2}, elsewhere {3}; public stock (not attributed to this order) {4}</PP_DiagnosticsOutputRouting>
   <PP_DiagnosticsBillSuspended>Bill manually or automatically suspended; not restarted</PP_DiagnosticsBillSuspended>
 </LanguageData>

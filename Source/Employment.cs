@@ -574,6 +574,7 @@ namespace PrivateProperty
 
             Job job = WorkDecisionTrace.Try(pawn, "food", () => ShopConsumer.FoodFallback(pawn)) ??
                 WorkDecisionTrace.Try(pawn, "delivery", () => OrderUtility.TryDeliveryJob(pawn)) ??
+                WorkDecisionTrace.Try(pawn, "output-routing", () => ProductionRouting.TryHaulOutput(pawn)) ??
                 WorkDecisionTrace.Try(pawn, "external", () => ExternalJobs.WorkJob(pawn)) ??
                 WorkDecisionTrace.Try(pawn, "private-work", () => PrivateJob(pawn));
             if (job == null)

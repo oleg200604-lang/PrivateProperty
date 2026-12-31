@@ -137,6 +137,15 @@ namespace PrivateProperty
                     if (ProductionRecovery.Manufacturing(o))
                         lines.Add("PP_DiagnosticsProductionRecovery".Translate(o.Remaining, o.ready,
                             ProductionRecovery.PendingOutput(o), o.rearmCount, o.lastRearmTick));
+                    if (ProductionRecovery.Manufacturing(o))
+                    {
+                        var tagged = ProductionRouting.TaggedOnMap(o).ToList();
+                        long inExport = tagged.Where(t => ProductionRouting.IsExport(o, t.Position, map, t)).Sum(t => (long)t.stackCount);
+                        long outside = tagged.Sum(t => (long)t.stackCount) - inExport;
+                        long publicStock = map.listerThings.ThingsOfDef(o.def).Where(t => t.Spawned &&
+                            AssetOwnership.OwnerOf(t) == null).Sum(t => (long)t.stackCount);
+                        lines.Add("PP_DiagnosticsOutputRouting".Translate(o.producedOutputUnits, o.lastOutputTick, inExport, outside, publicStock));
+                    }
                     var bills = ProductionWorkforce.ContractBills(o).ToList();
                     if (bills.Count == 0 && o.ready == 0)
                         lines.Add("  " + "PP_WorkforceMissingBill".Translate());

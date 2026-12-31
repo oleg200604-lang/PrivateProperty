@@ -53,6 +53,8 @@ namespace PrivateProperty
         public List<IntVec3> rawGrowCells = new List<IntVec3>();
         public int buyerMapId = -1, buyerAreaId = -1, parentOrderId = -1, lastProgressTick;
         public int rearmCount, lastRearmTick = -1;
+        public long producedOutputUnits;
+        public int lastOutputTick = -1;
         public string sourceStoreKey;
         public bool quotedVariant;
         public ThingDef quotedStuff;
@@ -108,6 +110,8 @@ namespace PrivateProperty
             Scribe_Values.Look(ref lastProgressTick, "lastProgressTick");
             Scribe_Values.Look(ref rearmCount, "rearmCountV43", 0);
             Scribe_Values.Look(ref lastRearmTick, "lastRearmTickV43", -1);
+            Scribe_Values.Look(ref producedOutputUnits, "producedOutputUnitsV44", 0L);
+            Scribe_Values.Look(ref lastOutputTick, "lastOutputTickV44", -1);
             Scribe_Values.Look(ref sourceStoreKey, "sourceStoreKey");
             Scribe_Values.Look(ref quotedVariant, "quotedVariantV30");
             Scribe_Defs.Look(ref quotedStuff, "quotedStuffV30");
@@ -480,7 +484,7 @@ namespace PrivateProperty
         }
         internal static bool AcceptsActual(ProductionOrder o, Thing t)
         {
-            if (t == null || t.def != o.def || !BuyerStoreValid(o)) return false;
+            if (t == null || t.def != o.def || !BuyerStoreValid(o) || !ProductionRouting.Matches(o, t)) return false;
             if (o.destKey == null) return true;
             return StorageRoles.FindByKey(o.destKey)?.GetStoreSettings()?.AllowedToAccept(t) == true;
         }
@@ -914,6 +918,7 @@ namespace PrivateProperty
                 // Economic commit is irreversible; shipment identity is persisted immediately.
                 o.arrived = o.Arrived;
                 o.delivered += count;
+                AssetOwnership.SetOutputOrderId(carried, -1);
                 o.shipment = carried;
                 o.shipmentCount = count;
                 o.lastProgressTick = Find.TickManager.TicksGame;

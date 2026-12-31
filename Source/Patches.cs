@@ -1,4 +1,6 @@
 using System;
+using System.Collections.Generic;
+using System.Linq;
 using System.Reflection;
 using HarmonyLib;
 using RimWorld;
@@ -50,31 +52,23 @@ namespace PrivateProperty
     [HarmonyPatch]
     public static class Patch_IsGoodStoreCell
     {
-        private static MethodBase FindTarget()
-        {
-            try
-            {
-                foreach (MethodInfo m in typeof(StoreUtility).GetMethods(BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic))
-                {
-                    ParameterInfo[] ps = m.GetParameters();
-                    if (m.Name == "IsGoodStoreCell" && m.ReturnType == typeof(bool) && ps.Length >= 4 &&
-                        ps[0].ParameterType == typeof(IntVec3) && ps[1].ParameterType == typeof(Map)) return m;
-                }
-                return null;
-            }
-            catch (Exception) { return null; }
-        }
+        private static IEnumerable<MethodBase> Targets() => typeof(StoreUtility)
+            .GetMethods(BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic)
+            .Where(m => m.Name == "IsGoodStoreCell" && m.ReturnType == typeof(bool) &&
+                m.GetParameters().Length >= 4 &&
+                m.GetParameters()[0].ParameterType == typeof(IntVec3) &&
+                m.GetParameters()[1].ParameterType == typeof(Map));
 
         [HarmonyPrepare]
         public static bool Prepare()
         {
-            if (FindTarget() != null) return true;
+            if (Targets().Any()) return true;
             Log.Warning("[PrivateProperty] StoreUtility.IsGoodStoreCell not found: hauling into private property is not restricted.");
             return false;
         }
 
-        [HarmonyTargetMethod]
-        public static MethodBase TargetMethod() { return FindTarget(); }
+        [HarmonyTargetMethods]
+        public static IEnumerable<MethodBase> TargetMethods() => Targets();
 
         public static void Postfix(object[] __args, ref bool __result)
         {
@@ -82,7 +76,7 @@ namespace PrivateProperty
             if (!(__args[0] is IntVec3 c) || !(__args[1] is Map map)) return;
             Pawn carrier = System.Linq.Enumerable.FirstOrDefault(System.Linq.Enumerable.OfType<Pawn>(__args));
             Thing item = System.Linq.Enumerable.FirstOrDefault(System.Linq.Enumerable.OfType<Thing>(__args), t => !(t is Pawn));
-            if (StorageRoles.RoleOf(c.GetSlotGroup(map)?.parent) == StorageRole.Bank || !RawSupply.AllowsExportRouting(item, c, map) || !ProductionRecovery.AllowsExportRouting(item, c, map)) { __result = false; return; }
+            if (StorageRoles.RoleOf(c.GetSlotGroup(map)?.parent) == StorageRole.Bank || !RawSupply.AllowsExportRouting(item, c, map) || !ProductionRouting.AllowsStore(item, c, map) || !ProductionRecovery.AllowsExportRouting(item, c, map)) { __result = false; return; }
             ShopStore retail = StorageRoles.ShopAt(c, map);
             if (retail != null && retail.IsOpen && item != null && AssetOwnership.OwnerOf(item) != retail.Owner)
             { __result = false; return; }

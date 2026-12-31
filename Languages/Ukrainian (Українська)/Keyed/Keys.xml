@@ -375,5 +375,6 @@
   <PP_OrderRearmedProduction>Бракує продукції: виробниче завдання відновлено</PP_OrderRearmedProduction>
   <PP_OrderRecoveryError>Помилка звірки виробничого замовлення</PP_OrderRecoveryError>
   <PP_DiagnosticsProductionRecovery>  Не оплачено {0}; виділено {1}; готовий поза експортом/у руках {2}; відновлень завдання {3}; останнє в тік {4}</PP_DiagnosticsProductionRecovery>
+  <PP_DiagnosticsOutputRouting>  Виготовлено з підтвердженим власником для замовлення: {0}; останній тік {1}; позначено на експорті {2}, поза експортом {3}; громадський запас (не прив’язаний до замовлення) {4}</PP_DiagnosticsOutputRouting>
   <PP_DiagnosticsBillSuspended>Завдання призупинене; не відновлюється автоматично</PP_DiagnosticsBillSuspended>
 </LanguageData>

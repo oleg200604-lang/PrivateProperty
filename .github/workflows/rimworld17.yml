@@ -1,7 +1,7 @@
 name: RimWorld 1.7 compile and static checks
 on:
   push:
-    branches: [v43-production-recovery]
+    branches: [v44-output-routing]
   workflow_dispatch:
 permissions:
   contents: read
@@ -56,6 +56,6 @@ jobs:
       - name: Upload installable 1.7 mod
         uses: actions/upload-artifact@v4
         with:
-          name: PrivateProperty-v43-RimWorld-1.7
+          name: PrivateProperty-v44-RimWorld-1.7
           path: dist/
           if-no-files-found: error
